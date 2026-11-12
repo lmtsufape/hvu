@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import br.edu.ufape.hvu.controller.dto.auth.TokenResponse;
 import br.edu.ufape.hvu.controller.dto.request.*;
 import br.edu.ufape.hvu.controller.dto.response.ContadorProntuarioResponse;
+import br.edu.ufape.hvu.controller.dto.response.FichaDetailResponse;
 import br.edu.ufape.hvu.controller.dto.response.TutorEAnimalPorOrigemFlatResponse;
 import br.edu.ufape.hvu.exception.OrigemAnimalInvalidaException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
@@ -33,6 +34,7 @@ import br.edu.ufape.hvu.model.*;
 import br.edu.ufape.hvu.service.*;
 import jakarta.transaction.Transactional;
 import br.edu.ufape.hvu.mapper.AnimalMapper;
+import br.edu.ufape.hvu.mapper.FichaMapper;
 import br.edu.ufape.hvu.mapper.ConsultaMapper;
 import br.edu.ufape.hvu.controller.dto.response.AnimalResponseFix;
 import br.edu.ufape.hvu.controller.dto.response.ConsultaResponseFix;
@@ -1823,42 +1825,63 @@ public class Facade {
     // Ficha--------------------------------------------------------------
 
     private final FichaServiceInterface fichaServiceInterface;
-
+    private final FichaMapper fichaMapper;
+    
     @Transactional
-    public Ficha saveFicha(Ficha newInstance, String sessionId) {
-        if (newInstance.getAnimal() == null || newInstance.getAnimal().getId() <= 0) {
+    public FichaDetailResponse saveFicha(
+            FichaCreateRequest fichaRequest,
+            String sessionId
+    ) {
+        // 1. Validação e busca do Animal pelo ID direto
+        if (fichaRequest.getAnimalId() == null || fichaRequest.getAnimalId() <= 0) {
             throw new IllegalArgumentException("Ficha deve estar vinculada a um animal válido.");
         }
 
-        if (!animalRepository.existsById(newInstance.getAnimal().getId())) {
-            throw new ResourceNotFoundException(
-                    "Animal",
-                    "id",
-                    newInstance.getAnimal().getId());
+        Animal animal = animalServiceInterface.findAnimalById(fichaRequest.getAnimalId());
+
+        // 2. Converte os campos simples da Request para a entidade
+        Ficha ficha = fichaMapper.toEntity(fichaRequest);
+
+        // 3. Associa o animal existente
+        ficha.setAnimal(animal);
+
+        // 4. Busca e associa o agendamento existente, quando informado
+        if (fichaRequest.getAgendamentoId() != null && fichaRequest.getAgendamentoId() > 0) {
+            Agendamento agendamento = agendamentoServiceInterface.findAgendamentoById(
+                    fichaRequest.getAgendamentoId());
+
+            if (agendamento.getAnimal() == null || agendamento.getAnimal().getId() != animal.getId()) {
+                throw new BusinessException(
+                        "agendamento.animal.incompativel",
+                        "O agendamento informado não pertence ao animal da ficha.");
+            }
+
+            ficha.setAgendamento(agendamento);
         }
 
-        Agendamento agendamento = newInstance.getAgendamento();
-        if (agendamento != null) {
-            if (agendamento.getId() > 0) {
-                if (!agendamentoRepository.existsById(agendamento.getId())) {
-                    throw new ResourceNotFoundException("Agendamento", "id", agendamento.getId());
-                }
-                newInstance.setAgendamento(
-                        agendamentoServiceInterface.findAgendamentoById(agendamento.getId()));
-            } else {
-                newInstance.setAgendamento(null);
+        // 5. Associa o médico responsável pela criação da ficha
+        Medico medico = medicoServiceInterface.findByUserId(sessionId);
+        ficha.setMedico(medico);
+
+        // 6. Garante código de prontuário se o animal nunca teve ficha
+        if (!fichaServiceInterface.existsByAnimalId(animal.getId())) {
+            codigoProntuarioService.garantirCodigoProntuario(animal.getId());
+        }
+
+        // 7. Salva a ficha
+        Ficha fichaSalva = fichaServiceInterface.saveFicha(ficha);
+
+        // 8. Resolve o médico responsável pelo agendamento (via vaga)
+        Medico medicoResponsavel = null;
+        if (fichaSalva.getAgendamento() != null) {
+            Vaga vaga = vagaServiceInterface.findVagaByAgendamento(fichaSalva.getAgendamento());
+            if (vaga != null) {
+                medicoResponsavel = vaga.getMedico();
             }
         }
 
-        Medico medico = medicoServiceInterface.findByUserId(sessionId);
-        newInstance.setMedico(medico);
-
-        // Só gera códigos de prontuário para animais que nunca tiveram ficha
-        if (!fichaServiceInterface.existsByAnimalId(newInstance.getAnimal().getId())) {
-            codigoProntuarioService.garantirCodigoProntuario(newInstance.getAnimal().getId());
-        }
-
-        return fichaServiceInterface.saveFicha(newInstance);
+        // 9. Retorna o Response montado pelo Mapper
+        return fichaMapper.toResponse(fichaSalva, medicoResponsavel);
     }
 
     @Transactional

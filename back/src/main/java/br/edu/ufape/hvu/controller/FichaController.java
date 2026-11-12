@@ -9,7 +9,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 import br.edu.ufape.hvu.facade.Facade;
+import br.edu.ufape.hvu.controller.dto.request.FichaCreateRequest;
 import br.edu.ufape.hvu.controller.dto.request.FichaRequest;
+import br.edu.ufape.hvu.controller.dto.response.FichaDetailResponse;
 import br.edu.ufape.hvu.controller.dto.response.FichaResponse;
 
 @RestController
@@ -29,11 +31,11 @@ public class FichaController {
 
     @PreAuthorize("hasRole('MEDICO')")
     @PostMapping("/ficha")
-    public FichaResponse createFicha(@Valid @RequestBody FichaRequest newObj) {
+    public FichaDetailResponse createFicha(@Valid @RequestBody FichaCreateRequest newObj) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         Jwt principal = (Jwt) authentication.getPrincipal();
 
-        return new FichaResponse(facade.saveFicha(newObj.convertToEntity(), principal.getSubject()));
+        return facade.saveFicha(newObj, principal.getSubject());
     }
 
     @PreAuthorize("hasAnyRole('MEDICO', 'PATOLOGISTA')")
