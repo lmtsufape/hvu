@@ -1,10 +1,10 @@
 package br.edu.ufape.hvu;
 
 import br.edu.ufape.hvu.controller.dto.request.AnimalRequest;
+import br.edu.ufape.hvu.controller.dto.request.FichaCreateRequest;
 import br.edu.ufape.hvu.facade.Facade;
 import br.edu.ufape.hvu.model.Animal;
 import br.edu.ufape.hvu.model.ContadorProntuario;
-import br.edu.ufape.hvu.model.Ficha;
 import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 import br.edu.ufape.hvu.model.enums.TipoAnimal;
 import br.edu.ufape.hvu.repository.AnimalRepository;
@@ -27,6 +27,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.lenient;
@@ -169,16 +170,13 @@ class CodigoProntuarioIntegrationTest {
         facade.updateAnimal(animalId, request, SESSION);
     }
 
-    private Ficha criarFicha(Animal animal) {
-        Ficha ficha = new Ficha();
-        ficha.setNome("Ficha Clínica Médica");
-        ficha.setConteudo("{}");
-        ficha.setDataHora(LocalDateTime.now());
+    private void criarFicha(Animal animal) {
+        FichaCreateRequest request = new FichaCreateRequest();
+        request.setNome("Ficha Clínica Médica");
+        request.setConteudo(Map.of());
+        request.setDataHora(LocalDateTime.now());
+        request.setAnimalId(animal.getId());
 
-        Animal referenciaAnimal = new Animal();
-        referenciaAnimal.setId(animal.getId());
-        ficha.setAnimal(referenciaAnimal);
-
-        return facade.saveFicha(ficha, SESSION);
+        facade.saveFicha(request, SESSION);
     }
 }
