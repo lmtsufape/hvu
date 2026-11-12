@@ -12,8 +12,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 @NoArgsConstructor
 public class AgendamentoCreateRequest {
 
-    private long id;
-
     private String status;
 
     private boolean tipoEspecial;

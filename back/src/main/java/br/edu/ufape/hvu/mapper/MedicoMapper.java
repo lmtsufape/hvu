@@ -22,8 +22,8 @@ public class MedicoMapper {
         }
 
         Medico medico = new Medico();
-        medico.setId(request.getId());
         aplicarCamposSimples(request, medico);
+        medico.setEndereco(toEndereco(request.getEndereco()));
         return medico;
     }
 
@@ -33,6 +33,10 @@ public class MedicoMapper {
         }
 
         aplicarCamposSimples(request, medico);
+
+        if (request.getEndereco() != null) {
+            medico.setEndereco(toEndereco(request.getEndereco()));
+        }
     }
 
     public MedicoDetailResponse toResponse(Medico medico) {
@@ -75,7 +79,6 @@ public class MedicoMapper {
         medico.setNome(request.getNome());
         medico.setUserId(request.getUserId());
         medico.setCrmv(request.getCrmv());
-        medico.setEndereco(toEndereco(request.getEndereco()));
         // especialidade e instituicao são entidades relacionadas existentes;
         // a associação deve ser feita na camada de serviço/Facade.
     }

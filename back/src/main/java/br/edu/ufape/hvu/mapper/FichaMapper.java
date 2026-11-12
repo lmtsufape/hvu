@@ -50,10 +50,6 @@ public class FichaMapper {
         aplicarCamposSimples(request, ficha);
     }
 
-    public FichaDetailResponse toResponse(Ficha ficha) {
-        return toResponse(ficha, null);
-    }
-
     public FichaDetailResponse toResponse(Ficha ficha, Medico medicoResponsavel) {
         if (ficha == null) {
             return null;
@@ -71,13 +67,19 @@ public class FichaMapper {
                 .build();
     }
 
-    public List<FichaDetailResponse> toResponseList(List<Ficha> fichas) {
+    public List<FichaDetailResponse> toResponseList(
+            List<Ficha> fichas,
+            Map<Long, Medico> medicosResponsaveisPorFichaId) {
         if (fichas == null) {
             return List.of();
         }
 
+        Map<Long, Medico> responsaveis = medicosResponsaveisPorFichaId == null
+                ? Map.of()
+                : medicosResponsaveisPorFichaId;
+
         return fichas.stream()
-                .map(this::toResponse)
+                .map(ficha -> toResponse(ficha, responsaveis.get(ficha.getId())))
                 .toList();
     }
 

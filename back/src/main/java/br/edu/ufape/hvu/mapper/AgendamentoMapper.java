@@ -21,7 +21,6 @@ public class AgendamentoMapper {
         }
 
         Agendamento agendamento = new Agendamento();
-        agendamento.setId(request.getId());
         aplicarCamposSimples(request, agendamento);
         return agendamento;
     }

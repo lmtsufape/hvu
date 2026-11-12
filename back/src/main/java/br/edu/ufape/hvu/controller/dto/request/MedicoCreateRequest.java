@@ -14,8 +14,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class MedicoCreateRequest {
 
-    private long id;
-
     @NotBlank(message = "Email não pode estar em branco")
     @Email(message = "Forneça um endereço de email correto")
     private String email;
