@@ -1885,37 +1885,47 @@ public class Facade {
     }
 
     @Transactional
-    public Ficha updateFicha(FichaRequest obj, Long id) {
+    public FichaDetailResponse updateFicha(FichaCreateRequest obj, Long id) {
         if (obj == null) {
-            throw new IllegalArgumentException("FichaRequest não pode ser nulo.");
+            throw new IllegalArgumentException("FichaCreateRequest não pode ser nulo.");
         }
 
-        if (obj.getAnimal() == null) {
-            throw new IllegalArgumentException("Ficha deve estar vinculada a um animal.");
+        if (obj.getAnimalId() == null || obj.getAnimalId() <= 0) {
+            throw new IllegalArgumentException("Ficha deve estar vinculada a um animal válido.");
         }
 
-        Long animalId = obj.getAnimal().getId();
-        if (!animalRepository.existsById(animalId)) {
-            throw new ResourceNotFoundException("Animal", "id", animalId);
-        }
+        Animal animal = animalServiceInterface.findAnimalById(obj.getAnimalId());
 
         Ficha existingFicha = findFichaById(id);
-        obj.applyToEntity(existingFicha);
+        fichaMapper.updateEntity(obj, existingFicha);
+        existingFicha.setAnimal(animal);
 
-        Agendamento agendamento = existingFicha.getAgendamento();
-        if (agendamento != null) {
-            if (agendamento.getId() > 0) {
-                if (!agendamentoRepository.existsById(agendamento.getId())) {
-                    throw new ResourceNotFoundException("Agendamento", "id", agendamento.getId());
-                }
-                existingFicha.setAgendamento(
-                        agendamentoServiceInterface.findAgendamentoById(agendamento.getId()));
-            } else {
-                existingFicha.setAgendamento(null);
+        if (obj.getAgendamentoId() != null && obj.getAgendamentoId() > 0) {
+            Agendamento agendamento = agendamentoServiceInterface.findAgendamentoById(
+                    obj.getAgendamentoId());
+
+            if (agendamento.getAnimal() == null || agendamento.getAnimal().getId() != animal.getId()) {
+                throw new BusinessException(
+                        "agendamento.animal.incompativel",
+                        "O agendamento informado não pertence ao animal da ficha.");
+            }
+
+            existingFicha.setAgendamento(agendamento);
+        } else {
+            existingFicha.setAgendamento(null);
+        }
+
+        Ficha fichaSalva = fichaServiceInterface.updateFicha(existingFicha);
+
+        Medico medicoResponsavel = null;
+        if (fichaSalva.getAgendamento() != null) {
+            Vaga vaga = vagaServiceInterface.findVagaByAgendamento(fichaSalva.getAgendamento());
+            if (vaga != null) {
+                medicoResponsavel = vaga.getMedico();
             }
         }
 
-        return fichaServiceInterface.updateFicha(existingFicha);
+        return fichaMapper.toResponse(fichaSalva, medicoResponsavel);
     }
 
     public Ficha findFichaById(long id) {

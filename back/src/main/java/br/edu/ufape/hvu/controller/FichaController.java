@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 import br.edu.ufape.hvu.facade.Facade;
 import br.edu.ufape.hvu.controller.dto.request.FichaCreateRequest;
-import br.edu.ufape.hvu.controller.dto.request.FichaRequest;
 import br.edu.ufape.hvu.controller.dto.response.FichaDetailResponse;
 import br.edu.ufape.hvu.controller.dto.response.FichaResponse;
 
@@ -73,8 +72,8 @@ public class FichaController {
 
     @PreAuthorize("hasRole('MEDICO')")
     @PatchMapping("/ficha/{id}")
-    public FichaResponse updateFicha(@PathVariable Long id, @Valid @RequestBody FichaRequest obj) {
-        return new FichaResponse(facade.updateFicha(obj, id));
+    public FichaDetailResponse updateFicha(@PathVariable Long id, @Valid @RequestBody FichaCreateRequest obj) {
+        return facade.updateFicha(obj, id);
     }
 
     @PreAuthorize("hasRole('MEDICO')")
