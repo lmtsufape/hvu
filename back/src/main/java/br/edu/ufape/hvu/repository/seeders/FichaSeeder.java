@@ -1,10 +1,10 @@
 package br.edu.ufape.hvu.repository.seeders;
 
-import br.edu.ufape.hvu.model.Agendamento;
+import br.edu.ufape.hvu.model.Animal;
 import br.edu.ufape.hvu.model.Ficha;
 import br.edu.ufape.hvu.model.Medico;
 import br.edu.ufape.hvu.model.enums.TipoFicha;
-import br.edu.ufape.hvu.repository.AgendamentoRepository;
+import br.edu.ufape.hvu.repository.AnimalRepository;
 import br.edu.ufape.hvu.repository.FichaRepository;
 import br.edu.ufape.hvu.repository.MedicoRepository;
 
@@ -22,7 +22,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class FichaSeeder {
     private final FichaRepository fichaRepository;
-    private final AgendamentoRepository agendamentoRepository;
+    private final AnimalRepository animalRepository;
     private final MedicoRepository medicoRepository;
 
     public void init(){
@@ -30,9 +30,9 @@ public class FichaSeeder {
             return;
         }
 
-        List<Agendamento> agendamentos = agendamentoRepository.findAll();
-        if (agendamentos.isEmpty()) {
-            throw new RuntimeException("Nenhum agendamento disponível para vincular às fichas.");
+        List<Animal> animais = animalRepository.findAll();
+        if (animais.isEmpty()) {
+            throw new RuntimeException("Nenhum animal disponível para vincular às fichas.");
         }
 
         List<Medico> medicos = medicoRepository.findAll();
@@ -64,9 +64,8 @@ public class FichaSeeder {
 
             ficha.setDataHora(LocalDateTime.parse("2025-04-08T10:00:00"));
 
-            Agendamento agendamentoAleatorio = agendamentos.get(faker.random().nextInt(agendamentos.size()));
-            ficha.setAgendamento(agendamentoAleatorio);
-            ficha.setAnimal(agendamentoAleatorio.getAnimal());
+            Animal animalAleatorio = animais.get(faker.random().nextInt(animais.size()));
+            ficha.setAnimal(animalAleatorio);
 
             Medico medicoAleatorio = medicos.get(faker.random().nextInt(medicos.size()));
             ficha.setMedico(medicoAleatorio);

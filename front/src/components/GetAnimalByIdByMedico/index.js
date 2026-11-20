@@ -24,20 +24,24 @@ function GetAnimalByIdByMedico() {
     }, []);
 
     useEffect(() => {
-        if (id) {
-            const fetchData = async () => {
-                try {
-                    const animalData = await getAnimalById(id);
-                    setAnimal(animalData);
-                } catch (error) {
-                    console.error('Erro ao buscar animal:', error);
-                } finally {
-                    setLoading(false); // Marcar como carregado após buscar os dados
-                }
-            };
-            fetchData();
+        if (!router.isReady) return;
+        if (!id) {
+            setLoading(false);
+            return;
         }
-    }, [id]);
+
+        const fetchData = async () => {
+            try {
+                const animalData = await getAnimalById(id);
+                setAnimal(animalData || {});
+            } catch (error) {
+                console.error('Erro ao buscar animal:', error);
+            } finally {
+                setLoading(false); // Marcar como carregado após buscar os dados
+            }
+        };
+        fetchData();
+    }, [router.isReady, id]);
 
     // Verifica se os dados estão carregando
     if (loading) {
@@ -45,7 +49,10 @@ function GetAnimalByIdByMedico() {
     }
 
     // Verifica se o usuário tem permissão
-    if (!roles.includes("medico") && !roles.includes("patologista")) {
+    const rolesNormalizadas = roles.map((role) =>
+        String(role || '').replace(/^ROLE_/i, '').toLowerCase()
+    );
+    if (!rolesNormalizadas.includes("medico") && !rolesNormalizadas.includes("patologista")) {
         return (
             <div className={styles.container}>
                 <h3 className={styles.message}>Acesso negado: Você não tem permissão para acessar esta página.</h3>
@@ -62,6 +69,11 @@ function GetAnimalByIdByMedico() {
     }
 
     const formatDate = (dateString) => {
+        if (!dateString) return 'Não definida';
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateString));
+        if (match) {
+            return `${match[3]}/${match[2]}/${match[1]}`;
+        }
         const options = { day: '2-digit', month: '2-digit', year: 'numeric' };
         return new Date(dateString).toLocaleDateString('pt-BR', options);
     };

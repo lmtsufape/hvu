@@ -26,9 +26,6 @@ public class Ficha {
     @DateTimeFormat(pattern = "dd/MM/yyyy hh:mm")
     private LocalDateTime dataHora;
     @ManyToOne
-    @JoinColumn(name = "agendamento_id")
-    private Agendamento agendamento;
-    @ManyToOne
     @JoinColumn(name = "medico_id")
     private Medico medico;
     @ManyToOne

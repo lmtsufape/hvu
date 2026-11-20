@@ -2,6 +2,7 @@ package br.edu.ufape.hvu.repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 import br.edu.ufape.hvu.model.*;
 import jakarta.persistence.LockModeType;
@@ -55,4 +56,7 @@ public interface VagaRepository extends JpaRepository<Vaga, Long> {
     List<Vaga> findVagasForTutor(@Param("animalIds") List<Long> animalIds);
 
     List<Vaga> findVagasByMedicoId(Long medicoId);
+
+	@Query(value = "SELECT pg_advisory_xact_lock(:lockId)", nativeQuery = true)
+	void acquirePublicationLock(@Param("lockId") long lockId);
 }

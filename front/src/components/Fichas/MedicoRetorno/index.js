@@ -10,7 +10,8 @@ import { createFicha } from "../../../../services/fichaService";
 import ClinicaMedicaRetornoStep1 from "./AnamneseRetorno";
 import ClinicaMedicaRetornoStep2 from "./ExameFisicoSistemaRetorno"
 
-function FichaMedicaRetorno() {
+function FichaMedicaRetorno({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
 
   const [step, setStep] = useState(1);
@@ -24,7 +25,7 @@ function FichaMedicaRetorno() {
   const nextStep = () => setStep(step + 1);
   const prevStep = () => setStep(step - 1);
   const [consultaId, setConsultaId] = useState(null);
-  const [agendamentoId, setAgendamentoId] = useState(null);
+  const [animalId, setAnimalId] = useState(null);
 
   const [formData, setFormData] = useState({
     // página 1
@@ -137,16 +138,15 @@ function FichaMedicaRetorno() {
   // Obtém o ID da ficha da URL
   useEffect(() => {
     if (router.isReady) {
-        const id = router.query.fichaId;
-        const aId = router.query.agendamentoId; // Obtém o ID do agendamento da URL
+        const id = fichaIdProp;
         if (id) {
           setConsultaId(id);
         }
         if (aId) {
-          setAgendamentoId(aId); // Define o ID do agendamento
+          setAnimalId(animalIdProp);
         }
     }
-  }, [router.isReady, router.query.fichaId]);
+  }, [router.isReady, fichaIdProp]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -220,9 +220,7 @@ function FichaMedicaRetorno() {
         ...formData
       },
       dataHora: dataFormatada,
-      agendamento: {
-          id: Number(agendamentoId)
-      }
+      animalId: Number(animalId)
     };
 
     setShowErrorAlert(false);

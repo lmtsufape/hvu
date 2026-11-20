@@ -30,6 +30,15 @@ import api from '../common/http-common-back';
     }
   }
 
+  export async function getPacientes(params = {}) {
+    try {
+      const response = await api.get('/animal/pacientes', { params });
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
   export async function getAllAnimalTutor() {
     try {
       const response = await api.get('/animal/tutor');

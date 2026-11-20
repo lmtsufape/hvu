@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import styles from './index.module.css';
-import { getTutorById } from '../../../services/tutorService';
+import { getTutorById, getTutorByAnimal } from '../../../services/tutorService';
 import { getAnimalById } from '../../../services/animalService';
 import VoltarButton from '../VoltarButton';
 
@@ -26,18 +26,28 @@ function GetPacienteById() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                if (tutorId) {
+                if (tutorId && tutorId !== "0" && tutorId !== "undefined") {
                     const tutorData = await getTutorById(tutorId);
-                    setTutor(tutorData);
+                    setTutor(tutorData || {});
+                } else if (animalId) {
+                    const tutorData = await getTutorByAnimal(animalId);
+                    setTutor(tutorData || {});
                 }
             } catch (error) {
-                console.error('Erro ao buscar dados do tutor:', error);
+                if (animalId) {
+                    try {
+                        const tutorData = await getTutorByAnimal(animalId);
+                        setTutor(tutorData || {});
+                    } catch (e) {
+                        console.error('Erro ao buscar dados do tutor por animal:', e);
+                    }
+                }
             } finally {
-                setLoading(false); // Marcar como carregado após buscar os dados
+                setLoading(false);
             }
         };
         fetchData();
-    }, [tutorId]);
+    }, [tutorId, animalId]);
 
     useEffect(() => {
         const fetchData = async () => {

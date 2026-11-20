@@ -11,7 +11,8 @@ import { createFicha } from '../../../../services/fichaService';
 import { getCurrentUsuario } from '../../../../services/userService';
 
 
-function DermatologicaSteps() {
+function DermatologicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const [step, setStep] = useState(1);
   const [userId, setUserId] = useState(null);
   const [roles, setRoles] = useState([]);
@@ -30,7 +31,7 @@ function DermatologicaSteps() {
   const [otherValueConviveComAnimais, setOtherValueConviveComAnimais] = useState("");
   const [showOtherInputProdutosUtilizados, setShowOtherInputProdutosUtilizados] = useState(false);
   const [otherValueProdutosUtilizados, setOtherValueProdutosUtilizados] = useState("");
-  const [agendamentoId, setAgendamentoId] = useState(null);
+  const [animalId, setAnimalId] = useState(null);
   const [formData, setFormData] = useState({
 
     // página 1
@@ -72,7 +73,7 @@ function DermatologicaSteps() {
     turgorCutaneo: "",
     scoreCorporal: "",
     temperatura: "",
-    
+
     alteracoesClinicas: "",
 
       options: {
@@ -84,7 +85,7 @@ function DermatologicaSteps() {
         ictaricas: false,
         naoAvaliado: false
       },
-  
+
       mucosas: {
         roseas: "",
         roseasPalidas: "",
@@ -96,7 +97,7 @@ function DermatologicaSteps() {
       },
 
       linfonodos: {},
-    
+
 
 
     // página 3
@@ -211,16 +212,15 @@ function DermatologicaSteps() {
   // Obtém o ID da ficha da URL
   useEffect(() => {
     if (router.isReady) {
-        const id = router.query.fichaId;
-        const aId = router.query.agendamentoId; 
+        const id = fichaIdProp;
         if (id) {
           setConsultaId(id);
         }
         if (aId) {
-          setAgendamentoId(aId); 
+          setAnimalId(animalIdProp);
         }
     }
-  }, [router.isReady, router.query.fichaId]);
+  }, [router.isReady, fichaIdProp]);
 
   useEffect(() => {
       if (typeof window !== 'undefined') {
@@ -257,7 +257,7 @@ function DermatologicaSteps() {
               <h3 className={styles.message}>Acesso negado: Você não tem permissão para acessar esta página.</h3>
           </div>
       );
-  }    
+  }
 
   if (!token) {
       return (
@@ -269,9 +269,9 @@ function DermatologicaSteps() {
 
   const cleanLocalStorage = () => {
     localStorage.removeItem(getLocalStorageKey());
-    localStorage.removeItem(storageKeyDrawing); 
+    localStorage.removeItem(storageKeyDrawing);
   }
- 
+
 
     const handleChangeSelect = (e) => {
       setFormData({
@@ -339,18 +339,18 @@ function DermatologicaSteps() {
                 }
             };
         }
-        else{    
+        else{
           const path = name.split(".");
-          const updated = structuredClone(prev); 
+          const updated = structuredClone(prev);
           let current = updated;
-      
+
           for (let i = 0; i < path.length - 1; i++) {
             if (!(path[i] in current)) current[path[i]] = {};
             current = current[path[i]];
           }
-      
+
           current[path[path.length - 1]] = value;
-      
+
           return updated;
         }
         // Para outros campos, mantém o comportamento padrão
@@ -362,14 +362,14 @@ function DermatologicaSteps() {
     setFormData((prev) => {
       const novosTratamentos = [...prev.tratamentoDermatologico];
       novosTratamentos[index][campo] = valor;
-  
+
       return {
         ...prev,
         tratamentoDermatologico: novosTratamentos
       };
     });
-  }; 
-  
+  };
+
   const adicionarLinhaTratamento = () => {
     setFormData((prev) => ({
       ...prev,
@@ -391,7 +391,7 @@ function DermatologicaSteps() {
       }
       return prev;
     });
-  };  
+  };
 
   const handleSaveDrawing = (imagemFinal, linhasDesenhadas) => {
     setFormData(prev => ({
@@ -403,7 +403,7 @@ function DermatologicaSteps() {
     }));
     setImagemDesenhada(imagemFinal); // Atualiza o estado da imagem desenhada
     localStorage.setItem(storageKeyDrawing, JSON.stringify(linhasDesenhadas));
-  };  
+  };
 
   const handleCheckboxChange = (event, field) => {
     const { value, checked } = event.target;
@@ -430,7 +430,7 @@ function DermatologicaSteps() {
                     ? [...prev.conviveComAnimais, value]
                     : prev.conviveComAnimais.filter((item) => item !== value)
             };
-            
+
           }
           if (field === "produtosUtilizados") {
             return {
@@ -439,7 +439,7 @@ function DermatologicaSteps() {
                     ? [...prev.produtosUtilizados, value]
                     : prev.produtosUtilizados.filter((item) => item !== value)
             };
-            
+
           }
            return prev;
         });
@@ -469,7 +469,7 @@ function DermatologicaSteps() {
 
   const handleSubmit = async (event) => {
     setShowErrorAlert(false);
-    const dataFormatada = moment().format("YYYY-MM-DDTHH:mm:ss"); 
+    const dataFormatada = moment().format("YYYY-MM-DDTHH:mm:ss");
     let conviveComAnimaisFinal = [...formData.conviveComAnimais];
     let produtosUtilizadosFinal = [...formData.produtosUtilizados];
 
@@ -483,7 +483,7 @@ function DermatologicaSteps() {
 
     }
     const fichaData = {
-        nome: "Ficha clínica dermatológica",  
+        nome: "Ficha clínica dermatológica",
         conteudo:{
             peso: formData.peso,
             ambiente: formData.ambiente,
@@ -518,7 +518,7 @@ function DermatologicaSteps() {
             mucosas: formData.mucosas,
             linfonodos: formData.linfonodos,
             alteracoesClinicas: formData.alteracoesClinicas,
-            
+
 
             ectoparasitas: formData.ectoparasitas,
             pelagem: formData.pelagem,
@@ -542,22 +542,20 @@ function DermatologicaSteps() {
 
         },
         dataHora: dataFormatada,
-        agendamento: {
-              id: Number(agendamentoId)
-           }
-        
+        animalId: Number(animalId)
+
     };
-    
+
 
     try {
         const resultado = await createFicha(fichaData);
         localStorage.setItem('fichaId', resultado.id.toString());
         localStorage.removeItem(getLocalStorageKey());
-        localStorage.removeItem(storageKeyDrawing); 
+        localStorage.removeItem(storageKeyDrawing);
         setShowAlert(true);
     } catch (error) {
         console.error("Erro ao criar ficha:", error);
-        
+
             const isDataIntegrityError = error?.response?.data?.error === "Erro de integridade de dados" || error?.response?.data?.message?.includes("violates foreign key constraint");
                 if (error?.response?.data?.message && !isDataIntegrityError) {
                     setErrorMessage(error?.response?.data?.message);
@@ -588,23 +586,23 @@ function DermatologicaSteps() {
         />
     );
   };
-      
+
   const renderStepContent = () => {
     switch(step) {
       default:
-        return <Dermatologica 
-          formData={formData} 
-          handleChange={handleChange} 
+        return <Dermatologica
+          formData={formData}
+          handleChange={handleChange}
           nextStep={nextStep}
           handleCheckboxChange={handleCheckboxChange}
           setFormData={setFormData}
-  
+
         />;
       case 1:
         return (
-          <Dermatologica 
-            formData={formData} 
-            handleChange={handleChange} 
+          <Dermatologica
+            formData={formData}
+            handleChange={handleChange}
             nextStep={nextStep}
             handleCheckboxChange={handleCheckboxChange}
             setFormData={setFormData}
@@ -619,15 +617,15 @@ function DermatologicaSteps() {
             otherValueProdutosUtilizados={otherValueProdutosUtilizados}
             setOtherValueProdutosUtilizados={setOtherValueProdutosUtilizados}
             cleanLocalStorage={cleanLocalStorage}
-            
+
 
           />
         );
       case 2:
         return (
           <Dermatologica2
-            formData={formData} 
-            handleChange={handleChange} 
+            formData={formData}
+            handleChange={handleChange}
             nextStep={nextStep}
             prevStep={prevStep}
             handleChangeSelect={handleChangeSelect}
@@ -642,24 +640,24 @@ function DermatologicaSteps() {
         <>
         {showAlert && consultaId &&
         <div className={styles.alert}>
-          <Alert message="Ficha criada com sucesso!" 
+          <Alert message="Ficha criada com sucesso!"
           show={showAlert} url={`/createConsulta/${consultaId}`} />
         </div>}
-        {showErrorAlert && 
+        {showErrorAlert &&
         <div className={styles.alert}>
-          <ErrorAlert message={"Erro ao criar ficha"} 
+          <ErrorAlert message={"Erro ao criar ficha"}
           show={showErrorAlert} />
         </div>}
 
           <Dermatologica3
-          formData={formData} 
-          handleChange={handleChange} 
+          formData={formData}
+          handleChange={handleChange}
           prevStep={prevStep}
           handleCheckboxChange={handleCheckboxChange}
           handleSubmit={handleSubmit}
           handleSaveDrawing={handleSaveDrawing}
           storageKeyDrawing={storageKeyDrawing}
-          imagemDesenhada={imagemDesenhada} 
+          imagemDesenhada={imagemDesenhada}
           handleChangeTratamentos={handleChangeTratamentos}
           tratamentos={tratamentoDermatologico}
           adicionarLinhaTratamento={adicionarLinhaTratamento}

@@ -45,9 +45,16 @@ function GetAllAgendamentosSemanaForm() {
     }
   }, []);
 
+  const formatarDataLocal = (date) => {
+    const ano = date.getFullYear();
+    const mes = String(date.getMonth() + 1).padStart(2, '0');
+    const dia = String(date.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+  };
+
   const fetchData = async () => {
-    const dataInicio = dias[0].toISOString().slice(0, 10);
-    const dataFim = dias[6].toISOString().slice(0, 10);
+    const dataInicio = formatarDataLocal(dias[0]);
+    const dataFim = formatarDataLocal(dias[6]);
     try {
       const VagasData = await getVagaByPeriod(dataInicio, dataFim);
       setVagas(VagasData);
@@ -175,7 +182,7 @@ function GetAllAgendamentosSemanaForm() {
                     const agendamentos = vagas?.filter(vaga => {
                       const vagaHora = new Date(vaga.dataHora).getHours();
                       const horarioHora = parseInt(horario.split(':')[0], 10);
-                      return vaga.dataHora.startsWith(dia.toISOString().slice(0, 10)) && vagaHora === horarioHora;
+                      return vaga.dataHora.startsWith(formatarDataLocal(dia)) && vagaHora === horarioHora;
                     });
                     return (
                       <td key={dia.toISOString()} className={styles.th}>

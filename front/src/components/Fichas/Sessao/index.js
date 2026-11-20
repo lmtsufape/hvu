@@ -17,7 +17,8 @@ import { getMedicoById } from '../../../../services/medicoService';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-function FichaSessao() {
+function FichaSessao({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
 
     const formBoxRef = useRef(null);
     const [userId, setUserId] = useState(null);
@@ -34,7 +35,6 @@ function FichaSessao() {
     const [animal, setAnimal] = useState({});
     const [showButtons, setShowButtons] = useState(false);
     const [tutor , setTutor] = useState({});
-    const [agendamentoId, setAgendamentoId] = useState(null);
     const [medicoLogado, setMedicoLogado] = useState(null); 
      
 
@@ -66,20 +66,16 @@ function FichaSessao() {
     // Obtém o ID da ficha da URL
     useEffect(() => {
     if (router.isReady) {
-        const id = router.query.fichaId;
-        const animalId = router.query.animalId;
-        const aId = router.query.agendamentoId; // Obtém o ID do agendamento da URL
+        const id = fichaIdProp;
+        const animalId = animalIdProp;
         if (id) {
             setConsultaId(id); // Armazena o ID da consulta
-        }
-        if (aId) {
-            setAgendamentoId(aId); // Armazena o ID do agendamento
         }
         if (animalId) {
             setAnimalId(animalId);
         }
     }
-    }, [router.isReady, router.query.fichaId]);
+    }, [router.isReady, fichaIdProp]);
 
    useEffect(() => {
     if (!animalId) return;
@@ -198,9 +194,7 @@ function FichaSessao() {
                 medicosResponsaveis: formData.medicosResponsaveis,
             },
             dataHora: dataFormatada,
-            agendamento: {
-                id: Number(agendamentoId)
-            }
+            animalId: Number(animalId)
         };
 
         setShowErrorAlert(false);

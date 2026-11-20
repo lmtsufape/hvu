@@ -40,9 +40,12 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-function UpdateAtoCirurgico() {
+function UpdateAtoCirurgico({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo, animalId: queryAnimalId, fichaId: queryFichaId, agendamentoId: queryAgendamentoId, consultaId: queryConsultaId } = router.query;
+  const queryAnimalId = animalIdProp;
+  const queryFichaId = fichaIdProp;
+  const queryConsultaId = undefined;
 
   const [showAlert, setShowAlert] = useState(false);
   const [showErrorAlert, setShowErrorAlert] = useState(false);
@@ -58,7 +61,6 @@ function UpdateAtoCirurgico() {
   const [showButtons, setShowButtons] = useState(false);
   const [tutor, setTutor] = useState({});
   const [isReadOnly, setIsReadOnly] = useState(false);
-  const [agendamentoId, setAgendamentoId] = useState(null);
   const [medicoLogado, setMedicoLogado] = useState(null); 
   const [consultaId, setConsultaId] = useState(null);
 
@@ -78,11 +80,10 @@ function UpdateAtoCirurgico() {
   useEffect(() => {
     if (router.isReady) {
       if (queryFichaId) setFichaId(queryFichaId);
-      if (queryAgendamentoId) setAgendamentoId(queryAgendamentoId);
       if (queryAnimalId) setAnimalId(queryAnimalId);
       if (queryConsultaId) setConsultaId(queryConsultaId);
     }
-  }, [router.isReady, queryFichaId, queryAgendamentoId, queryAnimalId, queryConsultaId]);
+  }, [router.isReady, queryFichaId, queryAnimalId, queryConsultaId]);
 
   const { protocolos = [] } = formData;
 
@@ -209,8 +210,7 @@ function UpdateAtoCirurgico() {
       nome: "Ficha de ato cirúrgico",
       conteudo: { ...formData },
       dataHora: dataFormatada,
-      agendamento: { id: Number(agendamentoId) },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

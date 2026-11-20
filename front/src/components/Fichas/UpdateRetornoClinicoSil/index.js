@@ -43,9 +43,12 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-function UpdateFichaRetornoClinicoSil() {
+function UpdateFichaRetornoClinicoSil({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo, animalId: queryAnimalId, fichaId: queryFichaId, agendamentoId: queryAgendamentoId, consultaId: queryConsultaId } = router.query;
+  const queryAnimalId = animalIdProp;
+  const queryFichaId = fichaIdProp;
+  const queryConsultaId = undefined;
 
   const [roles, setRoles] = useState([]);
   const [token, setToken] = useState("");
@@ -62,7 +65,6 @@ function UpdateFichaRetornoClinicoSil() {
   const [tutor, setTutor] = useState({});
   const [fichaId, setFichaId] = useState(null);
   const [data, setData] = useState("");
-  const [agendamentoId, setAgendamentoId] = useState(null);
   const [medicoLogado, setMedicoLogado] = useState(null);
   const [isReadOnly, setIsReadOnly] = useState(false);
 
@@ -90,9 +92,8 @@ function UpdateFichaRetornoClinicoSil() {
       if (queryConsultaId) setConsultaId(queryConsultaId);
       if (queryAnimalId) setAnimalId(queryAnimalId);
       if (queryFichaId) setFichaId(queryFichaId);
-      if (queryAgendamentoId) setAgendamentoId(queryAgendamentoId);
     }
-  }, [router.isReady, queryConsultaId, queryAnimalId, queryFichaId, queryAgendamentoId]);
+  }, [router.isReady, queryConsultaId, queryAnimalId, queryFichaId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -194,9 +195,8 @@ function UpdateFichaRetornoClinicoSil() {
     if (event?.preventDefault) event.preventDefault();
     setShowErrorAlert(false);
 
-    const currentModo = modo || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('modo'));
-    const currentFichaId = fichaId || queryFichaId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fichaId'));
-    const currentAgendamentoId = agendamentoId || queryAgendamentoId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('agendamentoId'));
+    const currentModo = modo;
+    const currentFichaId = fichaId || queryFichaId;
 
     const dataFormatada = moment(data).isValid() 
       ? moment(data).format("YYYY-MM-DDTHH:mm:ss") 
@@ -217,8 +217,7 @@ function UpdateFichaRetornoClinicoSil() {
         outros_texto: formData.outros_texto
       },
       dataHora: dataFormatada,
-      agendamento: { id: Number(currentAgendamentoId) },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

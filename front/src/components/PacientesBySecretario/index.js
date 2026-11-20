@@ -2,11 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import styles from "./index.module.css";
 import SearchBar from '../SearchBar';
-import { getAllTutor } from '../../../services/tutorService';
+import { getPacientes } from '../../../services/animalService';
 import VoltarButton from '../VoltarButton';
 
 function PacientesBySecretario() {
-    const [tutores, setTutores] = useState([]);
+    const [pacientes, setPacientes] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [roles, setRoles] = useState([]);
     const [token, setToken] = useState("");
@@ -26,12 +26,12 @@ function PacientesBySecretario() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const tutoresData = await getAllTutor();
-                setTutores(tutoresData);
+                const data = await getPacientes({ origem: "HVU" });
+                setPacientes(data || []);
             } catch (error) {
                 console.error('Erro ao buscar pacientes:', error);
             } finally {
-                setLoading(false); // Marcar como carregado após buscar os dados
+                setLoading(false);
             }
         };
         fetchData();
@@ -58,10 +58,14 @@ function PacientesBySecretario() {
         setSearchTerm(term);
     };
 
-    // Função para filtrar os tutores com base no nome do tutor
-    const filteredTutores = tutores.filter(tutor => {
-        // Verifica se o nome do tutor corresponde ao termo de pesquisa
-        return tutor.nome?.toLowerCase().includes(searchTerm.toLowerCase());
+    const filteredPacientes = pacientes.filter(item => {
+        const term = searchTerm.trim().toLowerCase();
+        if (!term) return true;
+        return (
+            (item.animalNome || "").toLowerCase().includes(term) ||
+            (item.racaNome || "").toLowerCase().includes(term) ||
+            (item.especieNome || "").toLowerCase().includes(term)
+        );
     });
 
     return (
@@ -71,48 +75,36 @@ function PacientesBySecretario() {
             <div className={styles.navbar}>
                 <SearchBar
                     className={styles.pesquisa}
-                    placeholder={"Buscar tutor(a)"}
+                    placeholder={"Buscar paciente, raça ou espécie"}
                     onSearchChange={handleSearchChange}
                 />
             </div>
-            {filteredTutores.length === 0 ? (
-                <p className={styles.paragrafo}>Nenhum animal encontrado com o&#40;a&#41; tutor&#40;a&#41; buscado.</p>
+            {filteredPacientes.length === 0 ? (
+                <p className={styles.paragrafo}>Nenhum paciente encontrado com o termo buscado.</p>
             ) : (
                 <ul className={styles.lista}>
-                    {filteredTutores.map(tutor => (
-                        <li key={tutor.id} className={styles.info_box}>
+                    {filteredPacientes.map(item => (
+                        <li key={item.animalId} className={styles.info_box} style={{ flexDirection: "row", alignItems: "center" }}>
                             <div className={styles.info}>
-                                <h6>Responsavel</h6>
-                                <p>{tutor.nome}</p>
+                                <h6>Paciente</h6>
+                                <p>{item.animalNome || "Não informado"}</p>
                             </div>
-                            {tutor.animal?.length === 0 ? (
-                                <p className={styles.paragrafo}>Não há animais cadastrados para este tutor.</p>
-                            ) : (
-                                tutor.animais?.map(animal => (
-                                    <div key={animal.id} className={styles.info_container}>
-                                        <div className={styles.info}>
-                                            <h6>Paciente</h6>
-                                            <p>{animal.nome}</p>
-                                        </div>
-                                        <div className={styles.info}>
-                                            <h6>Espécie</h6>
-                                            <p>{animal.raca ? animal.raca.especie.nome : 'Não especificado'}</p>
-                                        </div>
-                                        <div className={styles.info}>
-                                            <h6>Raça</h6>
-                                            <p>{animal.raca ? animal.raca.nome : 'Não especificado'}</p>
-                                        </div>
-                                        <div>
-                                            <button
-                                                className={styles.acessar_button}
-                                                onClick={() => router.push(`/getTutorByIdSecretario/${tutor.id}/${animal.id}`)}
-                                            >
-                                                Visualizar
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))
-                            )}
+                            <div className={styles.info}>
+                                <h6>Espécie</h6>
+                                <p>{item.especieNome || "Não especificado"}</p>
+                            </div>
+                            <div className={styles.info}>
+                                <h6>Raça</h6>
+                                <p>{item.racaNome || "Não especificado"}</p>
+                            </div>
+                            <div className={styles.button_box}>
+                                <button
+                                    className={styles.acessar_button}
+                                    onClick={() => router.push(`/getTutorByIdSecretario/0/${item.animalId}`)}
+                                >
+                                    Visualizar
+                                </button>
+                            </div>
                         </li>
                     ))}
                 </ul>
