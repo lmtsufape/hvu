@@ -36,9 +36,11 @@ import jakarta.transaction.Transactional;
 import br.edu.ufape.hvu.mapper.AnimalMapper;
 import br.edu.ufape.hvu.mapper.FichaMapper;
 import br.edu.ufape.hvu.mapper.ConsultaMapper;
+import br.edu.ufape.hvu.mapper.ProdutoMapper;
 import br.edu.ufape.hvu.controller.dto.response.AnimalResponseFix;
 import br.edu.ufape.hvu.controller.dto.response.ConsultaResponseFix;
 import br.edu.ufape.hvu.controller.dto.response.AnimalERacaPorOrigemResponse;
+import br.edu.ufape.hvu.controller.dto.response.ProdutoResponse;
 
 @Service
 @RequiredArgsConstructor
@@ -2344,5 +2346,74 @@ public class Facade {
     @Transactional
     public void deleteCampoLaudoMicroscopia(long id) {
         campoLaudoMicroscopiaServiceInterface.deleteCampoLaudoMicroscopia(id);
+    }
+
+    // Produto (SFAR)
+    // --------------------------------------------------------------
+
+    private final ProdutoServiceInterface produtoServiceInterface;
+    private final ProdutoMapper produtoMapper;
+
+    @Transactional
+    public ProdutoResponse saveProduto(ProdutoRequest request) {
+        validarDadosProduto(request);
+        String codigoNormalizado = request.getCodigo().trim();
+
+        if (produtoServiceInterface.existsByCodigo(codigoNormalizado)) {
+            throw new BusinessException("002", "Já existe um produto cadastrado com o código informado.");
+        }
+
+        Produto novoProduto = produtoMapper.toEntity(request);
+        Produto salvo = produtoServiceInterface.saveProduto(novoProduto);
+        return produtoMapper.toResponse(salvo);
+    }
+
+    @Transactional
+    public ProdutoResponse updateProduto(ProdutoRequest request, long id) {
+        validarDadosProduto(request);
+        Produto produtoExistente = produtoServiceInterface.findProdutoById(id);
+        String codigoNormalizado = request.getCodigo().trim();
+
+        if (produtoServiceInterface.existsByCodigoAndIdNot(codigoNormalizado, id)) {
+            throw new BusinessException("002", "Já existe um produto cadastrado com o código informado.");
+        }
+
+        produtoMapper.updateEntity(request, produtoExistente);
+        Produto atualizado = produtoServiceInterface.updateProduto(produtoExistente);
+        return produtoMapper.toResponse(atualizado);
+    }
+
+    public ProdutoResponse findProdutoById(long id) {
+        return produtoMapper.toResponse(produtoServiceInterface.findProdutoById(id));
+    }
+
+    public List<ProdutoResponse> getAllProduto() {
+        return produtoMapper.toResponseList(produtoServiceInterface.getAllProduto());
+    }
+
+    @Transactional
+    public void deleteProduto(long id) {
+        produtoServiceInterface.deleteProduto(id);
+    }
+
+    private void validarDadosProduto(ProdutoRequest request) {
+        if (request == null) {
+            throw new BusinessException("001", "Dados do produto são obrigatórios.");
+        }
+        if (request.getCodigo() == null || request.getCodigo().trim().isEmpty()) {
+            throw new BusinessException("001", "Código do produto é obrigatório.");
+        }
+        if (request.getNome() == null || request.getNome().trim().isEmpty()) {
+            throw new BusinessException("001", "Nome do produto é obrigatório.");
+        }
+        if (request.getCategoria() == null || request.getCategoria().trim().isEmpty()) {
+            throw new BusinessException("001", "Categoria do produto é obrigatória.");
+        }
+        if (request.getUnidadeMedida() == null || request.getUnidadeMedida().trim().isEmpty()) {
+            throw new BusinessException("001", "Unidade de medida é obrigatória.");
+        }
+        if (request.getValorUnitario() == null || request.getValorUnitario() < 0) {
+            throw new BusinessException("001", "Valor unitário deve ser maior ou igual a zero.");
+        }
     }
 }
