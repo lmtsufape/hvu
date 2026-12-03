@@ -1,8 +1,18 @@
-import React, { useState, useEffect, useMemo } from "react";
-import styles from "./index.module.css";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
+import styles from "./index.module.css";
 import { getFichasByAnimalId } from "../../../services/fichaService";
-import { getAgendamento } from "../../../services/agendamentoService"; // <- busca agendamentos do sistema
+
+const normalizarTexto = (texto) =>
+  (texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+const normalizarRole = (role) =>
+  String(role || "")
+    .replace(/^ROLE_/i, "")
+    .toLowerCase();
 
 function HistoricoFichasAnimal({
   animalId: animalIdProp,
@@ -11,20 +21,14 @@ function HistoricoFichasAnimal({
   allowedRoles = ["medico"],
 }) {
   const router = useRouter();
-  const { id: animalIdFromRoute } = router.query;
-  const animalId = animalIdProp || animalIdFromRoute;
-
-  const [agendamentosComFichas, setAgendamentosComFichas] = useState(new Map());
+  const [fichas, setFichas] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroTipoFicha, setFiltroTipoFicha] = useState("");
   const [roles, setRoles] = useState([]);
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(true);
-
-  // Estados para adição de fichas
-  const [fichaParaAdicionar, setFichaParaAdicionar] = useState({});
+  const [erro, setErro] = useState("");
   const [fichaGeralSelecionada, setFichaGeralSelecionada] = useState("");
-  const [agendamentoFallbackId, setAgendamentoFallbackId] = useState(null);
 
   const rotasPorNome = {
     "Ficha clínica ortopédica": "/updateFichaOrtopedica",
@@ -47,155 +51,129 @@ function HistoricoFichasAnimal({
   };
 
   useEffect(() => {
-    const carregarDados = async () => {
-      if (!animalId) {
+    if (!animalIdProp) {
+      if (router.isReady) {
+        setFichas([]);
+        setErro("");
         setLoading(false);
-        return;
       }
+      return;
+    }
 
-      // 1. Procura no sistema se esse animal tem ALGUM agendamento existente para usar o ID
-      try {
-        const todosAgendamentos = await getAgendamento();
-        if (Array.isArray(todosAgendamentos)) {
-          const agendamentoDoAnimal = todosAgendamentos.find(
-            (ag) =>
-              ag.animal?.id === Number(animalId) ||
-              ag.animalId === Number(animalId),
-          );
-          if (agendamentoDoAnimal?.id) {
-            setAgendamentoFallbackId(agendamentoDoAnimal.id);
-          }
-        }
-      } catch (errAg) {
-        console.warn(
-          "Não foi possível carregar a lista de agendamentos:",
-          errAg,
-        );
-      }
+    let ativo = true;
+    setLoading(true);
+    setErro("");
 
-      // 2. Busca o histórico de fichas já existentes do animal
-      try {
-        const todasAsFichas = await getFichasByAnimalId(animalId);
-
-        if (Array.isArray(todasAsFichas) && todasAsFichas.length > 0) {
-          const groupedByAgendamento = todasAsFichas.reduce((acc, ficha) => {
-            const agendamento = ficha.agendamento;
-            if (agendamento?.id) {
-              if (!acc.has(agendamento.id)) {
-                acc.set(agendamento.id, {
-                  ...agendamento,
-                  fichas: [],
-                  medico: ficha.medico || null,
-                  medicoResponsavel: ficha.medicoResponsavel || null,
-                });
-              }
-              acc.get(agendamento.id).fichas.push(ficha);
-            }
-            return acc;
-          }, new Map());
-
-          const agendamentoIds = Array.from(groupedByAgendamento.keys());
-          if (agendamentoIds.length > 0) {
-            setAgendamentoFallbackId(agendamentoIds[0]);
-          }
-
-          setAgendamentosComFichas(groupedByAgendamento);
-        } else {
-          setAgendamentosComFichas(new Map());
-        }
-      } catch (error) {
+    getFichasByAnimalId(animalIdProp)
+      .then((resultado) => {
+        if (!ativo) return;
+        setFichas(Array.isArray(resultado) ? resultado : []);
+      })
+      .catch((error) => {
+        if (!ativo) return;
         console.error("Erro ao carregar fichas:", error);
-        setAgendamentosComFichas(new Map());
-      } finally {
-        setLoading(false);
-      }
-    };
+        setFichas([]);
+        if (error?.response?.status === 403) {
+          setErro("Você não tem permissão para visualizar as fichas deste animal.");
+        } else if (error?.response?.status === 404) {
+          setErro("Animal não encontrado.");
+        } else {
+          setErro("Erro ao carregar o histórico de fichas do paciente.");
+        }
+      })
+      .finally(() => {
+        if (ativo) {
+          setLoading(false);
+        }
+      });
 
-    carregarDados();
-  }, [animalId]);
+    return () => {
+      ativo = false;
+    };
+  }, [animalIdProp, router.isReady]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const storedToken = localStorage.getItem("token");
-      const storedRoles = JSON.parse(localStorage.getItem("roles") || "[]");
-      setToken(storedToken || "");
-      setRoles(storedRoles || []);
+      setToken(localStorage.getItem("token") || "");
+      try {
+        const storedRoles = JSON.parse(localStorage.getItem("roles") || "[]");
+        setRoles(Array.isArray(storedRoles) ? storedRoles : []);
+      } catch {
+        setRoles([]);
+      }
     }
   }, []);
+
+  const rolesNormalizadas = useMemo(
+    () => roles.map(normalizarRole),
+    [roles],
+  );
+
+  const isMedico = rolesNormalizadas.includes("medico");
+
+  const tiposFichaDisponiveis = useMemo(
+    () => [...new Set(fichas.map((ficha) => ficha.nome).filter(Boolean))].sort(),
+    [fichas],
+  );
+
+  const fichasFiltradas = useMemo(() => {
+    const termo = normalizarTexto(searchTerm.trim());
+    return fichas.filter((ficha) => {
+      const correspondeBusca =
+        !termo ||
+        normalizarTexto(ficha.medico?.nome).includes(termo) ||
+        normalizarTexto(ficha.nome).includes(termo);
+      const correspondeTipo =
+        !filtroTipoFicha || ficha.nome === filtroTipoFicha;
+      return correspondeBusca && correspondeTipo;
+    });
+  }, [fichas, searchTerm, filtroTipoFicha]);
 
   const formatDate = (dateString) => {
     if (!dateString) return "Data não informada";
     const date = new Date(dateString);
-    if (isNaN(date)) return "Data inválida";
-    const day = String(date.getDate()).padStart(2, "0");
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    return `${day}/${month} às ${hours}:${minutes}`;
+    if (Number.isNaN(date.getTime())) return "Data inválida";
+    return `${String(date.getDate()).padStart(2, "0")}/${String(
+      date.getMonth() + 1,
+    ).padStart(2, "0")}/${date.getFullYear()} às ${String(
+      date.getHours(),
+    ).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   };
 
-  const tiposFichaDisponiveis = useMemo(() => {
-    const tipos = new Set();
-    Array.from(agendamentosComFichas.values()).forEach((agendamento) => {
-      (agendamento.fichas || []).forEach((ficha) => {
-        if (ficha.nome) tipos.add(ficha.nome);
-      });
-    });
-    return Array.from(tipos).sort();
-  }, [agendamentosComFichas]);
-
-  // Adicionar ficha atrelada a uma consulta já listada
-  const handleAdicionarFicha = (agendamentoId) => {
-    const tipoSelecionado = fichaParaAdicionar[agendamentoId];
-    if (!tipoSelecionado) {
-      alert("Por favor, selecione um tipo de ficha.");
+  const navegarParaFicha = (nome, fichaId, modo) => {
+    const path = rotasPorNome[nome];
+    if (!path) {
+      alert(`A rota para "${nome}" ainda não foi implementada.`);
       return;
     }
 
-    const pathBase = rotasPorNome[tipoSelecionado];
-    if (pathBase) {
-      router.push(
-        `${pathBase}?animalId=${animalId}&agendamentoId=${agendamentoId}&modo=criar`,
-      );
-    } else {
-      alert(`A rota para "${tipoSelecionado}" não foi localizada.`);
+    const params = new URLSearchParams();
+    if (modo !== "criar" && fichaId) {
+      params.set("fichaId", String(fichaId));
     }
+    if (animalIdProp) {
+      params.set("animalId", String(animalIdProp));
+    }
+    params.set("modo", modo);
+
+    router.push(`${path}?${params.toString()}`);
   };
 
-  // Adicionar ficha no botão superior (mesmo sem fichas)
-  const handleAdicionarNovaFichaGeral = () => {
-    if (!fichaGeralSelecionada) {
-      alert("Por favor, selecione um tipo de ficha.");
-      return;
-    }
+  const temFiltrosAtivos = Boolean(searchTerm.trim() || filtroTipoFicha);
 
-    const pathBase = rotasPorNome[fichaGeralSelecionada];
-    if (!pathBase) {
-      alert(`A rota para "${fichaGeralSelecionada}" não foi localizada.`);
-      return;
-    }
-
-    // Se encontramos um agendamento prévio no banco, enviamos ele para a tela de update não quebrar
-    if (agendamentoFallbackId) {
-      router.push(
-        `${pathBase}?animalId=${animalId}&agendamentoId=${agendamentoFallbackId}&modo=criar`,
-      );
-    } else {
-      // Caso o animal não tenha NENHUM agendamento no banco:
-      // Redireciona com animalId. (Se a tela de update quebrar aqui, é porque no Java a entidade Ficha exige obrigatoriamente um Agendamento existente).
-      router.push(`${pathBase}?animalId=${animalId}&modo=criar`);
-    }
+  const limparFiltros = () => {
+    setSearchTerm("");
+    setFiltroTipoFicha("");
   };
 
   if (loading) {
-    return (
-      <div className={styles.message}>Carregando histórico do paciente...</div>
-    );
+    return <div className={styles.message}>Carregando histórico do paciente...</div>;
   }
 
+  const allowedNormalizadas = allowedRoles.map(normalizarRole);
   if (
     !skipPermissionCheck &&
-    (!token || !allowedRoles.some((role) => roles.includes(role)))
+    (!token || !allowedNormalizadas.some((role) => rolesNormalizadas.includes(role)))
   ) {
     return (
       <div className={styles.container}>
@@ -204,50 +182,11 @@ function HistoricoFichasAnimal({
     );
   }
 
-  // Qualquer médico ou quem estiver acessando pela rota embedded de médico
-  const podeAdicionarFicha = roles.includes("medico") || embedded;
-
-  const filteredAgendamentos = Array.from(agendamentosComFichas.values())
-    .filter((agendamento) => {
-      const term = searchTerm.trim().toLowerCase();
-
-      if (term) {
-        const temMedicoCriador = (agendamento.fichas || []).some((ficha) =>
-          (ficha.medico?.nome || "").toLowerCase().includes(term),
-        );
-        if (!temMedicoCriador) return false;
-      }
-
-      if (filtroTipoFicha) {
-        const temTipo = (agendamento.fichas || []).some(
-          (ficha) => ficha.nome === filtroTipoFicha,
-        );
-        if (!temTipo) return false;
-      }
-
-      return true;
-    })
-    .map((agendamento) => {
-      if (!filtroTipoFicha) return agendamento;
-
-      return {
-        ...agendamento,
-        fichas: (agendamento.fichas || []).filter(
-          (ficha) => ficha.nome === filtroTipoFicha,
-        ),
-      };
-    });
-
-  const limparFiltros = () => {
-    setSearchTerm("");
-    setFiltroTipoFicha("");
-  };
-
-  const temFiltrosAtivos = searchTerm || filtroTipoFicha;
-
   return (
     <div
-      className={`${styles.pageContainer} ${embedded ? styles.embeddedContainer : ""}`}
+      className={`${styles.pageContainer} ${
+        embedded ? styles.embeddedContainer : ""
+      }`}
     >
       <div className={styles.headerArea}>
         {!embedded && (
@@ -256,58 +195,53 @@ function HistoricoFichasAnimal({
           </div>
         )}
 
-        {/* Botão Superior para médicos adicionarem ficha livremente */}
-        {podeAdicionarFicha && filteredAgendamentos.length === 0 && (
-          <div
-            style={{
-              display: "flex",
-              gap: "10px",
-              alignItems: "center",
-              marginBottom: "18px",
-            }}
-          >
-            <select
-              className={styles.filtroSelect}
-              value={fichaGeralSelecionada}
-              onChange={(e) => setFichaGeralSelecionada(e.target.value)}
-              style={{ maxWidth: "320px" }}
-            >
-              <option value="">Selecionar ficha para adicionar...</option>
-              {Object.keys(rotasPorNome).map((tipo) => (
-                <option key={tipo} value={tipo}>
-                  {tipo}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className={styles.acessar_button}
-              onClick={handleAdicionarNovaFichaGeral}
-            >
-              Adicionar Ficha
-            </button>
+        {isMedico && (
+          <div className={styles.filtrosContainer}>
+            <div className={styles.filtroRow}>
+              <div className={styles.filtroGroup}>
+                <select
+                  className={styles.filtroSelect}
+                  value={fichaGeralSelecionada}
+                  onChange={(event) => setFichaGeralSelecionada(event.target.value)}
+                >
+                  <option value="">Selecionar ficha para adicionar...</option>
+                  {Object.keys(rotasPorNome).map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {tipo}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                className={styles.acessar_button}
+                disabled={!fichaGeralSelecionada || !animalIdProp}
+                onClick={() =>
+                  fichaGeralSelecionada &&
+                  navegarParaFicha(fichaGeralSelecionada, null, "criar")
+                }
+              >
+                Adicionar Ficha
+              </button>
+            </div>
           </div>
         )}
 
         <div className={styles.filtrosContainer}>
           <div className={styles.filtroRow}>
             <div className={styles.filtroGroup}>
-              <label className={styles.filtroLabel}>Buscar por médico</label>
               <input
-                type="text"
                 className={styles.filtroInput}
-                placeholder="Digite o nome do médico"
+                placeholder="Buscar por nome do médico ou tipo de ficha"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(event) => setSearchTerm(event.target.value)}
               />
             </div>
-
             <div className={styles.filtroGroup}>
-              <label className={styles.filtroLabel}>Tipo de ficha</label>
               <select
                 className={styles.filtroSelect}
                 value={filtroTipoFicha}
-                onChange={(e) => setFiltroTipoFicha(e.target.value)}
+                onChange={(event) => setFiltroTipoFicha(event.target.value)}
               >
                 <option value="">Todos os tipos</option>
                 {tiposFichaDisponiveis.map((tipo) => (
@@ -317,12 +251,11 @@ function HistoricoFichasAnimal({
                 ))}
               </select>
             </div>
-
             {temFiltrosAtivos && (
               <button
+                type="button"
                 className={styles.limparFiltrosButton}
                 onClick={limparFiltros}
-                type="button"
               >
                 Limpar filtros
               </button>
@@ -331,7 +264,9 @@ function HistoricoFichasAnimal({
         </div>
       </div>
 
-      {filteredAgendamentos.length === 0 ? (
+      {erro ? (
+        <div className={styles.message}>{erro}</div>
+      ) : fichasFiltradas.length === 0 ? (
         <div className={styles.message}>
           {temFiltrosAtivos
             ? "Nenhuma ficha encontrada com os filtros informados."
@@ -339,121 +274,36 @@ function HistoricoFichasAnimal({
         </div>
       ) : (
         <ul className={styles.list}>
-          {filteredAgendamentos.map((vaga) => (
-            <li key={vaga.id} className={styles.agendamento_container}>
-              <div className={styles.agendamentoHeader}>
-                <div>
-                  <h1>Consulta</h1>
-                  <h2>{formatDate(vaga.dataVaga)}</h2>
-                </div>
+          {fichasFiltradas.map((ficha) => (
+            <li key={ficha.id} className={styles.ficha_item}>
+              <div className={styles.ficha_info}>
+                <span className={styles.ficha_nome}>
+                  {ficha.nome || "Ficha sem nome"}
+                </span>
+                <span className={styles.ficha_medico}>
+                  Médico: {ficha.medico?.nome || "Não informado"}
+                </span>
+                <span className={styles.ficha_data}>
+                  Criada em: {formatDate(ficha.dataHora)}
+                </span>
               </div>
-
-              <div className={styles.fichas_list}>
-                <p className={styles.medicoPrincipal}>
-                  Médico responsável:{" "}
-                  {vaga.medicoResponsavel?.nome || "Não informado"}
-                </p>
-
-                {podeAdicionarFicha && (
-                  <div
-                    className={styles.adicionarFichaContainer}
-                    style={{
-                      display: "flex",
-                      gap: "8px",
-                      alignItems: "center",
-                      margin: "10px 0",
-                    }}
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button
+                  type="button"
+                  className={styles.acessar_button}
+                  onClick={() => navegarParaFicha(ficha.nome, ficha.id, "visualizar")}
+                >
+                  Visualizar
+                </button>
+                {isMedico && (
+                  <button
+                    type="button"
+                    className={styles.acessar_button}
+                    onClick={() => navegarParaFicha(ficha.nome, ficha.id, "editar")}
                   >
-                    <select
-                      className={styles.filtroSelect}
-                      value={fichaParaAdicionar[vaga.id] || ""}
-                      onChange={(e) =>
-                        setFichaParaAdicionar({
-                          ...fichaParaAdicionar,
-                          [vaga.id]: e.target.value,
-                        })
-                      }
-                    >
-                      <option value="">Selecionar nova ficha...</option>
-                      {Object.keys(rotasPorNome).map((tipo) => (
-                        <option key={tipo} value={tipo}>
-                          {tipo}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className={styles.acessar_button}
-                      onClick={() => handleAdicionarFicha(vaga.id)}
-                    >
-                      Adicionar
-                    </button>
-                  </div>
+                    Editar
+                  </button>
                 )}
-
-                <h3>Fichas da Consulta:</h3>
-
-                {vaga.fichas.map((ficha) => (
-                  <div key={ficha.id} className={styles.ficha_item}>
-                    <div className={styles.ficha_info}>
-                      <span className={styles.ficha_nome}>
-                        {ficha.nome || "Ficha sem nome"}
-                      </span>
-                      <span className={styles.ficha_medico}>
-                        Médico que criou:{" "}
-                        {ficha.medico?.nome || "Não informado"}
-                      </span>
-                      <span className={styles.ficha_prontuario}>
-                        Prontuário:{" "}
-                        {ficha?.animal?.codigoProntuario || "Não informado"}
-                      </span>
-                      <span className={styles.ficha_data}>
-                        Criada em:{" "}
-                        {ficha.dataHora
-                          ? formatDate(ficha.dataHora)
-                          : "Data não informada"}
-                      </span>
-                    </div>
-
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button
-                        className={styles.acessar_button}
-                        onClick={() => {
-                          const basePath = rotasPorNome[ficha.nome];
-
-                          if (basePath) {
-                            const url = `${basePath}?fichaId=${ficha.id}&animalId=${animalId}&agendamentoId=${vaga.id}&modo=visualizar`;
-                            router.push(url);
-                          } else {
-                            alert(
-                              `A visualização para "${ficha.nome}" ainda não foi implementada.`,
-                            );
-                          }
-                        }}
-                      >
-                        Visualizar
-                      </button>
-
-                      <button
-                        className={styles.acessar_button}
-                        onClick={() => {
-                          const basePath = rotasPorNome[ficha.nome];
-
-                          if (basePath) {
-                            const url = `${basePath}?fichaId=${ficha.id}&animalId=${animalId}&agendamentoId=${vaga.id}&modo=editar`;
-                            router.push(url);
-                          } else {
-                            alert(
-                              `A edição para "${ficha.nome}" ainda não foi implementada.`,
-                            );
-                          }
-                        }}
-                      >
-                        Editar
-                      </button>
-                    </div>
-                  </div>
-                ))}
               </div>
             </li>
           ))}

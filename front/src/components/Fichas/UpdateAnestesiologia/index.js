@@ -34,9 +34,9 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-export default function AnestesiologiaSteps() {
+export default function AnestesiologiaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo } = router.query;
 
   const [animalId, setAnimalId] = useState(null);
   const [animal, setAnimal] = useState({});
@@ -52,7 +52,6 @@ export default function AnestesiologiaSteps() {
   const [consultaId, setConsultaId] = useState(null);
   const [fichaId, setFichaId] = useState(null);
   const [data, setData] = useState([]);
-  const [agendamentoId, setAgendamentoId] = useState(null);
 
   /* auth */
   const [loading, setLoading] = useState(true);
@@ -67,10 +66,9 @@ export default function AnestesiologiaSteps() {
 
   useEffect(() => {
     if (router.isReady) {
-      if (router.query.animalId) setAnimalId(router.query.animalId);
+      if (animalIdProp) setAnimalId(animalIdProp);
       if (router.query.consultaId) setConsultaId(router.query.consultaId);
-      if (router.query.agendamentoId) setAgendamentoId(router.query.agendamentoId);
-      if (router.query.fichaId) setFichaId(router.query.fichaId);
+      if (fichaIdProp) setFichaId(fichaIdProp);
     }
   }, [router.isReady, router.query]);
 
@@ -182,8 +180,7 @@ export default function AnestesiologiaSteps() {
       nome: "Ficha Anestesiológica",
       conteudo: { ...formData },
       dataHora: moment(data).isValid() ? moment(data).format("YYYY-MM-DDTHH:mm:ss") : moment().format("YYYY-MM-DDTHH:mm:ss"),
-      agendamento: { id: Number(agendamentoId) },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

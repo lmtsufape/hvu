@@ -4,10 +4,12 @@ import br.edu.ufape.hvu.controller.dto.request.AnimalRequest;
 import br.edu.ufape.hvu.controller.dto.request.FichaCreateRequest;
 import br.edu.ufape.hvu.facade.Facade;
 import br.edu.ufape.hvu.model.Animal;
+import br.edu.ufape.hvu.model.Agendamento;
 import br.edu.ufape.hvu.model.ContadorProntuario;
 import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 import br.edu.ufape.hvu.model.enums.TipoAnimal;
 import br.edu.ufape.hvu.repository.AnimalRepository;
+import br.edu.ufape.hvu.repository.AgendamentoRepository;
 import br.edu.ufape.hvu.repository.ContadorProntuarioRepository;
 import br.edu.ufape.hvu.repository.FichaRepository;
 import br.edu.ufape.hvu.service.CodigoProntuarioService;
@@ -30,6 +32,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -64,6 +67,9 @@ class CodigoProntuarioIntegrationTest {
     private AnimalRepository animalRepository;
 
     @Autowired
+    private AgendamentoRepository agendamentoRepository;
+
+    @Autowired
     private ContadorProntuarioRepository contadorProntuarioRepository;
 
     @Autowired
@@ -81,6 +87,7 @@ class CodigoProntuarioIntegrationTest {
     @BeforeEach
     void configurar() {
         fichaRepository.deleteAll();
+        agendamentoRepository.deleteAll();
         animalRepository.deleteAll();
         contadorProntuarioRepository.deleteAll();
         contadorProntuarioRepository.save(new ContadorProntuario());
@@ -145,6 +152,20 @@ class CodigoProntuarioIntegrationTest {
         assertEquals(TipoAnimal.COMUM, atualizado.getTipo());
 
         criarFicha(atualizado);
+
+        assertEquals("001", buscarAnimal(animal.getId()).getCodigoProntuario());
+    }
+
+    @Test
+    void criarFichaAposAgendamentoHistorico_geraProntuarioSemVinculoComAgendamento() {
+        Animal animal = criarAnimal(TipoAnimal.COMUM);
+        Agendamento agendamento = new Agendamento();
+        agendamento.setAnimal(animal);
+        agendamento.setStatus("Cancelado");
+        agendamento.setDataVaga(LocalDateTime.now().minusDays(1));
+        agendamentoRepository.save(agendamento);
+
+        criarFicha(animal);
 
         assertEquals("001", buscarAnimal(animal.getId()).getCodigoProntuario());
     }

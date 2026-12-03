@@ -14,7 +14,8 @@ import { getAnimalById } from '../../../../services/animalService';
 import { useRouter } from 'next/router';
 import { getMedicoById } from '../../../../services/medicoService';
 
-function FichaAtoCirurgico() {
+function FichaAtoCirurgico({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
     const [showAlert, setShowAlert] = useState(false);
     const [showErrorAlert, setShowErrorAlert] = useState(false);
     const [roles, setRoles] = useState([]);
@@ -26,7 +27,6 @@ function FichaAtoCirurgico() {
     const [animal, setAnimal] = useState({});
     const [showButtons, setShowButtons] = useState(false);
     const [tutor, setTutor] = useState({});
-    const [agendamentoId, setAgendamentoId] = useState(null);
     const [medicoLogado, setMedicoLogado] = useState(null); 
 
 
@@ -126,20 +126,16 @@ function FichaAtoCirurgico() {
 
     useEffect(() => {
         if (router.isReady) {
-            const id = router.query.fichaId;
-            const animalId = router.query.animalId;
-            const aId = router.query.agendamentoId; // Obtém o ID do agendamento da UR
+            const id = fichaIdProp;
+            const animalId = animalIdProp;
             if (id) {
                 setConsultaId(id);
-            }
-            if (aId) {
-                setAgendamentoId(aId);
             }
             if (animalId) {
                 setAnimalId(animalId);
             }
         }
-    }, [router.isReady, router.query.fichaId]);
+    }, [router.isReady, fichaIdProp]);
 
     useEffect(() => {
         if (!animalId) return;
@@ -214,9 +210,7 @@ function FichaAtoCirurgico() {
 
             },
             dataHora: dataFormatada,
-            agendamento: {
-                id: Number(agendamentoId)
-            }
+            animalId: Number(animalId)
         };
 
 

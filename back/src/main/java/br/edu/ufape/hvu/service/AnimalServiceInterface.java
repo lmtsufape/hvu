@@ -4,6 +4,7 @@ import java.util.List;
 import br.edu.ufape.hvu.model.Animal;
 import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 import br.edu.ufape.hvu.controller.dto.response.AnimalERacaPorOrigemResponse;
+import br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse;
 
 public interface AnimalServiceInterface {
 	Animal saveAnimal(Animal o);
@@ -13,4 +14,5 @@ public interface AnimalServiceInterface {
 	List<Animal> getAllAnimal();
 	List<Animal> findAnimalsByOrigemAnimal(OrigemAnimal origem);
 	List<AnimalERacaPorOrigemResponse> findAnimaisERacasPorOrigem(OrigemAnimal origem);
+	List<PacienteFlatResponse> findPacientesFlat(String nome, String raca, OrigemAnimal origem);
 }

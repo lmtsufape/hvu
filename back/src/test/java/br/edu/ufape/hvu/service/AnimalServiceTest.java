@@ -2,6 +2,8 @@ package br.edu.ufape.hvu.service;
 
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.model.Animal;
+import br.edu.ufape.hvu.model.enums.OrigemAnimal;
+import br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse;
 import br.edu.ufape.hvu.repository.AnimalRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,6 +11,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,5 +50,33 @@ class AnimalServiceTest {
 
         assertThatThrownBy(() -> animalService.findAnimalById(99L))
                 .isInstanceOf(IdNotFoundException.class);
+    }
+
+    @Test
+    void deveBuscarPacientesFlatSemOrigem() {
+        List<PacienteFlatResponse> mockList = List.of(
+                new PacienteFlatResponse(1L, "Rex", "Canina", "Pastor Alemão")
+        );
+        when(animalRepository.findPacientesFlat("Rex", null)).thenReturn(mockList);
+
+        List<PacienteFlatResponse> resultado = animalService.findPacientesFlat(" Rex ", " ", null);
+
+        assertThat(resultado).hasSize(1);
+        assertThat(resultado.get(0).animalNome()).isEqualTo("Rex");
+        verify(animalRepository).findPacientesFlat("Rex", null);
+    }
+
+    @Test
+    void deveBuscarPacientesFlatComOrigem() {
+        List<PacienteFlatResponse> mockList = List.of(
+                new PacienteFlatResponse(2L, "Mimi", "Felina", "Siamês")
+        );
+        when(animalRepository.findPacientesFlatByOrigem(OrigemAnimal.HVU, null, "Siamês")).thenReturn(mockList);
+
+        List<PacienteFlatResponse> resultado = animalService.findPacientesFlat(null, "Siamês", OrigemAnimal.HVU);
+
+        assertThat(resultado).hasSize(1);
+        assertThat(resultado.get(0).animalNome()).isEqualTo("Mimi");
+        verify(animalRepository).findPacientesFlatByOrigem(OrigemAnimal.HVU, null, "Siamês");
     }
 }

@@ -12,8 +12,6 @@ public class FichaDetailResponse {
     private String conteudo;
     private LocalDateTime dataHora;
 
-    private AgendamentoDetailResponse agendamento;
     private MedicoDetailResponse medico;
-    private MedicoDetailResponse medicoResponsavel;
-    private AnimalResponseFix animal;
+    private Long animalId;
 }

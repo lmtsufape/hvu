@@ -34,8 +34,7 @@ public class CodigoProntuarioService {
         }
 
         if (animal.getCodigoProntuario() != null &&
-                !animal.getCodigoProntuario().isBlank() &&
-                codigoCompativelComTipo(animal.getCodigoProntuario(), animal.getTipo())) {
+                !animal.getCodigoProntuario().isBlank()) {
             return animal.getCodigoProntuario();
         }
 

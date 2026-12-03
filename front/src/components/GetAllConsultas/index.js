@@ -6,7 +6,7 @@ import HistoricoFichasAnimal from "../HistoricoFichasAnimal";
 
 function GetAllConsultas() {
   const router = useRouter();
-  const { id: animalId } = router.query;
+  const animalId = router.isReady ? router.query.id : undefined;
 
   return (
     <div className={styles.pageContainer}>

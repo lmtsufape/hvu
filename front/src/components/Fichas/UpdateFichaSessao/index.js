@@ -49,9 +49,12 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-function UpdateFichaSessao() {
+function UpdateFichaSessao({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo, animalId: queryAnimalId, fichaId: queryFichaId, agendamentoId: queryAgendamentoId, consultaId: queryConsultaId } = router.query;
+  const queryAnimalId = animalIdProp;
+  const queryFichaId = fichaIdProp;
+  const queryConsultaId = undefined;
 
   const [roles, setRoles] = useState([]);
   const [token, setToken] = useState("");
@@ -70,7 +73,6 @@ function UpdateFichaSessao() {
   const [data, setData] = useState("");
   const [showButtons, setShowButtons] = useState(false);
   const [tutor, setTutor] = useState({});
-  const [agendamentoId, setAgendamentoId] = useState(null);
   const [medicoLogado, setMedicoLogado] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -91,11 +93,10 @@ function UpdateFichaSessao() {
   useEffect(() => {
     if (router.isReady) {
       if (queryConsultaId) setConsultaId(queryConsultaId);
-      if (queryAgendamentoId) setAgendamentoId(queryAgendamentoId);
       if (queryAnimalId) setAnimalId(queryAnimalId);
       if (queryFichaId) setFichaId(queryFichaId);
     }
-  }, [router.isReady, queryConsultaId, queryAgendamentoId, queryAnimalId, queryFichaId]);
+  }, [router.isReady, queryConsultaId, queryAnimalId, queryFichaId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -185,9 +186,8 @@ function UpdateFichaSessao() {
     if (event?.preventDefault) event.preventDefault();
     setShowErrorAlert(false);
 
-    const currentModo = modo || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('modo'));
-    const currentFichaId = fichaId || queryFichaId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fichaId'));
-    const currentAgendamentoId = agendamentoId || queryAgendamentoId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('agendamentoId'));
+    const currentModo = modo;
+    const currentFichaId = fichaId || queryFichaId;
 
     const dataFormatada = moment(data).isValid() 
       ? moment(data).format("YYYY-MM-DDTHH:mm:ss") 
@@ -197,10 +197,7 @@ function UpdateFichaSessao() {
       nome: "Ficha de sessão",  
       conteudo: { ...formData },
       dataHora: dataFormatada,
-      agendamento: {
-        id: Number(currentAgendamentoId)
-      },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

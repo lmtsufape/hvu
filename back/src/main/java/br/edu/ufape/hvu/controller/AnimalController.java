@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import br.edu.ufape.hvu.controller.dto.request.AnimalRequest;
 import br.edu.ufape.hvu.controller.dto.request.AnimalRequestFix;
@@ -26,6 +27,7 @@ import br.edu.ufape.hvu.facade.Facade;
 import br.edu.ufape.hvu.model.Animal;
 import jakarta.validation.Valid;
 import br.edu.ufape.hvu.controller.dto.response.AnimalERacaPorOrigemResponse;
+import br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse;
 
 @RestController
 @RequestMapping("/api/v1/")
@@ -140,6 +142,15 @@ public class AnimalController {
 		return facade.findAnimaisERacasPorOrigem(
 				origem,
 				principal.getSubject());
+	}
+
+	@PreAuthorize("hasAnyRole('SECRETARIO', 'PATOLOGISTA', 'MEDICO')")
+	@GetMapping("animal/pacientes")
+	public List<PacienteFlatResponse> findPacientes(
+			@RequestParam(required = false) String nome,
+			@RequestParam(required = false) String raca,
+			@RequestParam(required = false) OrigemAnimal origem) {
+		return facade.findPacientesFlat(nome, raca, origem);
 	}
 
 	@PreAuthorize("hasRole('SECRETARIO')")

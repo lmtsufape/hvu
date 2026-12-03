@@ -15,11 +15,13 @@ function GerenciarVagas() {
     const router = useRouter();
 
     const [showAlert, setShowAlert] = useState(false);
-    const today = new Date().toISOString().split("T")[0];
+    const today = new Date();
+    const todayLocal = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
     const [showErrorAlert, setShowErrorAlert] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
     const [errors, setErrors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [data, setData] = useState("");
     const [dataFim, setDataFim] = useState("");
@@ -163,6 +165,10 @@ function GerenciarVagas() {
     };
 
     const handleCreateVagas = async () => {
+        if (isSubmitting) {
+            return;
+        }
+
         const validationErrors = validateFields();
         if (Object.keys(validationErrors).length > 0) {
             setErrors(validationErrors);
@@ -173,9 +179,18 @@ function GerenciarVagas() {
 
 
         setShowErrorAlert(false);
+        setIsSubmitting(true);
         try {
-            await createVagaNormal(vagasToCreate);
-            setShowAlert(true);
+            const resultado = await createVagaNormal(vagasToCreate);
+
+            // A resposta é um texto de detalhamento da publicação. Se houve
+            // vagas rejeitadas, exibe o detalhamento em vez de sucesso pleno.
+            if (typeof resultado === "string" && resultado.includes("não foi adicionada")) {
+                setErrorMessage(resultado);
+                setShowErrorAlert(true);
+            } else {
+                setShowAlert(true);
+            }
         } catch (error) {
             console.error("Erro ao criar vagas:", error);
             
@@ -188,6 +203,8 @@ function GerenciarVagas() {
                 setErrorMessage("");
             }
             setShowErrorAlert(true);
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -206,7 +223,7 @@ function GerenciarVagas() {
                             name="data"
                             value={data}
                             onChange={handleDataChange}
-                            min={today}
+                            min={todayLocal}
                         />
                         {errors.data && <div className={`invalid-feedback ${styles.error_message}`}>{errors.data}</div>}
                     </div>
@@ -221,7 +238,7 @@ function GerenciarVagas() {
                             name="dataFim"
                             value={dataFim}
                             onChange={handleDataFimChange}
-                            min={data || today}
+                            min={data || todayLocal}
                         />
                         {errors.dataFim && <div className={`invalid-feedback ${styles.error_message}`}>{errors.dataFim}</div>}
                     </div>
@@ -864,8 +881,8 @@ function GerenciarVagas() {
 
                 <div className={styles.button_box}>
                     <CancelarWhiteButton />
-                    <button type="button" className={styles.criar_button} onClick={handleCreateVagas}>
-                        Criar
+                    <button type="button" className={styles.criar_button} onClick={handleCreateVagas} disabled={isSubmitting}>
+                        {isSubmitting ? "Criando..." : "Criar"}
                     </button>
                 </div>
 

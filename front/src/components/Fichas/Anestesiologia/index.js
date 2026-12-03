@@ -11,7 +11,8 @@ import moment                   from "moment";
 import { createFicha } from '../../../../services/fichaService';
 import { getCurrentUsuario }    from "../../../../services/userService";
 
-export default function AnestesiologiaSteps() {
+export default function AnestesiologiaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const [showAlert, setShowAlert] = useState(false);
   const [showErrorAlert, setShowErrorAlert] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
@@ -30,7 +31,7 @@ export default function AnestesiologiaSteps() {
   const [showOK,  setShowOK]  = useState(false);
   const [showErr, setShowErr] = useState(false);
   const [errMsg,  setErrMsg]  = useState("");
-  const [agendamentoId, setAgendamentoId] = useState(null);
+  const [animalId, setAnimalId] = useState(null);
 
   /* form */
   const [formData, setFormData] = useState({
@@ -86,16 +87,15 @@ export default function AnestesiologiaSteps() {
   // Obtém o ID da ficha da URL
   useEffect(() => {
     if (router.isReady) {
-        const id = router.query.fichaId;
-        const aId = router.query.agendamentoId;
+        const id = fichaIdProp;
         if (id) {
           setConsultaId(id);
         }
-        if (aId) {
-          setAgendamentoId(aId);
+        if (animalIdProp) {
+          setAnimalId(animalIdProp);
         }
     }
-  }, [router.isReady, router.query.fichaId]);
+  }, [router.isReady, fichaIdProp]);
 
   useEffect(() => {
       if (router.isReady) {
@@ -140,9 +140,7 @@ export default function AnestesiologiaSteps() {
       nome: "Ficha Anestesiológica",
       conteudo: { ...formData },
       dataHora: moment().format("YYYY-MM-DDTHH:mm:ss"),
-       agendamento: {
-                id: Number(agendamentoId)
-            }
+      animalId: Number(animalId)
     };
 
 

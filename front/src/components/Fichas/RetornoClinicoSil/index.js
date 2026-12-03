@@ -14,7 +14,8 @@ import FinalizarFichaModal from "../FinalizarFichaModal";
 import { getTutorByAnimal } from "../../../../services/tutorService";
 import { getMedicoById } from "../../../../services/medicoService";
 
-function fichaRetornoClinicoSil() {
+function fichaRetornoClinicoSil({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
 
     const [userId, setUserId] = useState(null);
     const [showErrorAlert, setShowErrorAlert] = useState(false);
@@ -30,9 +31,8 @@ function fichaRetornoClinicoSil() {
     const [animal, setAnimal] = useState({});
     const [showButtons, setShowButtons] = useState(false);
     const [tutor , setTutor] = useState({});
-    const [agendamentoId, setAgendamentoId] = useState(null);
     const [medicoLogado, setMedicoLogado] = useState(null);
-     
+
 
     const [formData, setFormData] = useState({
         numeroSessao: "",
@@ -56,7 +56,7 @@ function fichaRetornoClinicoSil() {
 
                 if (medicoId) {
                     const medicoCompletoData = await getMedicoById(medicoId);
-                    
+
                     setMedicoLogado(medicoCompletoData);
                 }
             } catch (error) {
@@ -68,9 +68,9 @@ function fichaRetornoClinicoSil() {
 
         fetchMedicoData();
     }, []);
-    
 
-    // Carrega os dados do formulário do localStorage 
+
+    // Carrega os dados do formulário do localStorage
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const savedFormData = localStorage.getItem("fichaRetornoClinicoSilFormData");
@@ -78,32 +78,28 @@ function fichaRetornoClinicoSil() {
                 setFormData(JSON.parse(savedFormData));
             }
         }
-    }, []); 
+    }, []);
 
-    // Salva os dados do formulário no localStorage 
+    // Salva os dados do formulário no localStorage
     useEffect(() => {
         if (typeof window !== 'undefined') {
             localStorage.setItem("fichaRetornoClinicoSilFormData", JSON.stringify(formData));
         }
-    }, [formData]); 
+    }, [formData]);
 
     // Obtém o ID da ficha da URL
     useEffect(() => {
     if (router.isReady) {
-        const id = router.query.fichaId;
-        const animalId = router.query.animalId;
-         const aId = router.query.agendamentoId; 
+        const id = fichaIdProp;
+        const animalId = animalIdProp;
         if (id) {
             setConsultaId(id);
-        }
-        if (aId) {
-            setAgendamentoId(aId); 
         }
         if (animalId) {
             setAnimalId(animalId);
         }
     }
-    }, [router.isReady, router.query.fichaId]);
+    }, [router.isReady, fichaIdProp]);
 
    useEffect(() => {
     if (!animalId) return;
@@ -161,11 +157,11 @@ function fichaRetornoClinicoSil() {
             const medicoFromQuery = router.query.medico;
             if (medicoFromQuery) {
               const nomeMedico = decodeURIComponent(medicoFromQuery);
-    
+
               // ATUALIZA o formData com o nome do médico vindo da URL.
               setFormData(prevData => ({
                 ...prevData,
-                medicosResponsaveis: nomeMedico 
+                medicosResponsaveis: nomeMedico
               }));
             }
           }
@@ -183,7 +179,7 @@ function fichaRetornoClinicoSil() {
                 <h3 className={styles.message}>Acesso negado: Você não tem permissão para acessar esta página.</h3>
             </div>
         );
-    }    
+    }
 
     if (!token) {
         return (
@@ -206,7 +202,7 @@ function fichaRetornoClinicoSil() {
     const finalFormData = { ...formData, medicosResponsaveis: nomeDoMedicoResponsavel };
         const dataFormatada = moment().format("YYYY-MM-DDTHH:mm:ss"); // Gera a data atual no formato ISO 8601
         const fichaData = {
-            nome: "Ficha de Retorno Clínico de Animais Silvestres e Exóticos",  
+            nome: "Ficha de Retorno Clínico de Animais Silvestres e Exóticos",
             conteudo:{
                 numeroSessao: formData.numeroSessao,
                 sessaoData: formData.sessaoData,
@@ -220,9 +216,7 @@ function fichaRetornoClinicoSil() {
                 outros_texto: formData.outros_texto
             },
             dataHora: dataFormatada, // Gera a data atual no formato ISO 8601
-            agendamento: {
-                id: Number(agendamentoId)
-            }
+            animalId: Number(animalId)
         };
 
         setShowErrorAlert(false);
@@ -257,7 +251,7 @@ function fichaRetornoClinicoSil() {
 };
 
 
-    
+
     return(
         <div className={styles.container}>
             <VoltarButton />
@@ -267,14 +261,14 @@ function fichaRetornoClinicoSil() {
                     <div id="flex-grid" className={styles.column}>
                         <div id="flex-column" className={styles.column}>
                             <label>RG:</label>
-                            <input id="meia-caixa" type="text" name="numeroSessao" 
-                            value={formData.numeroSessao} 
+                            <input id="meia-caixa" type="text" name="numeroSessao"
+                            value={formData.numeroSessao}
                             onChange={handleChange} />
                         </div>
                         <div id="flex-column" className={styles.column}>
                             <label>Data:</label>
-                            <input id="meia-caixa" type="date" name="sessaoData" 
-                            value={formData.sessaoData} 
+                            <input id="meia-caixa" type="date" name="sessaoData"
+                            value={formData.sessaoData}
                             onChange={handleChange}/>
                         </div>
                     </div>
@@ -290,7 +284,7 @@ function fichaRetornoClinicoSil() {
                         {showButtons && (
                             <div className={styles.container_toggle}>
                                 <ul>
-                                    {animal && ( 
+                                    {animal && (
                                         <li key={animal.id} className={styles.infos_box}>
                                             <div className={styles.identificacao}>
                                                 <div className={styles.nome_animal}>{animal.nome}</div>
@@ -421,7 +415,7 @@ function fichaRetornoClinicoSil() {
                             checked={formData.exames.includes("outros")}
                         /> Outros:
                         </label>
-                        
+
                         {formData.exames.includes("outros") && (
                         <input
                             type="text"
