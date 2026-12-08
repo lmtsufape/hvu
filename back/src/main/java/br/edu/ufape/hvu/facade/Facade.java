@@ -37,10 +37,13 @@ import br.edu.ufape.hvu.mapper.AnimalMapper;
 import br.edu.ufape.hvu.mapper.FichaMapper;
 import br.edu.ufape.hvu.mapper.ConsultaMapper;
 import br.edu.ufape.hvu.mapper.ProdutoMapper;
+import br.edu.ufape.hvu.mapper.FornecedorMapper;
 import br.edu.ufape.hvu.controller.dto.response.AnimalResponseFix;
 import br.edu.ufape.hvu.controller.dto.response.ConsultaResponseFix;
 import br.edu.ufape.hvu.controller.dto.response.AnimalERacaPorOrigemResponse;
 import br.edu.ufape.hvu.controller.dto.response.ProdutoResponse;
+import br.edu.ufape.hvu.controller.dto.response.FornecedorResponse;
+import br.edu.ufape.hvu.validation.CnpjValidator;
 
 @Service
 @RequiredArgsConstructor
@@ -2426,6 +2429,81 @@ public class Facade {
         }
         if (request.getValorUnitario() == null || request.getValorUnitario() < 0) {
             throw new BusinessException("001", "Valor unitário deve ser maior ou igual a zero.");
+        }
+    }
+
+    // Fornecedor (SFAR)
+    // --------------------------------------------------------------
+
+    private final FornecedorServiceInterface fornecedorServiceInterface;
+    private final FornecedorMapper fornecedorMapper;
+
+    @Transactional
+    public FornecedorResponse saveFornecedor(FornecedorRequest request) {
+        validarDadosFornecedor(request);
+        String cnpjNormalizado = CnpjValidator.normalizarCnpj(request.getCnpj());
+
+        if (fornecedorServiceInterface.existsByCnpj(cnpjNormalizado)) {
+            throw new BusinessException("002", "Já existe um fornecedor cadastrado com o CNPJ informado.");
+        }
+
+        Fornecedor novoFornecedor = fornecedorMapper.toEntity(request);
+        Fornecedor salvo = fornecedorServiceInterface.saveFornecedor(novoFornecedor);
+        return fornecedorMapper.toResponse(salvo);
+    }
+
+    @Transactional
+    public FornecedorResponse updateFornecedor(FornecedorRequest request, long id) {
+        validarDadosFornecedor(request);
+        Fornecedor fornecedorExistente = fornecedorServiceInterface.findFornecedorById(id);
+        String cnpjNormalizado = CnpjValidator.normalizarCnpj(request.getCnpj());
+
+        if (fornecedorServiceInterface.existsByCnpjAndIdNot(cnpjNormalizado, id)) {
+            throw new BusinessException("002", "Já existe um fornecedor cadastrado com o CNPJ informado.");
+        }
+
+        fornecedorMapper.updateEntity(request, fornecedorExistente);
+        Fornecedor atualizado = fornecedorServiceInterface.updateFornecedor(fornecedorExistente);
+        return fornecedorMapper.toResponse(atualizado);
+    }
+
+    public FornecedorResponse findFornecedorById(long id) {
+        return fornecedorMapper.toResponse(fornecedorServiceInterface.findFornecedorById(id));
+    }
+
+    public List<FornecedorResponse> getAllFornecedor() {
+        return fornecedorMapper.toResponseList(fornecedorServiceInterface.getAllFornecedor());
+    }
+
+    public List<FornecedorResponse> pesquisarFornecedores(String termo, Boolean ativo) {
+        return fornecedorMapper.toResponseList(fornecedorServiceInterface.pesquisarFornecedores(termo, ativo));
+    }
+
+    @Transactional
+    public FornecedorResponse alterarStatusFornecedor(long id, boolean ativo) {
+        Fornecedor fornecedor = fornecedorServiceInterface.findFornecedorById(id);
+        fornecedor.setAtivo(ativo);
+        Fornecedor atualizado = fornecedorServiceInterface.updateFornecedor(fornecedor);
+        return fornecedorMapper.toResponse(atualizado);
+    }
+
+    @Transactional
+    public void deleteFornecedor(long id) {
+        fornecedorServiceInterface.deleteFornecedor(id);
+    }
+
+    private void validarDadosFornecedor(FornecedorRequest request) {
+        if (request == null) {
+            throw new BusinessException("001", "Dados do fornecedor são obrigatórios.");
+        }
+        if (request.getNome() == null || request.getNome().trim().isEmpty()) {
+            throw new BusinessException("001", "Nome do fornecedor é obrigatório.");
+        }
+        if (request.getCnpj() == null || request.getCnpj().trim().isEmpty()) {
+            throw new BusinessException("001", "CNPJ do fornecedor é obrigatório.");
+        }
+        if (!CnpjValidator.isCnpjValido(request.getCnpj())) {
+            throw new BusinessException("001", "CNPJ do fornecedor inválido.");
         }
     }
 }
