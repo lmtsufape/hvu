@@ -83,6 +83,10 @@ function MainScreenSecretario() {
                     <Image src="/images/notifications.png" alt="Gerenciar avisos" width={62} height={62} />
                     <h6>Gerenciar avisos</h6>
                 </button>
+                <button className={styles.button} onClick={() => router.push('/gerenciarProdutos')}>
+                    <Image src="/overview.svg" alt="Gerenciar produtos" width={62} height={62} />
+                    <h6>Gerenciar produtos</h6>
+                </button>
             </div>
         </div>
     );

@@ -146,6 +146,7 @@ export function SubheaderSecretario() {
             <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push('/gerenciarTiposConsulta')}><span>Consultas</span></button>
             <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push('/gerenciarEspecialidades')}><span>Especialidades</span></button>
             <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push('/gerenciarAvisos')}><span>Avisos</span></button>
+            <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push('/gerenciarProdutos')}><span>Produtos</span></button>
         </div>
     );
 }
@@ -158,6 +159,7 @@ export function SubheaderMedico({medicoId}) {
             <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push('/mainMedico')}><span>Home</span></button>
             <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push(`/agendamentosByMedico/${medicoId}`)}><span>Agendamentos</span></button>
             <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push(`/pacientesByMedico/${medicoId}`)}><span>Pacientes</span></button>
+            <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push('/gerenciarProdutos')}><span>Produtos</span></button>
             {/* <button type="button" className="btn btn-link" id={styles.button_decoration} onClick={() => router.push(`/getAllCronogramaByMedico/${medicoId}`)}><span>Agendas</span></button> */}
         </div>
     );

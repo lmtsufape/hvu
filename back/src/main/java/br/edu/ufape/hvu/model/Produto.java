@@ -51,4 +51,7 @@ public class Produto {
 
     @Column(name = "documento_registro")
     private String documentoRegistro;
+
+    @Column(nullable = false)
+    private boolean ativo = true;
 }

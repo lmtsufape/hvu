@@ -38,4 +38,6 @@ public class ProdutoRequest {
 
     @Size(max = 255, message = "Documento de registro deve ter no máximo 255 caracteres")
     private String documentoRegistro;
+
+    private Boolean ativo;
 }

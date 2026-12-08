@@ -2391,6 +2391,18 @@ public class Facade {
         return produtoMapper.toResponseList(produtoServiceInterface.getAllProduto());
     }
 
+    public List<ProdutoResponse> pesquisarProdutos(String termo, Boolean ativo) {
+        return produtoMapper.toResponseList(produtoServiceInterface.pesquisarProdutos(termo, ativo));
+    }
+
+    @Transactional
+    public ProdutoResponse alterarStatusProduto(long id, boolean ativo) {
+        Produto produto = produtoServiceInterface.findProdutoById(id);
+        produto.setAtivo(ativo);
+        Produto atualizado = produtoServiceInterface.updateProduto(produto);
+        return produtoMapper.toResponse(atualizado);
+    }
+
     @Transactional
     public void deleteProduto(long id) {
         produtoServiceInterface.deleteProduto(id);

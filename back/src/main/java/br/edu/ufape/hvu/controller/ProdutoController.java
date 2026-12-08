@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import br.edu.ufape.hvu.controller.dto.request.ProdutoRequest;
+import br.edu.ufape.hvu.controller.dto.request.ProdutoStatusRequest;
 import br.edu.ufape.hvu.controller.dto.response.ProdutoResponse;
 import br.edu.ufape.hvu.facade.Facade;
 import jakarta.validation.Valid;
@@ -26,8 +28,10 @@ public class ProdutoController {
 
     @PreAuthorize("hasAnyRole('SECRETARIO', 'MEDICO')")
     @GetMapping("produto")
-    public List<ProdutoResponse> getAllProduto() {
-        return facade.getAllProduto();
+    public List<ProdutoResponse> getAllProduto(
+            @RequestParam(required = false) String termo,
+            @RequestParam(required = false) Boolean ativo) {
+        return facade.pesquisarProdutos(termo, ativo);
     }
 
     @PreAuthorize("hasAnyRole('SECRETARIO', 'MEDICO')")
@@ -46,6 +50,14 @@ public class ProdutoController {
     @PatchMapping("produto/{id}")
     public ProdutoResponse updateProduto(@PathVariable Long id, @Valid @RequestBody ProdutoRequest obj) {
         return facade.updateProduto(obj, id);
+    }
+
+    @PreAuthorize("hasRole('SECRETARIO')")
+    @PatchMapping("produto/{id}/ativo")
+    public ProdutoResponse alterarStatusProduto(
+            @PathVariable Long id,
+            @Valid @RequestBody ProdutoStatusRequest obj) {
+        return facade.alterarStatusProduto(id, obj.getAtivo());
     }
 
     @PreAuthorize("hasRole('SECRETARIO')")

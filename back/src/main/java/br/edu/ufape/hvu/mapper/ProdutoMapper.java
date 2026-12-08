@@ -16,6 +16,7 @@ public class ProdutoMapper {
 
         Produto produto = new Produto();
         aplicarCampos(request, produto);
+        produto.setAtivo(request.getAtivo() == null || request.getAtivo());
         return produto;
     }
 
@@ -25,6 +26,9 @@ public class ProdutoMapper {
         }
 
         aplicarCampos(request, produto);
+        if (request.getAtivo() != null) {
+            produto.setAtivo(request.getAtivo());
+        }
     }
 
     public ProdutoResponse toResponse(Produto produto) {
@@ -41,6 +45,7 @@ public class ProdutoMapper {
                 .unidadeMedida(produto.getUnidadeMedida())
                 .valorUnitario(produto.getValorUnitario())
                 .documentoRegistro(produto.getDocumentoRegistro())
+                .ativo(produto.isAtivo())
                 .build();
     }
 

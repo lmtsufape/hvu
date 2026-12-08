@@ -30,7 +30,26 @@ public class ProdutoService implements ProdutoServiceInterface {
 
     @Override
     public List<Produto> getAllProduto() {
-        return repository.findAll();
+        return repository.findAllByOrderByNomeAscIdAsc();
+    }
+
+    @Override
+    public List<Produto> pesquisarProdutos(String termo, Boolean ativo) {
+        String termoNormalizado = termo == null ? "" : termo.trim();
+        boolean temTermo = !termoNormalizado.isEmpty();
+
+        if (!temTermo && ativo == null) {
+            return repository.findAllByOrderByNomeAscIdAsc();
+        }
+        if (!temTermo) {
+            return repository.findByAtivoOrderByNomeAscIdAsc(ativo);
+        }
+
+        String padrao = "%" + termoNormalizado.toLowerCase() + "%";
+        if (ativo == null) {
+            return repository.pesquisarPorTermo(padrao);
+        }
+        return repository.pesquisarPorTermoEAtivo(padrao, ativo);
     }
 
     @Override

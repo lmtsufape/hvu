@@ -13,7 +13,7 @@ class ProdutoMapperTest {
     private final ProdutoMapper mapper = new ProdutoMapper();
 
     @Test
-    void deveConverterRequestParaEntidadeNormalizandoCampos() {
+    void deveConverterRequestParaEntidadeNormalizandoCamposEAtivoPadraoTrue() {
         ProdutoRequest request = new ProdutoRequest();
         request.setCodigo("  PROD-001  ");
         request.setNome("  Soro Fisiológico  ");
@@ -33,10 +33,26 @@ class ProdutoMapperTest {
         assertThat(entity.getUnidadeMedida()).isEqualTo("ML");
         assertThat(entity.getValorUnitario()).isEqualTo(8.75);
         assertThat(entity.getDocumentoRegistro()).isEqualTo("ANVISA-99");
+        assertThat(entity.isAtivo()).isTrue();
     }
 
     @Test
-    void deveAtualizarEntidadeSemAlterarId() {
+    void deveRespeitarAtivoFalseNaCriacao() {
+        ProdutoRequest request = new ProdutoRequest();
+        request.setCodigo("PROD-002");
+        request.setNome("Produto Inativo");
+        request.setCategoria("Insumo");
+        request.setUnidadeMedida("UN");
+        request.setValorUnitario(1.0);
+        request.setAtivo(false);
+
+        Produto entity = mapper.toEntity(request);
+
+        assertThat(entity.isAtivo()).isFalse();
+    }
+
+    @Test
+    void deveAtualizarEntidadeSemAlterarIdEPreservandoAtivoQuandoNulo() {
         Produto existente = new Produto(
                 42L,
                 "PROD-001",
@@ -45,19 +61,20 @@ class ProdutoMapperTest {
                 "Cat Antiga",
                 "UN",
                 10.0,
-                "DOC-1"
+                "DOC-1",
+                false
         );
 
-        ProdutoRequest request = new ProdutoRequest();
-        request.setCodigo("PROD-002");
-        request.setNome("Nome Novo");
-        request.setDescricao("Desc Nova");
-        request.setCategoria("Cat Nova");
-        request.setUnidadeMedida("CX");
-        request.setValorUnitario(25.5);
-        request.setDocumentoRegistro(null);
+        ProdutoRequest requestSemAtivo = new ProdutoRequest();
+        requestSemAtivo.setCodigo("PROD-002");
+        requestSemAtivo.setNome("Nome Novo");
+        requestSemAtivo.setDescricao("Desc Nova");
+        requestSemAtivo.setCategoria("Cat Nova");
+        requestSemAtivo.setUnidadeMedida("CX");
+        requestSemAtivo.setValorUnitario(25.5);
+        requestSemAtivo.setDocumentoRegistro(null);
 
-        mapper.updateEntity(request, existente);
+        mapper.updateEntity(requestSemAtivo, existente);
 
         assertThat(existente.getId()).isEqualTo(42L);
         assertThat(existente.getCodigo()).isEqualTo("PROD-002");
@@ -67,6 +84,11 @@ class ProdutoMapperTest {
         assertThat(existente.getUnidadeMedida()).isEqualTo("CX");
         assertThat(existente.getValorUnitario()).isEqualTo(25.5);
         assertThat(existente.getDocumentoRegistro()).isNull();
+        assertThat(existente.isAtivo()).isFalse();
+
+        requestSemAtivo.setAtivo(true);
+        mapper.updateEntity(requestSemAtivo, existente);
+        assertThat(existente.isAtivo()).isTrue();
     }
 
     @Test
@@ -79,7 +101,8 @@ class ProdutoMapperTest {
                 "Descartável",
                 "CX",
                 49.9,
-                "MS-007"
+                "MS-007",
+                false
         );
 
         ProdutoResponse response = mapper.toResponse(produto);
@@ -93,6 +116,7 @@ class ProdutoMapperTest {
         assertThat(response.getUnidadeMedida()).isEqualTo("CX");
         assertThat(response.getValorUnitario()).isEqualTo(49.9);
         assertThat(response.getDocumentoRegistro()).isEqualTo("MS-007");
+        assertThat(response.isAtivo()).isFalse();
         assertThat(lista).hasSize(1);
     }
 }

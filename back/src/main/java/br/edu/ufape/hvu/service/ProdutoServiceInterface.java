@@ -12,6 +12,8 @@ public interface ProdutoServiceInterface {
 
     List<Produto> getAllProduto();
 
+    List<Produto> pesquisarProdutos(String termo, Boolean ativo);
+
     void deleteProduto(long id);
 
     boolean existsByCodigo(String codigo);

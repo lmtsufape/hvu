@@ -14,4 +14,5 @@ public class ProdutoResponse {
     private String unidadeMedida;
     private double valorUnitario;
     private String documentoRegistro;
+    private boolean ativo;
 }
