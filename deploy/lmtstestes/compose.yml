@@ -29,8 +29,11 @@ services:
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Defina KEYCLOAK_CLIENT_SECRET}
       KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Defina KEYCLOAK_ADMIN_PASSWORD}
+      SFAR_STORAGE_NF_DIR: /var/lib/hvu/sfar/notas-fiscais
+      SFAR_SCHEDULER_ENABLED: "true"
     volumes:
       - hvu-uploads:/app/uploads
+      - sfar_nf_pdfs:/var/lib/hvu/sfar/notas-fiscais
     depends_on:
       backend-db:
         condition: service_healthy
@@ -113,6 +116,7 @@ volumes:
   pg-data:
   keycloak-pg-data:
   hvu-uploads:
+  sfar_nf_pdfs:
 
 networks:
   hvu-networks:
