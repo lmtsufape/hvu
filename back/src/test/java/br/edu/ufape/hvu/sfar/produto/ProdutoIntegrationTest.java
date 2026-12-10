@@ -150,6 +150,9 @@ class ProdutoIntegrationTest {
         mockMvc.perform(get("/api/v1/sfar/produtos"))
                 .andExpect(status().isForbidden());
 
+        mockMvc.perform(get("/api/v1/sfar/produtos/1"))
+                .andExpect(status().isForbidden());
+
         CriarProdutoRequest req = new CriarProdutoRequest(
                 "MED-200", "Dipirona", null, "Medicamento", "FR", 10.0, null, false, false, 0, null, true
         );
@@ -163,6 +166,9 @@ class ProdutoIntegrationTest {
     @WithMockUser(roles = "SECRETARIO")
     void secretarioDeveReceber403EmLeituraEEscritaDeProdutos() throws Exception {
         mockMvc.perform(get("/api/v1/sfar/produtos"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/sfar/produtos/opcoes"))
                 .andExpect(status().isForbidden());
 
         CriarProdutoRequest req = new CriarProdutoRequest(
@@ -179,5 +185,53 @@ class ProdutoIntegrationTest {
     void tutorDeveReceber403EmProdutos() throws Exception {
         mockMvc.perform(get("/api/v1/sfar/produtos"))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/sfar/produtos/opcoes"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "PATOLOGISTA")
+    void patologistaDeveReceber403EmProdutos() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/produtos"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/sfar/produtos/opcoes"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN_LAPA")
+    void adminLapaDeveReceber403EmProdutos() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/produtos"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "FARMACEUTICO")
+    void deveValidarRegrasDeEntradaCampoDesconhecidoEIdInexistenteEmProdutos() throws Exception {
+        String payloadCampoExtra = """
+                {
+                  "codigo": "MED-999",
+                  "nome": "Produto Extra",
+                  "categoria": "Medicamento",
+                  "unidadeMedida": "UN",
+                  "valorUnitario": 5.0,
+                  "id": 99
+                }
+                """;
+        mockMvc.perform(post("/api/v1/sfar/produtos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadCampoExtra))
+                .andExpect(status().isBadRequest());
+
+        CriarProdutoRequest limitesInvalidos = new CriarProdutoRequest(
+                "MED-998", "Limites Inválidos", null, "Medicamento", "UN", 5.0, null, false, false, 50, 10, true
+        );
+        mockMvc.perform(post("/api/v1/sfar/produtos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(limitesInvalidos)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/sfar/produtos/{id}", 999999L))
+                .andExpect(status().isNotFound());
     }
 }

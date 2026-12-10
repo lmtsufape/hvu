@@ -11,7 +11,7 @@
 2. **Modelo de domínio:** [uml-sfar.drawio](file:///home/luishenrique/workspace/work/lmts/hvu/uml-sfar.drawio) (12 entidades novas, 8 enums, integração com `Usuario`, `Medico` e `Animal`).
 3. **Protótipos de baixa fidelidade (Figma):** [Protótipos de Baixa Fidelidade — SFAR](https://www.figma.com/design/M07wYTAqdINjrEuQqJGZIt/Prot%C3%B3tipos-de-Baixa-Fidelidade---SFAR?node-id=0-1) (`fileKey: M07wYTAqdINjrEuQqJGZIt`, validados pelo farmacêutico — inventário completo e reconciliação na Seção 8).
 4. **Identidade visual vigente:** estilos reais do `/front` do GestãoHVU, evoluídos no **Design System SFAR** (Seção 7).
-5. **Backlog oficial no GitHub (`lmtsufape/hvu`):** 10 épicos (`[EP01]`–`[EP10]`, `#937`–`#946`) e 70 issues (`[SFAR-01]`–`[SFAR-70]`, `#947`–`#1016`), totalmente integrados como checklist rastreável na Seção 9 — prevalecendo sempre as decisões arquiteturais e de escopo fechadas neste plano.
+5. **Backlog oficial no GitHub (`lmtsufape/hvu`):** 10 épicos (`[EP01]`–`[EP10]`, `#937`–`#946`) e 90 sub-issues (`[SFAR-01]`–`[SFAR-70]` `#947`–`#1016` e `[SFAR-71]`–`[SFAR-90]` `#1020`–`#1039`), totalmente integrados como checklist rastreável na Seção 9 — prevalecendo sempre as decisões arquiteturais e de escopo fechadas neste plano.
 
 ### Decisões de Escopo Fechadas
 - **Perfis de usuário na SFAR:** **somente `farmaceutico` (novo) e `medico` (já existente)**.
@@ -158,6 +158,7 @@ front/
 ├── pages/sfar/                          # Rotas finas Next.js (Pages Router) — apenas layout + props
 │   ├── farmaceutico/
 │   │   ├── index.js                     # Dashboard do farmacêutico (KPIs + atalhos)
+│   │   ├── equipe/index.js              # Gestão da equipe farmacêutica (SFAR-72)
 │   │   ├── fornecedores/index.js        # CRUD de fornecedores
 │   │   ├── produtos/index.js            # Cadastro/edição de produtos e entrada avulsa
 │   │   ├── notas-entrada/index.js       # Listagem de notas fiscais + visualizador de PDF
@@ -521,39 +522,48 @@ Em vez de jogar 6–7 cards da farmácia diretamente na tela inicial do médico 
 
 ---
 
-### Fase 2 — Fundações Técnicas (Backend + Keycloak + Migrations + Design System Base) [EP01 Concluído]
+### Fase 2 — Fundações Técnicas (Backend + Keycloak + Migrations + Design System Base) [EP01 100% Concluído]
 
 > **Épico vinculado:**
-> - [x] **`[EP01]`** ([#937](https://github.com/lmtsufape/hvu/issues/937)) — Estruturação do módulo de farmácia *(sub-issues `[SFAR-01]` a `[SFAR-04]` concluídas)*
+> - [x] **`[EP01]`** ([#937](https://github.com/lmtsufape/hvu/issues/937)) — Estruturação do módulo de farmácia *(13 de 13 sub-issues concluídas e validadas no escopo fundacional EP01+EP02; evoluções de seeders, migrations e testes dos Slices 2–6 seguem atreladas aos épicos `[EP03]`–`[EP10]`)*
 
 #### Infraestrutura, Migrations e Kernel Compartilhado
 - [x] **Keycloak (`realm-export-dev.json`):** adicionada role `farmaceutico` e usuário dev `farmaceutico` (`farmaceutico@farmaceutico.com`, UUID fixo `a7f3c8e2-4b1d-4e9a-8c2f-9d1e5b3a7f01`) + `FarmaceuticoBootstrapRunner` opcional por env vars para produção.
-- [x] **Migration `V38`:** criada `V38__estruturar_modulo_sfar_e_evoluir_catalogo.sql` (`farmaceutico` + evolução `produto`/`fornecedor`).
+- [x] **Migration `V38`:** criada `V38__estruturar_modulo_sfar_e_evoluir_catalogo.sql` (`farmaceutico` + evolução `produto`/`fornecedor`), validada sob `ddl-auto: validate` (`V1`–`V38`).
 - [ ] **Migrations `V39` e `V40` (Slices 2 e 3):** criar `V39__criar_modulo_sfar_estoque.sql` e `V40__criar_modulo_sfar_solicitacoes.sql` quando iniciar os respectivos slices.
-- [x] **Backend `sfar/shared/` (base EP01):** `SfarDomainException`, `CnpjValido`/`CnpjValidator`, Camada Anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`) e `SfarSeedOrchestrator` (`FarmaceuticoSfarSeeder`, `FornecedorSfarSeeder`, `ProdutoSfarSeeder`).
+- [x] **Backend `sfar/shared/` (base EP01):** `SfarDomainException`, `CnpjValido`/`CnpjValidator`, Camada Anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`) e `SfarSeedOrchestrator` extensível via interface `SfarSeeder` (`FarmaceuticoSfarSeeder`, `FornecedorSfarSeeder`, `ProdutoSfarSeeder`).
 - [ ] **Backend `sfar/shared/` (Slices 2–3):** `ExpedienteSfarPolicy`, `PrazoUtilCalculator` e `NotaFiscalPdfStorage` (upload/streaming PDF sem OCR).
 - [x] **Frontend Base (`front/src/sfar/shared/` + `AppSidebar`):** `sfarTokens.css`, `useSfarAuth`, `SfarIcon` (FontAwesome 6 — **zero emojis**), `SfarLayout`, `AppSidebar` (sidebar vertical full-height retrátil em todos os perfis), `PageHeader`, `SfarButton`, `KpiCard`, `StatusBadge`, `FilterBar`, `DataTable`, `EmptyState`, `ConfirmModal` *(adicionar `PdfViewerModal` no Slice 2)*.
 
 #### Issues do Épico `[EP01]`
 - [x] **`[SFAR-01]`** ([#947](https://github.com/lmtsufape/hvu/issues/947)) `[backend]` Implementar entidade `Farmaceutico` — `Farmaceutico extends Usuario` (`JOINED`, `crf` único), `FarmaceuticoService`, `FarmaceuticoMapper`, DTOs `record` mínimos, `FarmaceuticoController` (`/api/v1/sfar/farmaceuticos`), `FarmaceuticoBootstrapRunner` e `FarmaceuticoSfarSeeder`.
 - [x] **`[SFAR-02]`** ([#948](https://github.com/lmtsufape/hvu/issues/948)) `[fullstack]` Implementar controle de acesso ao módulo de farmácia — restrição estrita a `FARMACEUTICO` e `MEDICO`, migração de `Produto`/`Fornecedor` para `/api/v1/sfar/*`, desvinculação total de `SECRETARIO`, redirecionamento pós-login em `LoginForm`/`Header03` e guarda `SfarLayout`/`useSfarAuth`.
-- [x] **`[SFAR-03]`** ([#949](https://github.com/lmtsufape/hvu/issues/949)) `[frontend]` Implementar layout e navegação do perfil médico — `MainScreenMedico` redesenhada com 3 cards (incluindo **Farmácia SFAR** → `/sfar/medico`), 1 item **"Farmácia"** no `SubheaderMedico`, remoção de atalhos do secretário e Hub `/sfar/medico`.
+- [x] **`[SFAR-03]`** ([#949](https://github.com/lmtsufape/hvu/issues/949)) `[frontend]` Implementar layout e navegação do perfil médico — `MainScreenMedico` redesenhada com 3 cards (incluindo **Farmácia SFAR** → `/sfar/medico`), Hub `/sfar/medico` e `AppSidebar`.
 - [x] **`[SFAR-04]`** ([#950](https://github.com/lmtsufape/hvu/issues/950)) `[frontend]` Implementar layout e navegação do perfil farmacêutico — `SfarLayout`, `AppSidebar` vertical retrátil full-height, Dashboard `/sfar/farmaceutico` e telas refatoradas de Produtos (`/sfar/farmaceutico/produtos`) e Fornecedores (`/sfar/farmaceutico/fornecedores`).
+- [x] **`[SFAR-71]`** ([#1020](https://github.com/lmtsufape/hvu/issues/1020)) `[backend]` Implementar bootstrap de produção do farmacêutico e provisionamento Keycloak dev (`FarmaceuticoBootstrapRunner` + `realm-export-dev.json`).
+- [x] **`[SFAR-72]`** ([#1021](https://github.com/lmtsufape/hvu/issues/1021)) `[frontend]` Implementar interface de gestão de farmacêuticos — `/sfar/farmaceutico/equipe` (`FarmaceuticosManager`, `FarmaceuticoFormModal`, `farmaceuticoService`, `farmaceuticoUtils` + testes unitários e atalhos na `AppSidebar` e Dashboard).
+- [x] **`[SFAR-73]`** ([#1022](https://github.com/lmtsufape/hvu/issues/1022)) `[backend]` Estruturar arquitetura DDD isolada, camada anticorrupção e DTOs mínimos — zero `ModelMapper`, remoção da `Facade.java`, ports ACL e bloqueio de leitura de catálogo completo ao médico.
+- [x] **`[SFAR-74]`** ([#1023](https://github.com/lmtsufape/hvu/issues/1023)) `[backend]` Implementar seeders determinísticos e idempotentes do módulo SFAR — `SfarSeedOrchestrator` extensível via interface `SfarSeeder` (`@Order`) + `SfarSeedOrchestratorTest` validando idempotência *(seeders de estoque/solicitações/notificações serão plugados nos Slices 2–6)*.
+- [x] **`[SFAR-75]`** ([#1024](https://github.com/lmtsufape/hvu/issues/1024)) `[backend]` Implementar migrations Flyway incrementais e índices — `V35`–`V38` imutáveis validadas em `FlywayIntegrationTest` sob `ddl-auto: validate` *(próximas `V39`–`V40+` nos Slices 2–3)*.
+- [x] **`[SFAR-76]`** ([#1025](https://github.com/lmtsufape/hvu/issues/1025)) `[frontend]` Unificar sidebar vertical retrátil e padronização visual de fundo branco (`AppSidebar` em 100% da altura da tela nas telas autenticadas HVU/SFAR/LAPA + fundo `#FFFFFF`).
+- [x] **`[SFAR-77]`** ([#1026](https://github.com/lmtsufape/hvu/issues/1026)) `[frontend]` Implementar Design System SFAR e diretrizes de redação da interface (`sfarTokens.css`, `SfarIcon` 100% FontAwesome sem emojis, sem citações de artigos/portarias e sem métricas de estoque ao médico).
+- [x] **`[SFAR-78]`** ([#1027](https://github.com/lmtsufape/hvu/issues/1027)) `[backend]` Implementar suíte de testes de autorização, integridade e fluxos integrados — matriz completa de `403` (todos os 6 perfis), validação de payload/campo desconhecido/duplicidade/404 em `FarmaceuticoIntegrationTest`, `ProdutoIntegrationTest`, `FornecedorIntegrationTest` e `FlywayIntegrationTest`.
+- [x] **`[SFAR-79]`** ([#1028](https://github.com/lmtsufape/hvu/issues/1028)) `[documentation]` Atualizar documentação técnica e guia operacional do módulo SFAR (`README.md`, `AGENTS.md` e `PLANO_DE_ACAO_SFAR.md`).
 
 ---
 
 ### Fase 3 — Implementação por Fatias Verticais (Back + Migration se houver ajuste + Testes + Front)
 
-Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcontainers) + Frontend (`front/src/sfar/` + `front/pages/sfar/` usando o Design System SFAR)** antes de avançar. Status consolidado das 6 fatias (`[EP02]`–`[EP10]`, `[SFAR-05]`–`[SFAR-70]`):
+Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcontainers) + Frontend (`front/src/sfar/` + `front/pages/sfar/` usando o Design System SFAR)** antes de avançar. Status consolidado das 6 fatias (`[EP02]`–`[EP10]`, `[SFAR-05]`–`[SFAR-70]` + complementares `[SFAR-80]`–`[SFAR-90]`):
 
 | Fatia | Status | Épicos | Issues | Escopo Funcional | Regras Críticas Validadas |
 |---|---|---|---|---|---|
-| **Slice 1 — Cadastros Base** | **Concluído (DDD + V38 + UI SFAR)** | `[EP02]` *(fechado)* | `SFAR-05`–`09` | `Fornecedor` (CRUD + `FornecedorFormModal` reutilizável + `/opcoes`) + `Produto` (CRUD, busca, controle especial, receituário, limites mín/máx, `/opcoes`) | Unicidade CNPJ/código, `controleEspecial`/`exigeReceituario`, `estoqueMinimo`/`estoqueMaximo` (`V38`), desativação lógica (`ativo=false`), acesso exclusivo `FARMACEUTICO` (e leitura `MEDICO` em produtos), zero `SECRETARIO`. |
-| **Slice 2 — Notas Fiscais (PDF) & Estoque** | Pendente | `[EP03]`, `[EP04]` | `SFAR-10`–`24` | `NotaEntrada` (`209:199`, `536:314`, upload/visualização PDF) + `Lote` + `MovimentacaoEstoque` + `Análise de Estoque` (`209:222`, 4 KPIs) | Lock pessimista no lote, saldo nunca negativo, `atesteTecnico`/`processoVinculado`, PDF só armazenamento/visualização, toda alteração grava `MovimentacaoEstoque`, ajuste de inventário. |
-| **Slice 3 — Solicitação Geral & Controlados** | Pendente | `[EP05]`, `[EP06]`, `[EP07]` *(parte)* | `SFAR-25`–`44`, `49`–`50` | Abertura (`75:340`, `98:2`) com `Repetir solicitação anterior`, histórico (`169:243`, `218:275`), detalhe/dispensação por lote FEFO (`312:610`–`330:452`), modais, prorrogação (+4 dias úteis), cancelamento automático (`VENCIDA_NAO_RETIRADA`) | Portaria 344 (`numeroReceituario` obrigatório para controlados), alerta de média histórica (Art. 16), estorno ao estoque no cancelamento, timeline com `dd/MM/yyyy às HH:mm`. |
+| **Slice 1 — Cadastros Base** | **Concluído (DDD + V38 + UI SFAR)** | `[EP02]` *(sub-issues fechadas)* | `SFAR-05`–`09` | `Fornecedor` (CRUD + `FornecedorFormModal` reutilizável + `/opcoes`) + `Produto` (CRUD, busca, controle especial, receituário, limites mín/máx, `/opcoes`) | Unicidade CNPJ/código, `controleEspecial`/`exigeReceituario`, `estoqueMinimo`/`estoqueMaximo` (`V38`), desativação lógica (`ativo=false`), acesso exclusivo `FARMACEUTICO` (`MEDICO` apenas em `/opcoes`), zero `SECRETARIO`. |
+| **Slice 2 — Notas Fiscais (PDF) & Estoque** | Pendente | `[EP03]`, `[EP04]` | `SFAR-10`–`24`, `80`–`84` | `NotaEntrada` (`209:199`, `536:314`, upload/visualização PDF, cadastro inline de fornecedor, entrada avulsa) + `Lote` + `MovimentacaoEstoque` + `Análise de Estoque` (`209:222`, 4 KPIs) + jobs agendados | Lock pessimista no lote, saldo nunca negativo, `atesteTecnico`/`processoVinculado`, PDF só armazenamento/visualização, toda alteração grava `MovimentacaoEstoque`, ajuste de inventário, itens ociosos/inservíveis. |
+| **Slice 3 — Solicitação Geral & Controlados** | Pendente | `[EP05]`, `[EP06]`, `[EP07]` *(parte)* | `SFAR-25`–`44`, `49`–`50`, `85`–`86` | Abertura (`75:340`, `98:2`) com `Repetir solicitação anterior`, motor de expediente/prazos úteis, histórico (`169:243`, `218:275`), detalhe/dispensação por lote FEFO (`312:610`–`330:452`), modais, prorrogação (+4 dias úteis), cancelamento automático (`VENCIDA_NAO_RETIRADA`) | `numeroReceituario` obrigatório para controlados, alerta de média histórica (reserva pessoal), estorno ao estoque no cancelamento, timeline com `dd/MM/yyyy às HH:mm`. |
 | **Slice 4 — Contingência** | Pendente | `[EP07]` *(parte)* | `SFAR-51`–`53` | Abertura em contingência (`75:367`, justificativa obrigatória), atendimento imediato, regularização pelo médico em 48h úteis | Suspensão automática do benefício de contingência para o médico com pendência >48h úteis até regularizar. |
-| **Slice 5 — Kits Cirúrgicos & Devoluções** | Pendente | `[EP07]` *(parte)*, `[EP08]` | `SFAR-45`–`48`, `54`–`60` | Solicitação de kit (`75:248`, 24h antecedência + data/hora procedimento), reserva e prazo de montagem (Art. 18), registro de devolução pelo médico (`173:183`) e Conferência de Devolução pelo farmacêutico (`ConferenciaDevolucaoItem`) | Receituário para controlados usados no kit, destinações (`BAIXA_USO`, `RETORNO_ESTOQUE`, `DESCARTE_AVARIA`, `DESCARTE_VALIDADE`, `EXTRAVIO_PERDA`), prazo excepcional 3 dias úteis, suspensão temporária de novos kits em atraso. |
-| **Slice 6 — Notificações, Dashboards & Relatórios** | Pendente | `[EP09]`, `[EP10]` | `SFAR-61`–`70` | `Notificacao` (Central + Popover `330:701`, `330:900`, `330:1049`, `330:1148`), Dashboards e `Relatórios` (`441:187` com filtros por período + `recharts` + exportação PDF/Excel/Imprimir) | Leitura/contagem de não lidas, alertas automáticos de estoque baixo/validade, consultas agregadas read-only sem N+1. |
+| **Slice 5 — Kits Cirúrgicos & Devoluções** | Pendente | `[EP07]` *(parte)*, `[EP08]` | `SFAR-45`–`48`, `54`–`60`, `87`–`88` | Solicitação de kit (`75:248`, 24h antecedência + templates básicos), reserva e prazo de montagem, etiqueta/termos eletrônicos, registro de devolução pelo médico (`173:183`) e Conferência de Devolução pelo farmacêutico (`ConferenciaDevolucaoItem`) | Receituário para controlados usados no kit, destinações (`BAIXA_USO`, `RETORNO_ESTOQUE`, `DESCARTE_AVARIA`, `DESCARTE_VALIDADE`, `EXTRAVIO_PERDA`), prazo excepcional 3 dias úteis, suspensão temporária de novos kits em atraso. |
+| **Slice 6 — Notificações, Dashboards & Relatórios** | Pendente | `[EP09]`, `[EP10]` | `SFAR-61`–`70`, `89`–`90` | `Notificacao` (Central + Popover `330:701`, `330:900`, `330:1049`, `330:1148`), Dashboards, `Relatórios` (`441:187` com filtros + `recharts` + exportação PDF/Excel/Imprimir) e livro/extrato de controlados | Leitura/contagem de não lidas, alertas automáticos de estoque baixo/validade, consultas agregadas read-only sem N+1. |
 
 ---
 
@@ -575,6 +585,8 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
   - [ ] **`[SFAR-13]`** ([#959](https://github.com/lmtsufape/hvu/issues/959)) `[frontend]` Implementar interface de entrada de estoque — tela `/sfar/farmaceutico/notas-entrada/nova` + entrada avulsa em `/sfar/farmaceutico/produtos`.
   - [ ] **`[SFAR-14]`** ([#960](https://github.com/lmtsufape/hvu/issues/960)) `[fullstack]` Implementar consulta de notas de entrada — listagem com filtros (`209:199`), detalhe e visualização/download do PDF (`PdfViewerModal`).
   - [ ] **`[SFAR-15]`** ([#961](https://github.com/lmtsufape/hvu/issues/961)) `[fullstack]` Implementar atualização de estoque por entrada de produtos — atualizar saldo com lock pessimista e registrar `MovimentacaoEstoque(ENTRADA_NOTA)` sem duplicidade.
+  - [ ] **`[SFAR-80]`** ([#1029](https://github.com/lmtsufape/hvu/issues/1029)) `[fullstack]` Implementar armazenamento e visualizador de PDF da nota fiscal — `NotaFiscalPdfStorage` (sem OCR/extração), endpoint autenticado de streaming/download e `PdfViewerModal`.
+  - [ ] **`[SFAR-81]`** ([#1030](https://github.com/lmtsufape/hvu/issues/1030)) `[fullstack]` Implementar cadastro rápido de fornecedor na nota fiscal e entrada avulsa sem NF — `FornecedorFormModal` inline na tela de NF + lote avulso com `nota_entrada_id` nulo (`158:272`).
 - [ ] **`[EP04]`** ([#940](https://github.com/lmtsufape/hvu/issues/940)) — Gestão e análise de estoque
   - [ ] **`[SFAR-16]`** ([#962](https://github.com/lmtsufape/hvu/issues/962)) `[backend]` Implementar entidade `MovimentacaoEstoque` — trilha imutável com quantidade, data/hora, `TipoMovimentacao`, motivo, observação, usuário e `referenciaId`.
   - [ ] **`[SFAR-17]`** ([#963](https://github.com/lmtsufape/hvu/issues/963)) `[backend]` Implementar serviço de movimentação de estoque — centralizar entrada, saída, reserva, devolução, descarte e ajuste sob `PESSIMISTIC_WRITE`.
@@ -585,6 +597,9 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
   - [ ] **`[SFAR-22]`** ([#968](https://github.com/lmtsufape/hvu/issues/968)) `[fullstack]` Implementar controle de situação dos lotes — transições entre `DISPONIVEL`, `QUARENTENA`, `VENCIDO` e `ESGOTADO`.
   - [ ] **`[SFAR-23]`** ([#969](https://github.com/lmtsufape/hvu/issues/969)) `[fullstack]` Implementar identificação de estoque baixo — comparar saldo consolidado disponível com `estoqueMinimo`.
   - [ ] **`[SFAR-24]`** ([#970](https://github.com/lmtsufape/hvu/issues/970)) `[fullstack]` Implementar ajuste de inventário — correção manual de saldo com justificativa obrigatória e registro em `MovimentacaoEstoque`.
+  - [ ] **`[SFAR-82]`** ([#1031](https://github.com/lmtsufape/hvu/issues/1031)) `[backend]` Implementar rotinas agendadas (`@Scheduled`) de vencimento de lotes e prazos operacionais — expiração de lotes, cancelamento automático por não retirada com estorno ao estoque e alertas/suspensões de contingência e kits.
+  - [ ] **`[SFAR-83]`** ([#1032](https://github.com/lmtsufape/hvu/issues/1032)) `[fullstack]` Implementar controle de itens ociosos ou inservíveis e baixa por doação ou permuta *(backlog opcional)*.
+  - [ ] **`[SFAR-84]`** ([#1033](https://github.com/lmtsufape/hvu/issues/1033)) `[fullstack]` Implementar registro eletrônico de acesso físico de terceiros à farmácia *(backlog opcional fora do fluxo clínico)*.
 
 ---
 
@@ -600,17 +615,19 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
   - [ ] **`[SFAR-32]`** ([#978](https://github.com/lmtsufape/hvu/issues/978)) `[fullstack]` Implementar visualização detalhada da solicitação — `/sfar/medico/solicitacoes/[id]` e `/sfar/farmaceutico/solicitacoes/[id]` com itens, animal, observações e timeline com `dd/MM/yyyy às HH:mm`.
   - [ ] **`[SFAR-33]`** ([#979](https://github.com/lmtsufape/hvu/issues/979)) `[fullstack]` Implementar repetição de solicitação anterior — endpoint `minhas/ultima?categoria=...` reaproveitando itens sem alterar o registro original (I12).
   - [ ] **`[SFAR-34]`** ([#980](https://github.com/lmtsufape/hvu/issues/980)) `[fullstack]` Implementar cancelamento de solicitação pelo médico — permitido nos estados autorizados, com modal de motivação obrigatória (`330:615`).
+  - [ ] **`[SFAR-85]`** ([#1034](https://github.com/lmtsufape/hvu/issues/1034)) `[backend]` Implementar motor de expediente, cálculo de prazos úteis e feriados (`ExpedienteSfarPolicy` + `PrazoUtilCalculator`: 7h30–12h, 13h–16h30, +4 dias úteis, +48h úteis, +3 dias úteis, janela 8h30–15h de kits e autorização excepcional).
 - [ ] **`[EP06]`** ([#942](https://github.com/lmtsufape/hvu/issues/942)) — Atendimento de solicitações
   - [ ] **`[SFAR-35]`** ([#981](https://github.com/lmtsufape/hvu/issues/981)) `[backend]` Implementar gerenciamento de transições de status — máquina de estados na entidade `Solicitacao`.
   - [ ] **`[SFAR-36]`** ([#982](https://github.com/lmtsufape/hvu/issues/982)) `[fullstack]` Implementar histórico de alterações da solicitação — `HistoricoSolicitacao` gravando status anterior, novo, `dataHora`, autor e descrição (comentários `#7.1`/`#7.2`).
   - [ ] **`[SFAR-37]`** ([#983](https://github.com/lmtsufape/hvu/issues/983)) `[fullstack]` Implementar listagem de solicitações para o farmacêutico — `/sfar/farmaceutico/solicitacoes` (`218:275`) com pesquisa e filtros por categoria/status.
-  - [ ] **`[SFAR-38]`** ([#984](https://github.com/lmtsufape/hvu/issues/984)) `[fullstack]` Implementar análise de solicitação pelo farmacêutico — consultar itens, disponibilidade em estoque, alerta de média histórica (Art. 16) e `observacoesFarmaceutico`.
+  - [ ] **`[SFAR-38]`** ([#984](https://github.com/lmtsufape/hvu/issues/984)) `[fullstack]` Implementar análise de solicitação pelo farmacêutico — consultar itens, disponibilidade em estoque, alerta de média histórica e `observacoesFarmaceutico`.
   - [ ] **`[SFAR-39]`** ([#985](https://github.com/lmtsufape/hvu/issues/985)) `[backend]` Implementar entidade `DispensacaoItem` — vínculo com `ItemSolicitacao`, `Lote`, `Farmaceutico`, quantidade, data e `numeroReceituario`.
   - [ ] **`[SFAR-40]`** ([#986](https://github.com/lmtsufape/hvu/issues/986)) `[fullstack]` Implementar dispensação total e parcial de materiais — seleção de lote (FEFO), baixa de estoque sem duplicidade e exigência de `numeroReceituario` para controlados (I5).
   - [ ] **`[SFAR-41]`** ([#987](https://github.com/lmtsufape/hvu/issues/987)) `[fullstack]` Implementar liberação de materiais para retirada — transição para `DISPONIVEL_PARA_RETIRADA` com cálculo de `dataLimiteRetirada` (+4 dias úteis).
   - [ ] **`[SFAR-42]`** ([#988](https://github.com/lmtsufape/hvu/issues/988)) `[fullstack]` Implementar confirmação de recebimento de materiais — entrega pelo farmacêutico (`530:282`) e confirmação pelo médico (`297:183`), registrando responsável e data/hora.
   - [ ] **`[SFAR-43]`** ([#989](https://github.com/lmtsufape/hvu/issues/989)) `[fullstack]` Implementar cancelamento de solicitação pelo farmacêutico — modal de justificativa (`312:914`), alteração de status e estorno ao estoque quando já dispensado/reservado.
-  - [ ] **`[SFAR-44]`** ([#990](https://github.com/lmtsufape/hvu/issues/990)) `[fullstack]` Implementar controle de prazo de retirada — prorrogação excepcional (+4 dias úteis com justificativa pelo farmacêutico — I7) e cancelamento automático (`VENCIDA_NAO_RETIRADA`) com retorno ao estoque (Art. 15).
+  - [ ] **`[SFAR-44]`** ([#990](https://github.com/lmtsufape/hvu/issues/990)) `[fullstack]` Implementar controle de prazo de retirada — prorrogação excepcional (+4 dias úteis com justificativa pelo farmacêutico — I7) e cancelamento automático (`VENCIDA_NAO_RETIRADA`) com retorno ao estoque.
+  - [ ] **`[SFAR-86]`** ([#1035](https://github.com/lmtsufape/hvu/issues/1035)) `[fullstack]` Implementar detecção de formação de reserva pessoal baseada em média histórica — cálculo de consumo médio por médico/especialidade com alerta na análise e justificativa técnica.
 - [ ] **`[EP07]`** ([#943](https://github.com/lmtsufape/hvu/issues/943)) — Solicitações especiais *(parte 1/3: Medicamentos Controlados — Portaria SVS/MS 344/1998)*
   - [ ] **`[SFAR-49]`** ([#995](https://github.com/lmtsufape/hvu/issues/995)) `[fullstack]` Implementar solicitação de medicamentos controlados — filtro por `controleEspecial = true`, rastreabilidade específica e validação de `numeroReceituario` na dispensação (Art. 13º).
   - [ ] **`[SFAR-50]`** ([#996](https://github.com/lmtsufape/hvu/issues/996)) `[frontend]` Implementar interface de solicitação de medicamentos controlados — `/sfar/medico/controlados` (`98:2`).
@@ -630,7 +647,8 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
   - [ ] **`[SFAR-45]`** ([#991](https://github.com/lmtsufape/hvu/issues/991)) `[fullstack]` Implementar solicitação de kit cirúrgico — itens, animal, `dataProcedimento` (mínimo 24h de antecedência, salvo urgência autorizada pelo farmacêutico — Art. 17º).
   - [ ] **`[SFAR-46]`** ([#992](https://github.com/lmtsufape/hvu/issues/992)) `[frontend]` Implementar interface de solicitação de kit cirúrgico — `/sfar/medico/novo-kit` (`75:248`) com calendário/horário, carrinho e repetir anterior.
   - [ ] **`[SFAR-47]`** ([#993](https://github.com/lmtsufape/hvu/issues/993)) `[fullstack]` Implementar reserva de estoque para kits cirúrgicos — reservar e liberar materiais via `MovimentacaoEstoque` sem duplicar baixa na dispensação.
-  - [ ] **`[SFAR-48]`** ([#994](https://github.com/lmtsufape/hvu/issues/994)) `[fullstack]` Implementar controle de prazos dos kits cirúrgicos — prazo de montagem (Art. 18: janela 8h30–15h → 24h), retirada, devolução (até 3 dias úteis excepcionais) e suspensão temporária de novos kits em atraso (Art. 24º-III).
+  - [ ] **`[SFAR-48]`** ([#994](https://github.com/lmtsufape/hvu/issues/994)) `[fullstack]` Implementar controle de prazos dos kits cirúrgicos — prazo de montagem (janela 8h30–15h → 24h), retirada, devolução (até 3 dias úteis excepcionais) e suspensão temporária de novos kits em atraso.
+  - [ ] **`[SFAR-87]`** ([#1036](https://github.com/lmtsufape/hvu/issues/1036)) `[fullstack]` Implementar modelos padronizados de kits cirúrgicos básicos — cadastro de templates opcionais pela SFAR para seleção rápida pelo médico no formulário de kit.
 - [ ] **`[EP08]`** ([#944](https://github.com/lmtsufape/hvu/issues/944)) — Devolução de materiais
   - [ ] **`[SFAR-54]`** ([#1000](https://github.com/lmtsufape/hvu/issues/1000)) `[backend]` Implementar entidade `ConferenciaDevolucaoItem` — quantidade, `DestinacaoItem`, justificativa, `reintegradoAoEstoque`, `regularizadoNoPrazo`, data e observações.
   - [ ] **`[SFAR-55]`** ([#1001](https://github.com/lmtsufape/hvu/issues/1001)) `[fullstack]` Implementar solicitação de devolução de materiais — registro pelo médico dos materiais a devolver vinculados à solicitação/kit.
@@ -639,6 +657,7 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
   - [ ] **`[SFAR-58]`** ([#1004](https://github.com/lmtsufape/hvu/issues/1004)) `[fullstack]` Implementar reintegração de materiais ao estoque — atualizar saldo do `Lote` (`ENTRADA_DEVOLUCAO`) após aprovação da reintegração.
   - [ ] **`[SFAR-59]`** ([#1005](https://github.com/lmtsufape/hvu/issues/1005)) `[fullstack]` Implementar registro de descarte e perda de materiais — destinações `BAIXA_USO`, `DESCARTE_AVARIA`, `DESCARTE_VALIDADE` e `EXTRAVIO_PERDA` com auditoria em `MovimentacaoEstoque`.
   - [ ] **`[SFAR-60]`** ([#1006](https://github.com/lmtsufape/hvu/issues/1006)) `[fullstack]` Implementar conclusão da devolução de kits cirúrgicos — finalizar conferência, transicionar kit para `CONCLUIDA` e levantar eventual suspensão do médico.
+  - [ ] **`[SFAR-88]`** ([#1037](https://github.com/lmtsufape/hvu/issues/1037)) `[fullstack]` Implementar etiqueta de identificação e termos eletrônicos de retirada e devolução de kits — geração/impressão da etiqueta do kit e dos termos de retirada e conferência/devolução.
 
 ---
 
@@ -655,40 +674,8 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
   - [ ] **`[SFAR-68]`** ([#1014](https://github.com/lmtsufape/hvu/issues/1014)) `[backend]` Implementar consultas de indicadores gerenciais — `RelatorioSfarService` read-only consolidando estoque, movimentações, solicitações, contingências e devoluções sem N+1.
   - [ ] **`[SFAR-69]`** ([#1015](https://github.com/lmtsufape/hvu/issues/1015)) `[frontend]` Implementar dashboard de relatórios da farmácia — `/sfar/farmaceutico/relatorios` (`441:187`) com 4 KPIs, gráficos `recharts`, tabela paginada e exportação PDF/Excel/Imprimir.
   - [ ] **`[SFAR-70]`** ([#1016](https://github.com/lmtsufape/hvu/issues/1016)) `[fullstack]` Implementar filtros de relatórios — seleção de intervalo de datas, tipo de solicitação, médico, status e critérios de movimentação/devolução.
-
----
-
-#### Extras — Itens Não Cobertos pelas Issues Cadastradas (`[EXTRA-01]`–`[EXTRA-20]`)
-
-> Lacunas identificadas no cruzamento entre as 70 issues oficiais (`[SFAR-01]`–`[SFAR-70]`), este Plano de Ação, os protótipos Figma e a [Resolução SFAR](file:///home/luishenrique/workspace/work/lmts/hvu/docs/sfar/resolucao-sfar.md). Os itens abaixo não possuem issue dedicada no GitHub e devem ser tratados como entregas complementares ou backlog futuro.
-
-##### A. Arquitetura, Infraestrutura e Provisionamento
-- [x] **`[EXTRA-01]`** **Bootstrap de produção do 1º farmacêutico e Keycloak dev (`realm-export-dev.json`):** provisionamento idempotente do primeiro farmacêutico via `FarmaceuticoBootstrapRunner` (`SFAR_BOOTSTRAP_FARMACEUTICO_*`) + criação de role/grupo/usuário `farmaceutico` no ambiente dev.
-- [ ] **`[EXTRA-02]`** **Interface de gestão de farmacêuticos (equipe SFAR):** a API `/api/v1/sfar/farmaceuticos` já suporta cadastro e edição, mas não há issue/tela no frontend para o farmacêutico cadastrar ou editar colegas pelo sistema.
-- [x] **`[EXTRA-03]`** **Isolamento DDD, ACL, DTOs `record` mínimos e segregação estrita da API:** remoção de código SFAR da `Facade.java`, zero `ModelMapper`, ports ACL (`MedicoLookupPort`, `AnimalLookupPort`, `KeycloakFarmaciaPort`), desvinculação total de `SECRETARIO` e bloqueio de leitura de catálogo/estoque (`GET /produtos`) para `MEDICO` (liberando apenas `/opcoes`). *(Base concluída no EP01; regra contínua nos Slices 2–6.)*
-- [ ] **`[EXTRA-04]`** **Seeders determinísticos e idempotentes (`SfarSeedOrchestrator`):** carga de desenvolvimento controlada por `@Profile({"dev","docker"})` + `sfar.seed.enabled=true` *(EP01/Slice 1 prontos; pendentes `EstoqueSfarSeeder`, `SolicitacaoSfarSeeder` e `NotificacaoSfarSeeder`)*.
-- [ ] **`[EXTRA-05]`** **Migrations Flyway incrementais e índices analíticos (`V38`–`V40+`):** evolução retrocompatível sob `ddl-auto: validate` e criação dos índices compostos de período (`idx_sfar_*`) para consultas e relatórios sem N+1 *(V38 concluída; V39–V40 pendentes)*.
-- [ ] **`[EXTRA-06]`** **Rotinas agendadas (`@Scheduled`) de vencimento e prazos:** jobs transacionais idempotentes para expirar lotes (`DISPONIVEL` → `VENCIDO`), cancelar solicitações não retiradas após 4 dias úteis (`VENCIDA_NAO_RETIRADA`) com estorno ao estoque, e disparar alertas/suspensões de contingências (>48h úteis) e kits atrasados.
-
-##### B. Interface, UX, Armazenamento de PDF e Exportação
-- [x] **`[EXTRA-07]`** **Sidebar vertical retrátil unificada (`AppSidebar`) e fundo branco em todo o site:** substituição das navbars horizontais (`Header03` + `SubHeader` + `SubHeaderGeral`) em todas as telas autenticadas HVU/SFAR/LAPA por menu lateral vertical em 100% da altura da tela (com abrir/fechar e bloco de perfil/sair no rodapé) e fundo branco `#FFFFFF`.
-- [x] **`[EXTRA-08]`** **Design System SFAR e diretrizes de redação de UI:** tokens CSS (`sfarTokens.css`), 100% ícones FontAwesome (`SfarIcon`, zero emojis), nunca citar artigos (`Art. X`) nem portarias/normas (`Portaria 344`) em textos de interface e nunca expor métricas de estoque ao perfil `medico`. *(Base concluída; regra contínua.)*
-- [ ] **`[EXTRA-09]`** **Armazenamento e visualizador de PDF da Nota Fiscal (`NotaFiscalPdfStorage` + `PdfViewerModal`):** persistência segura do PDF anexado na `NotaEntrada` (volume persistente, sem OCR/extração), endpoint autenticado de streaming/download e modal visualizador no frontend.
-- [ ] **`[EXTRA-10]`** **Cadastro rápido inline de fornecedor na NF e entrada avulsa sem NF (`158:272`):** reutilização do `FornecedorFormModal` dentro da tela de Nova Nota Fiscal e suporte a cadastro de lote avulso com `nota_entrada_id` nulo.
-- [ ] **`[EXTRA-11]`** **Exportação de relatórios (PDF/Excel/Impressão) e gráficos (`recharts`):** geração de PDF (`jspdf`), exportação Excel/CSV, modo impressão e os dois gráficos de solicitações semanais (Geral × Contingência) e itens mais solicitados (`441:187`).
-
-##### C. Regras da Resolução SFAR sem Issue Dedicada
-- [ ] **`[EXTRA-12]`** **Motor de expediente, dias/horas úteis e calendário de feriados (`ExpedienteSfarPolicy` + `PrazoUtilCalculator`):** cálculo centralizado de expediente (7h30–12h e 13h–16h30), janela de montagem de kits (8h30–15h), feriados/pontos facultativos e liberação excepcional pelo farmacêutico fora do expediente *(Resolução, Art. 4º e Art. 18)*.
-- [ ] **`[EXTRA-13]`** **Detecção de formação de reserva pessoal (média histórica):** cálculo automático da média histórica de consumo por médico/especialidade para alertar o farmacêutico durante a análise quando a quantidade solicitada destoar do padrão e exigir justificativa técnica *(Resolução, Art. 16)*.
-- [ ] **`[EXTRA-14]`** **Etiqueta de identificação e termos eletrônicos de retirada/devolução de kits cirúrgicos:** geração/impressão de etiqueta do kit (data, médico responsável, lista de itens) e emissão de Termo de Retirada e Termo de Devolução/Conferência com data, hora e identificação do responsável *(Resolução, Art. 17 II/§3º e Art. 19 §3º)*.
-- [ ] **`[EXTRA-15]`** **Modelos/templates de kits cirúrgicos básicos:** cadastro pela SFAR de listas padronizadas de referência (não obrigatórias) para agilizar a montagem de pedidos pelo médico além do `Repetir solicitação anterior` *(Resolução, Art. 17 §1º)*.
-- [ ] **`[EXTRA-16]`** **Livro/extrato específico de medicamentos controlados (Portaria SVS/MS 344/1998):** relatório/extrato auditável dedicado a substâncias de controle especial (entradas, dispensações com nº de receituário, médico/CRMV, paciente, devoluções e descartes) para prestação de contas à Vigilância Sanitária *(Resolução, Art. 13º §2º)*.
-- [ ] **`[EXTRA-17]`** **Relação de itens ociosos/inservíveis e baixa por doação/permuta:** consulta de itens sem movimentação prolongada ou inservíveis e registro formal de alienação por doação a entes públicos ou permuta *(Resolução, Art. 6º IV e Art. 9º — backlog opcional)*.
-- [ ] **`[EXTRA-18]`** **Registro eletrônico de acesso físico de terceiros à SFAR:** controle opcional de entrada autorizada de terceiros/manutenção na farmácia (nome, CPF, data, hora, finalidade e acompanhante) *(Resolução, Art. 7º §1º — backlog opcional fora do fluxo clínico)*.
-
-##### D. Qualidade, Concorrência e Documentação
-- [ ] **`[EXTRA-19]`** **Suíte de testes automatizados de concorrência, segurança e fluxos integrados (Testcontainers):** testes de lock pessimista em dispensação simultânea do mesmo lote, matriz completa de `403` entre todos os perfis e validação das migrations `V1`–`V40+`.
-- [ ] **`[EXTRA-20]`** **Documentação operacional e de deploy (`README.md`, `AGENTS.md` e guia de produção):** documentação completa de env vars (`SFAR_BOOTSTRAP_FARMACEUTICO_*`, `SFAR_SEED_ENABLED`, volume de PDFs), endpoints `/api/v1/sfar/*` e passo a passo de subida em produção.
+  - [ ] **`[SFAR-89]`** ([#1038](https://github.com/lmtsufape/hvu/issues/1038)) `[frontend]` Implementar exportação de relatórios em PDF, Excel, impressão e gráficos — `recharts` (Geral × Contingência e itens mais solicitados) + exportação PDF (`jspdf`), Excel/CSV e modo impressão (`441:187`).
+  - [ ] **`[SFAR-90]`** ([#1039](https://github.com/lmtsufape/hvu/issues/1039)) `[fullstack]` Implementar livro e extrato auditável de medicamentos de controle especial — relatório dedicado consolidando entradas, dispensações com nº de receituário, médico/CRMV, paciente, devoluções e descartes por período.
 
 ---
 

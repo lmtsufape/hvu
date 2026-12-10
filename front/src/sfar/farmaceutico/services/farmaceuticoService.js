@@ -10,7 +10,17 @@ export async function listarFarmaceuticos() {
   return response.data;
 }
 
+export async function buscarFarmaceuticoPorId(id) {
+  const response = await api.get(`/sfar/farmaceuticos/${id}`);
+  return response.data;
+}
+
 export async function cadastrarFarmaceutico(payload) {
   const response = await api.post("/sfar/farmaceuticos", payload);
+  return response.data;
+}
+
+export async function atualizarFarmaceutico(id, payload) {
+  const response = await api.patch(`/sfar/farmaceuticos/${id}`, payload);
   return response.data;
 }

@@ -145,4 +145,45 @@ class FornecedorIntegrationTest {
         mockMvc.perform(get("/api/v1/sfar/fornecedores"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(roles = "TUTOR")
+    void tutorDeveReceber403EmFornecedores() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/fornecedores"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN_LAPA")
+    void adminLapaDeveReceber403EmFornecedores() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/fornecedores"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "FARMACEUTICO")
+    void deveValidarCnpjInvalidoCampoDesconhecidoEIdInexistenteEmFornecedores() throws Exception {
+        String payloadCampoExtra = """
+                {
+                  "nome": "Fornecedor Extra",
+                  "cnpj": "11.222.333/0001-81",
+                  "id": 99
+                }
+                """;
+        mockMvc.perform(post("/api/v1/sfar/fornecedores")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadCampoExtra))
+                .andExpect(status().isBadRequest());
+
+        CriarFornecedorRequest cnpjInvalido = new CriarFornecedorRequest(
+                "Invalido Ltda", null, "11.111.111/1111-11", null, null, true
+        );
+        mockMvc.perform(post("/api/v1/sfar/fornecedores")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(cnpjInvalido)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/sfar/fornecedores/{id}", 999999L))
+                .andExpect(status().isNotFound());
+    }
 }

@@ -104,6 +104,7 @@ function buildNavGroups(role, usuarioId, pathname) {
           { label: "Início", href: "/sfar/farmaceutico", icon: faHouse, exact: true },
           { label: "Produtos", href: "/sfar/farmaceutico/produtos", icon: faPills },
           { label: "Fornecedores", href: "/sfar/farmaceutico/fornecedores", icon: faTruckField },
+          { label: "Equipe SFAR", href: "/sfar/farmaceutico/equipe", icon: faUserDoctor },
         ],
       },
       {

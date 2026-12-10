@@ -4,17 +4,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.shared.seed.SfarSeeder;
 import lombok.RequiredArgsConstructor;
 
 @Component
+@Order(10)
 @Profile({ "dev", "docker" })
 @ConditionalOnProperty(name = "sfar.seed.enabled", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
-public class FarmaceuticoSfarSeeder {
+public class FarmaceuticoSfarSeeder implements SfarSeeder {
 
     private static final Logger log = LoggerFactory.getLogger(FarmaceuticoSfarSeeder.class);
 
@@ -23,6 +26,12 @@ public class FarmaceuticoSfarSeeder {
 
     private final FarmaceuticoRepository farmaceuticoRepository;
 
+    @Override
+    public String nome() {
+        return "farmaceutico";
+    }
+
+    @Override
     @Transactional
     public void seed() {
         if (farmaceuticoRepository.findByUserId(DEV_KEYCLOAK_USER_ID).isPresent()

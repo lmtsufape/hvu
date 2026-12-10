@@ -5,22 +5,31 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
+import br.edu.ufape.hvu.sfar.shared.seed.SfarSeeder;
 import lombok.RequiredArgsConstructor;
 
 @Component
+@Order(30)
 @Profile({ "dev", "docker" })
 @ConditionalOnProperty(name = "sfar.seed.enabled", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
-public class ProdutoSfarSeeder {
+public class ProdutoSfarSeeder implements SfarSeeder {
 
     private static final Logger log = LoggerFactory.getLogger(ProdutoSfarSeeder.class);
 
     private final ProdutoRepository produtoRepository;
 
+    @Override
+    public String nome() {
+        return "produto";
+    }
+
+    @Override
     @Transactional
     public void seed() {
         List<ProdutoSeedData> produtos = List.of(
@@ -41,7 +50,7 @@ public class ProdutoSfarSeeder {
                 new ProdutoSeedData(
                         "MED-002",
                         "Cloridrato de Tramadol 50mg/mL (Ampola 2mL)",
-                        "Analgésico opioide sujeito a controle especial (Portaria SVS/MS 344/1998).",
+                        "Analgésico opioide sujeito a controle especial e receituário.",
                         "Medicamento",
                         "AMP",
                         9.80,
