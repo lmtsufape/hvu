@@ -75,6 +75,14 @@ function DashboardFarmaceuticoContent() {
       href: "/sfar/farmaceutico/fornecedores",
       status: "Ativo",
     },
+    {
+      title: "Equipe Farmacêutica",
+      description: "Cadastre e gerencie farmacêuticos habilitados com registro no CRF para atuar na SFAR.",
+      icon: "doctor",
+      tone: "purple",
+      href: "/sfar/farmaceutico/equipe",
+      status: "Ativo",
+    },
   ];
 
   const proximosModulos = [
