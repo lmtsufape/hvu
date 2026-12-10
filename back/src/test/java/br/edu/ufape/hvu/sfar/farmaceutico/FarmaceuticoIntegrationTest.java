@@ -150,4 +150,64 @@ class FarmaceuticoIntegrationTest {
         mockMvc.perform(get("/api/v1/sfar/farmaceuticos"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(roles = "TUTOR")
+    void tutorNaoDeveAcessarEndpointsDeFarmaceutico() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "PATOLOGISTA")
+    void patologistaNaoDeveAcessarEndpointsDeFarmaceutico() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN_LAPA")
+    void adminLapaNaoDeveAcessarEndpointsDeFarmaceutico() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "FARMACEUTICO")
+    void deveRejeitarCampoDesconhecidoCrfDuplicadoEIdInexistente() throws Exception {
+        String payloadCampoExtra = """
+                {
+                  "nome": "Teste",
+                  "email": "teste@hvu.edu.br",
+                  "cpf": "111.222.333-44",
+                  "crf": "CRF-PE 99999",
+                  "senha": "password",
+                  "id": 999
+                }
+                """;
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadCampoExtra))
+                .andExpect(status().isBadRequest());
+
+        Farmaceutico existente = new Farmaceutico();
+        existente.setNome("Dra. Clara");
+        existente.setEmail("clara@hvu.edu.br");
+        existente.setCpf("111.222.333-44");
+        existente.setCrf("CRF-PE 55555");
+        existente.setUserId("sub-clara-555");
+        existente.setDeleted(false);
+        farmaceuticoRepository.save(existente);
+
+        CriarFarmaceuticoRequest duplicado = new CriarFarmaceuticoRequest(
+                "Outro", "outro@hvu.edu.br", "555.666.777-88", null, "CRF-PE 55555", "senha123"
+        );
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(duplicado)))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos/{id}", 999999L))
+                .andExpect(status().isNotFound());
+    }
 }
