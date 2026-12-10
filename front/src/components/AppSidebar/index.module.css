@@ -1,0 +1,424 @@
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 260px;
+  background: linear-gradient(180deg, #327053 0%, #24533D 100%);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #1F4734;
+  box-shadow: 2px 0 16px rgba(15, 35, 25, 0.14);
+  transition: width 200ms ease, transform 220ms ease;
+  z-index: 1000;
+  font-family: "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
+  box-sizing: border-box;
+}
+
+.sidebarCollapsed {
+  width: 72px;
+}
+
+.sidebarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  min-height: 76px;
+  box-sizing: border-box;
+}
+
+.sidebarCollapsed .sidebarHeader {
+  justify-content: center;
+  padding: 16px 10px;
+}
+
+.brandButton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: #FFFFFF;
+}
+
+.brandLogo {
+  width: 44px;
+  height: auto;
+  flex-shrink: 0;
+  display: block;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brandTitle {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brandSubtitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toggleButton,
+.mobileCloseButton {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.toggleButton:hover,
+.mobileCloseButton:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.mobileCloseButton {
+  display: none;
+}
+
+.navBody {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+}
+
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.groupTitle {
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+}
+
+.groupDivider {
+  height: 1px;
+  margin: 2px 10px 4px;
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.navGroup:first-child .groupDivider {
+  display: none;
+}
+
+.groupItems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.navItem,
+.footerBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.sidebarCollapsed .navItem,
+.sidebarCollapsed .footerBtn {
+  justify-content: center;
+  padding: 11px 8px;
+}
+
+.navItem:hover:not(:disabled),
+.footerBtn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+.navItemActive {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 #FFFFFF;
+}
+
+.sidebarCollapsed .navItemActive {
+  box-shadow: none;
+  outline: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.navItemDisabled,
+.footerBtn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.navIconWrap {
+  width: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.faIcon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.faIconSmall {
+  width: 13px;
+  height: 13px;
+  font-size: 13px;
+}
+
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.soonTag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.92);
+  flex-shrink: 0;
+}
+
+.sidebarFooter {
+  padding: 12px 10px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.userCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.userAvatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.userInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.userName {
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.userRole {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.76);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.footerActions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.logoutBtn {
+  color: #FFD6DC;
+}
+
+.logoutBtn:hover:not(:disabled) {
+  background-color: rgba(220, 38, 38, 0.28);
+  color: #FFFFFF;
+}
+
+.mobileTopBar {
+  display: none;
+}
+
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .mobileTopBar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 54px;
+    padding: 0 14px;
+    background-color: #327053;
+    color: #FFFFFF;
+    border-bottom: 1px solid #1F4734;
+    box-sizing: border-box;
+    position: sticky;
+    top: 0;
+    z-index: 950;
+  }
+
+  .mobileMenuBtn {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .mobileBrandBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: none;
+    color: #FFFFFF;
+    padding: 0;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .mobileLogo {
+    width: 36px;
+    height: auto;
+    display: block;
+  }
+
+  .mobileBrandText {
+    font-family: "Poppins", sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.5);
+    z-index: 1190;
+  }
+
+  .sidebar {
+    width: 272px;
+    transform: translateX(-100%);
+    z-index: 1200;
+  }
+
+  .sidebarCollapsed {
+    width: 272px;
+  }
+
+  .sidebarMobileOpen {
+    transform: translateX(0);
+  }
+
+  .toggleButton {
+    display: none;
+  }
+
+  .mobileCloseButton {
+    display: inline-flex;
+  }
+
+  .sidebarCollapsed .sidebarHeader {
+    justify-content: space-between;
+    padding: 16px 14px;
+  }
+
+  .sidebarCollapsed .navItem,
+  .sidebarCollapsed .footerBtn {
+    justify-content: flex-start;
+    padding: 10px 12px;
+  }
+}

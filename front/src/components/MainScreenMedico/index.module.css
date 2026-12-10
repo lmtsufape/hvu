@@ -1,120 +1,175 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 
 .container {
-    min-height: 500px;
-    display: flex;
-    justify-content: center; 
-    align-items: center;
+  width: 100%;
+  max-width: 1120px;
+  min-height: 520px;
+  margin: 0 auto;
+  padding: 40px 24px 56px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-.box_button {
-    display: flex;
-    justify-content: center;
-    gap: 32px;
+.welcomeHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.button {
-    width: 260px;
-    height: 210px;
-    border: none;
-    border-radius: 24px;
-    box-shadow: 0px 0px 10px 0px #0000001A;
-    text-decoration: none;
-    background-color: #FFFFFF;
-    padding-top: 3em;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    justify-content: center; 
-    align-items: center;
+.welcomeEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: #EEF8F3;
+  border: 1px solid #BFE0CF;
+  color: #327053;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.button:hover {
-    box-shadow: 0 0 5px 2px #3d856371;
+.welcomeTitle {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  color: #1F2924;
+  line-height: 1.25;
 }
 
-.button h6 {
-    width: 212px;
-    height: 72px;
-    color: #327053;
-    font-family: 'Poppins', sans-serif;
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 30px;
-    letter-spacing: 0em; 
+.welcomeSubtitle {
+  margin: 0;
+  font-size: 14px;
+  color: #4B5952;
+}
+
+.cardsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.card {
+  border: 1px solid #D5DDD9;
+  border-radius: 16px;
+  background-color: #FFFFFF;
+  padding: 24px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 224px;
+  box-shadow: 0 2px 6px rgba(15, 35, 25, 0.05);
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  border-color: #327053;
+  box-shadow: 0 10px 24px rgba(50, 112, 83, 0.14);
+}
+
+.card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(50, 112, 83, 0.24);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.iconCircle {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background-color: #EEF8F3;
+  border: 1px solid #BFE0CF;
+  color: #327053;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cardBadge {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background-color: #EEF8F3;
+  color: #285B43;
+  border: 1px solid #BFE0CF;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1F2924;
+  line-height: 1.3;
+}
+
+.cardDescription {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #4B5952;
+}
+
+.cardFooter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #327053;
 }
 
 .message {
-    min-height: 300px;
-    margin-top: 56px; 
-    display: flex; 
-    align-items: center;
-    justify-content: center;
-    font-family: 'Poppins', sans-serif;
-    font-size: 20px;
-    font-weight: 400;
-    line-height: 30px;
-    letter-spacing: 0em;
-    text-align: center;
+  min-height: 300px;
+  margin-top: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Poppins', sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+  color: #4B5952;
+  text-align: center;
 }
 
-@media (max-width: 1024px) {
-    .box_button {
-        gap: 20px;
-    }
-
-    .button {
-        width: 220px;
-        height: 180px;
-        padding-top: 2em;
-    }
-
-    .button h6 {
-        font-size: 18px;
-        line-height: 28px;
-    }
+@media (max-width: 960px) {
+  .cardsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-@media (max-width: 768px) {
-    .box_button {
-        flex-direction: column; /* Empilha os botões */
-        align-items: center;
-        gap: 16px;
-    }
+@media (max-width: 640px) {
+  .container {
+    padding: 24px 16px 40px;
+  }
 
-    .button {
-        width: 90%; /* Ocupa quase toda a largura */
-        max-width: 280px;
-        height: 160px;
-        padding-top: 2em;
-    }
+  .cardsGrid {
+    grid-template-columns: 1fr;
+  }
 
-    .button h6 {
-        font-size: 16px;
-        line-height: 24px;
-    }
-
-    .message {
-        font-size: 18px;
-        line-height: 28px;
-    }
-}
-
-@media (max-width: 480px) {
-    .button {
-        width: 95%;
-        max-width: 250px;
-        height: 150px;
-        padding-top: 1.5em;
-    }
-
-    .button h6 {
-        font-size: 14px;
-        line-height: 22px;
-    }
-
-    .message {
-        font-size: 16px;
-        line-height: 24px;
-    }
+  .welcomeTitle {
+    font-size: 22px;
+  }
 }

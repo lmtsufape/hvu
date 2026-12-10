@@ -1,0 +1,115 @@
+package br.edu.ufape.hvu.sfar.farmaceutico;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import br.edu.ufape.hvu.exception.DuplicateAccountException;
+import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.sfar.farmaceutico.application.FarmaceuticoMapper;
+import br.edu.ufape.hvu.sfar.farmaceutico.application.FarmaceuticoService;
+import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
+import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
+import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
+
+@ExtendWith(MockitoExtension.class)
+class FarmaceuticoServiceTest {
+
+    @Mock
+    private FarmaceuticoRepository repository;
+
+    @Mock
+    private KeycloakFarmaciaPort keycloakPort;
+
+    private FarmaceuticoService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new FarmaceuticoService(repository, new FarmaceuticoMapper(), keycloakPort);
+    }
+
+    @Test
+    void deveCadastrarFarmaceuticoNoKeycloakENoBanco() {
+        CriarFarmaceuticoRequest request = new CriarFarmaceuticoRequest(
+                "Maria Farmacêutica",
+                "maria@hvu.edu.br",
+                "123.456.789-10",
+                "(87) 99999-0000",
+                "CRF-PE 54321",
+                "senha123"
+        );
+
+        when(repository.existsByCrf("CRF-PE 54321")).thenReturn(false);
+        when(repository.existsByEmailIgnoreCase("maria@hvu.edu.br")).thenReturn(false);
+        when(repository.existsByCpf("123.456.789-10")).thenReturn(false);
+        when(keycloakPort.criarUsuarioFarmaceutico("123.456.789-10", "maria@hvu.edu.br", "senha123"))
+                .thenReturn("kc-uuid-99");
+        when(repository.save(any(Farmaceutico.class))).thenAnswer(inv -> {
+            Farmaceutico f = inv.getArgument(0);
+            f.setId(10L);
+            return f;
+        });
+
+        FarmaceuticoPerfilResponse response = service.cadastrar(request);
+
+        assertThat(response.id()).isEqualTo(10L);
+        assertThat(response.crf()).isEqualTo("CRF-PE 54321");
+        verify(keycloakPort, never()).excluirUsuario(any());
+    }
+
+    @Test
+    void deveExecutarRollbackNoKeycloakQuandoFalhaPersistenciaLocal() {
+        CriarFarmaceuticoRequest request = new CriarFarmaceuticoRequest(
+                "Maria Farmacêutica",
+                "maria@hvu.edu.br",
+                "123.456.789-10",
+                null,
+                "CRF-PE 54321",
+                "senha123"
+        );
+
+        when(repository.existsByCrf("CRF-PE 54321")).thenReturn(false);
+        when(repository.existsByEmailIgnoreCase("maria@hvu.edu.br")).thenReturn(false);
+        when(repository.existsByCpf("123.456.789-10")).thenReturn(false);
+        when(keycloakPort.criarUsuarioFarmaceutico("123.456.789-10", "maria@hvu.edu.br", "senha123"))
+                .thenReturn("kc-uuid-rollback");
+        when(repository.save(any(Farmaceutico.class))).thenThrow(new IllegalStateException("Erro simulado no banco"));
+
+        assertThatThrownBy(() -> service.cadastrar(request))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(keycloakPort).excluirUsuario("kc-uuid-rollback");
+    }
+
+    @Test
+    void deveRejeitarCrfDuplicadoSemChamarKeycloak() {
+        CriarFarmaceuticoRequest request = new CriarFarmaceuticoRequest(
+                "Maria", "maria@hvu.edu.br", "123.456.789-10", null, "CRF-PE 54321", "senha123"
+        );
+        when(repository.existsByCrf("CRF-PE 54321")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.cadastrar(request))
+                .isInstanceOf(DuplicateAccountException.class);
+
+        verify(keycloakPort, never()).criarUsuarioFarmaceutico(any(), any(), any());
+    }
+
+    @Test
+    void deveLancarNotFoundQuandoPerfilNaoExisteParaUserId() {
+        when(repository.findByUserId("inexistente")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.buscarMeuPerfil("inexistente"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+}

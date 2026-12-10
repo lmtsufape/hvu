@@ -131,6 +131,15 @@
         "attributes": {}
       },
       {
+        "id": "f4c1a902-7b38-4c51-9e12-8b64f2c90e31",
+        "name": "farmaceutico",
+        "description": "Perfil de farmacêutico do módulo SFAR",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "e71d210a-2967-4d9b-9ea9-b095320322fd",
+        "attributes": {}
+      },
+      {
         "id": "1507d420-78c3-4f1f-96cd-06994e726f3a",
         "name": "uma_authorization",
         "description": "${role_uma_authorization}",
@@ -537,6 +546,14 @@
       "realmRoles": [
         "tutor"
       ]
+    },
+    {
+      "id": "b8c4d1e2-5f6a-4b7c-9d8e-1a2b3c4d5e6f",
+      "name": "farmaceutico",
+      "path": "/farmaceutico",
+      "realmRoles": [
+        "farmaceutico"
+      ]
     }
   ],
   "defaultRole": {
@@ -751,6 +768,26 @@
       ],
       "realmRoles": [
         "tutor"
+      ]
+    },
+    {
+      "id": "a7f3c8e2-4b1d-4e9a-8c2f-9d1e5b3a7f01",
+      "createdTimestamp": 1730000000000,
+      "username": "farmaceutico",
+      "enabled": true,
+      "totp": false,
+      "emailVerified": true,
+      "firstName": "farmaceutico",
+      "lastName": "farmaceutico",
+      "email": "farmaceutico@farmaceutico.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "realmRoles": [
+        "farmaceutico"
       ]
     }
   ],

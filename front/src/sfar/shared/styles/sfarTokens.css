@@ -1,0 +1,56 @@
+:root {
+  /* Marca HVU — identidade institucional evoluída para o módulo SFAR */
+  --sfar-primary: #327053;
+  --sfar-primary-hover: #285B43;
+  --sfar-primary-active: #1F4734;
+  --sfar-primary-soft: #EEF8F3;
+  --sfar-primary-border: #BFE0CF;
+  --sfar-focus-ring: 0 0 0 3px rgba(50, 112, 83, 0.22);
+
+  /* Superfícies e neutros */
+  --sfar-bg-page: #FFFFFF;
+  --sfar-bg-surface: #FFFFFF;
+  --sfar-bg-subtle: #F0F4F2;
+  --sfar-border: #D5DDD9;
+  --sfar-border-strong: #B1BCB6;
+
+  /* Tipografia */
+  --sfar-font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sfar-text-primary: #1F2924;
+  --sfar-text-secondary: #4B5952;
+  --sfar-text-muted: #6E7D75;
+
+  /* Semânticas (WCAG AA) */
+  --sfar-info-bg: #EBF4FF;
+  --sfar-info-text: #1D4ED8;
+  --sfar-info-border: #BFDBFE;
+
+  --sfar-warning-bg: #FEF6E6;
+  --sfar-warning-text: #B45309;
+  --sfar-warning-border: #FDE68A;
+
+  --sfar-danger-bg: #FEF2F2;
+  --sfar-danger-text: #B91C1C;
+  --sfar-danger-border: #FECACA;
+
+  --sfar-success-bg: #ECFDF3;
+  --sfar-success-text: #15803D;
+  --sfar-success-border: #BBF7D0;
+
+  --sfar-purple-bg: #F3EEFF;
+  --sfar-purple-text: #6D28D9;
+  --sfar-purple-border: #DDD6FE;
+
+  --sfar-neutral-bg: #F1F5F3;
+  --sfar-neutral-text: #475569;
+  --sfar-neutral-border: #CBD5E1;
+
+  /* Raios, elevações e dimensões */
+  --sfar-radius-sm: 8px;
+  --sfar-radius-md: 12px;
+  --sfar-radius-lg: 16px;
+  --sfar-radius-pill: 9999px;
+  --sfar-shadow-sm: 0 1px 3px rgba(15, 35, 25, 0.06);
+  --sfar-shadow-md: 0 6px 18px rgba(15, 35, 25, 0.08);
+  --sfar-container-max: 1280px;
+}
