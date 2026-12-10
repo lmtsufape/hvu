@@ -84,6 +84,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
             """)
     List<Object[]> somarSaldoDisponivelPorProduto(@Param("hoje") LocalDate hoje);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT l
             FROM Lote l

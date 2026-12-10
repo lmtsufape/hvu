@@ -17,7 +17,6 @@ import {
   listarLotesOciosos,
   buscarIndicadoresEstoque,
   listarMovimentacoesEstoque,
-  registrarEntradaAvulsa,
   alterarSituacaoLote,
   ajustarInventarioLote,
   registrarBaixaEspecialLote,
@@ -28,24 +27,11 @@ import {
   formatDateBr,
   formatDateTimeBr,
   formatCurrencyBRL,
-  validateEntradaAvulsaForm,
   validateAjusteInventarioForm,
   validateBaixaEspecialForm,
   extractApiErrorMessage,
 } from "../utils/estoqueUtils";
-
-const EMPTY_AVULSA = {
-  produtoId: "",
-  numeroLote: "",
-  fabricante: "",
-  dataFabricacao: "",
-  dataValidade: "",
-  quantidade: "",
-  valorUnitarioCompra: "0",
-  localizacaoArmazenamento: "",
-  motivo: "",
-  observacao: "",
-};
+import EntradaAvulsaModal from "./EntradaAvulsaModal";
 
 const TABS = [
   { key: "lotes", label: "Lotes em Estoque", icon: "boxes" },
@@ -88,8 +74,6 @@ function AnaliseEstoqueManager() {
 
   // Modais
   const [avulsaOpen, setAvulsaOpen] = useState(false);
-  const [avulsaForm, setAvulsaForm] = useState(EMPTY_AVULSA);
-  const [avulsaErrors, setAvulsaErrors] = useState({});
 
   const [situacaoModal, setSituacaoModal] = useState({
     open: false,
@@ -215,39 +199,6 @@ function AnaliseEstoqueManager() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [lotes]);
 
-  const handleSubmitAvulsa = async (event) => {
-    event.preventDefault();
-    if (isSubmitting) return;
-    const errors = validateEntradaAvulsaForm(avulsaForm);
-    setAvulsaErrors(errors);
-    if (Object.keys(errors).length > 0) return;
-
-    setIsSubmitting(true);
-    try {
-      await registrarEntradaAvulsa({
-        produtoId: Number(avulsaForm.produtoId),
-        numeroLote: avulsaForm.numeroLote.trim(),
-        fabricante: avulsaForm.fabricante.trim(),
-        dataFabricacao: avulsaForm.dataFabricacao || null,
-        dataValidade: avulsaForm.dataValidade,
-        quantidade: Number(avulsaForm.quantidade),
-        valorUnitarioCompra: Number(Number(avulsaForm.valorUnitarioCompra).toFixed(2)),
-        localizacaoArmazenamento: avulsaForm.localizacaoArmazenamento.trim() || null,
-        motivo: avulsaForm.motivo.trim(),
-        observacao: avulsaForm.observacao.trim() || null,
-      });
-      toast.success("Entrada avulsa registrada no estoque com sucesso.");
-      setAvulsaOpen(false);
-      setAvulsaForm(EMPTY_AVULSA);
-      setAvulsaErrors({});
-      await recarregarTudo();
-    } catch (error) {
-      toast.error(extractApiErrorMessage(error, "Não foi possível registrar a entrada avulsa."));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleSubmitSituacao = async (event) => {
     event.preventDefault();
     if (isSubmitting || !situacaoModal.lote) return;
@@ -371,7 +322,7 @@ function AnaliseEstoqueManager() {
   const colunasLotes = [
     {
       key: "produto",
-      label: "Produto",
+      label: "Produto / Registro",
       render: (row) => (
         <div>
           <div style={{ fontWeight: 600, color: "var(--sfar-text-primary)" }}>
@@ -379,6 +330,7 @@ function AnaliseEstoqueManager() {
           </div>
           <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)", marginTop: 2 }}>
             {row.produtoCodigo} · {row.categoria} · {row.unidadeMedida}
+            {row.documentoRegistro ? ` · Reg.: ${row.documentoRegistro}` : ""}
             {row.controleEspecial ? " · Controle especial" : ""}
           </div>
         </div>
@@ -386,13 +338,16 @@ function AnaliseEstoqueManager() {
     },
     {
       key: "lote",
-      label: "Lote / Fabricante",
+      label: "Lote / Fabricante / Fornecedor",
       render: (row) => (
         <div>
-          <div style={{ fontWeight: 600 }}>{row.numeroLote}</div>
+          <div style={{ fontWeight: 600 }}>
+            {row.numeroLote} · {row.fabricante}
+          </div>
           <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
-            {row.fabricante}
-            {row.numeroNotaFiscal ? ` · NF ${row.numeroNotaFiscal}` : " · Entrada avulsa"}
+            {row.fornecedorNome
+              ? `${row.fornecedorNome}${row.numeroNotaFiscal ? ` (NF ${row.numeroNotaFiscal})` : ""}`
+              : "Entrada avulsa"}
           </div>
         </div>
       ),
@@ -413,13 +368,14 @@ function AnaliseEstoqueManager() {
     },
     {
       key: "quantidadeAtual",
-      label: "Saldo do Lote",
+      label: "Saldo / Valores",
       render: (row) => (
         <div>
           <div style={{ fontWeight: 700 }}>
-            {row.quantidadeAtual} / {row.quantidadeInicial}
+            {row.quantidadeAtual} / {row.quantidadeInicial} {row.unidadeMedida}
           </div>
           <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
+            Unit.: {formatCurrencyBRL(row.valorUnitarioCompra)} · Total:{" "}
             {formatCurrencyBRL(row.valorTotalAtual)}
           </div>
         </div>
@@ -590,11 +546,7 @@ function AnaliseEstoqueManager() {
             <SfarButton
               variant="primary"
               icon="plus"
-              onClick={() => {
-                setAvulsaForm(EMPTY_AVULSA);
-                setAvulsaErrors({});
-                setAvulsaOpen(true);
-              }}
+              onClick={() => setAvulsaOpen(true)}
             >
               Entrada Avulsa
             </SfarButton>
@@ -845,199 +797,12 @@ function AnaliseEstoqueManager() {
         </>
       )}
 
-      {/* Modal Entrada Avulsa */}
-      {avulsaOpen && (
-        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
-          <div className={`${ui.modalDialog} ${ui.modalDialogLg}`}>
-            <div className={ui.modalHeader}>
-              <div className={ui.modalTitleWrap}>
-                <SfarIcon name="plus" size={18} />
-                <h2 className={ui.modalTitle}>Registrar Entrada Avulsa (sem Nota Fiscal)</h2>
-              </div>
-              <button
-                type="button"
-                className={ui.modalCloseBtn}
-                onClick={() => setAvulsaOpen(false)}
-                disabled={isSubmitting}
-                aria-label="Fechar modal"
-              >
-                <SfarIcon name="close" size={16} />
-              </button>
-            </div>
-            <form onSubmit={handleSubmitAvulsa}>
-              <div className={ui.modalBody}>
-                <div className={ui.formGrid}>
-                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
-                    <label className={ui.formLabel}>
-                      Produto <span className={ui.requiredMark}>*</span>
-                    </label>
-                    <select
-                      className={`${ui.formControl} ${avulsaErrors.produtoId ? ui.formControlError : ""}`}
-                      value={avulsaForm.produtoId}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, produtoId: e.target.value }))}
-                    >
-                      <option value="">Selecione o produto...</option>
-                      {produtosOpcoes.map((prod) => (
-                        <option key={prod.id} value={prod.id}>
-                          {prod.codigo} — {prod.nome} ({prod.unidadeMedida})
-                        </option>
-                      ))}
-                    </select>
-                    {avulsaErrors.produtoId && (
-                      <span className={ui.formErrorText}>{avulsaErrors.produtoId}</span>
-                    )}
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>
-                      Número do Lote <span className={ui.requiredMark}>*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`${ui.formControl} ${avulsaErrors.numeroLote ? ui.formControlError : ""}`}
-                      value={avulsaForm.numeroLote}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, numeroLote: e.target.value }))}
-                      placeholder="Ex.: LOT-2026-099"
-                    />
-                    {avulsaErrors.numeroLote && (
-                      <span className={ui.formErrorText}>{avulsaErrors.numeroLote}</span>
-                    )}
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>
-                      Fabricante <span className={ui.requiredMark}>*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`${ui.formControl} ${avulsaErrors.fabricante ? ui.formControlError : ""}`}
-                      value={avulsaForm.fabricante}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, fabricante: e.target.value }))}
-                    />
-                    {avulsaErrors.fabricante && (
-                      <span className={ui.formErrorText}>{avulsaErrors.fabricante}</span>
-                    )}
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>Data de Fabricação</label>
-                    <input
-                      type="date"
-                      className={`${ui.formControl} ${avulsaErrors.dataFabricacao ? ui.formControlError : ""}`}
-                      value={avulsaForm.dataFabricacao}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, dataFabricacao: e.target.value }))}
-                    />
-                    {avulsaErrors.dataFabricacao && (
-                      <span className={ui.formErrorText}>{avulsaErrors.dataFabricacao}</span>
-                    )}
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>
-                      Data de Validade <span className={ui.requiredMark}>*</span>
-                    </label>
-                    <input
-                      type="date"
-                      className={`${ui.formControl} ${avulsaErrors.dataValidade ? ui.formControlError : ""}`}
-                      value={avulsaForm.dataValidade}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, dataValidade: e.target.value }))}
-                    />
-                    {avulsaErrors.dataValidade && (
-                      <span className={ui.formErrorText}>{avulsaErrors.dataValidade}</span>
-                    )}
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>
-                      Quantidade <span className={ui.requiredMark}>*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      className={`${ui.formControl} ${avulsaErrors.quantidade ? ui.formControlError : ""}`}
-                      value={avulsaForm.quantidade}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, quantidade: e.target.value }))}
-                    />
-                    {avulsaErrors.quantidade && (
-                      <span className={ui.formErrorText}>{avulsaErrors.quantidade}</span>
-                    )}
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>
-                      Valor Unitário (R$) <span className={ui.requiredMark}>*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className={`${ui.formControl} ${avulsaErrors.valorUnitarioCompra ? ui.formControlError : ""}`}
-                      value={avulsaForm.valorUnitarioCompra}
-                      onChange={(e) =>
-                        setAvulsaForm((p) => ({ ...p, valorUnitarioCompra: e.target.value }))
-                      }
-                    />
-                    {avulsaErrors.valorUnitarioCompra && (
-                      <span className={ui.formErrorText}>{avulsaErrors.valorUnitarioCompra}</span>
-                    )}
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>Localização</label>
-                    <input
-                      type="text"
-                      className={ui.formControl}
-                      value={avulsaForm.localizacaoArmazenamento}
-                      onChange={(e) =>
-                        setAvulsaForm((p) => ({ ...p, localizacaoArmazenamento: e.target.value }))
-                      }
-                      placeholder="Ex.: Prateleira A2"
-                    />
-                  </div>
-
-                  <div className={ui.formGroup}>
-                    <label className={ui.formLabel}>
-                      Motivo <span className={ui.requiredMark}>*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className={`${ui.formControl} ${avulsaErrors.motivo ? ui.formControlError : ""}`}
-                      value={avulsaForm.motivo}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, motivo: e.target.value }))}
-                      placeholder="Ex.: Doação institucional ou saldo inicial"
-                    />
-                    {avulsaErrors.motivo && (
-                      <span className={ui.formErrorText}>{avulsaErrors.motivo}</span>
-                    )}
-                  </div>
-
-                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
-                    <label className={ui.formLabel}>Observações</label>
-                    <textarea
-                      className={`${ui.formControl} ${ui.formTextarea}`}
-                      value={avulsaForm.observacao}
-                      onChange={(e) => setAvulsaForm((p) => ({ ...p, observacao: e.target.value }))}
-                    />
-                  </div>
-                </div>
-              </div>
-              <div className={ui.modalFooter}>
-                <SfarButton
-                  variant="ghost"
-                  onClick={() => setAvulsaOpen(false)}
-                  disabled={isSubmitting}
-                >
-                  Cancelar
-                </SfarButton>
-                <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
-                  {isSubmitting ? "Registrando..." : "Registrar Entrada"}
-                </SfarButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <EntradaAvulsaModal
+        open={avulsaOpen}
+        produtosPrecarregados={produtosOpcoes}
+        onClose={() => setAvulsaOpen(false)}
+        onSaved={recarregarTudo}
+      />
 
       {/* Modal Alterar Situação */}
       {situacaoModal.open && situacaoModal.lote && (

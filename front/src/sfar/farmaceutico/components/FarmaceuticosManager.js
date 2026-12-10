@@ -92,10 +92,10 @@ function FarmaceuticosManager() {
       label: "Ações",
       align: "right",
       render: (row) => (
-        <div className={ui.actionGroup}>
+        <div className={ui.actionsCell}>
           <button
             type="button"
-            className={ui.iconButton}
+            className={ui.iconBtn}
             title="Editar farmacêutico"
             aria-label={`Editar ${row.nome}`}
             onClick={() => abrirEdicao(row.id)}
@@ -120,24 +120,17 @@ function FarmaceuticosManager() {
         }
       />
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-          gap: 16,
-          marginBottom: 20,
-        }}
-      >
+      <div className={ui.kpiGrid}>
         <KpiCard
           label="Farmacêuticos cadastrados"
-          value={farmaceuticos.length}
+          value={loading ? "..." : farmaceuticos.length}
           hint="Profissionais ativos na SFAR"
           icon="doctor"
           tone="primary"
         />
         <KpiCard
           label="Resultados exibidos"
-          value={filtrados.length}
+          value={loading ? "..." : filtrados.length}
           hint={termo.trim() ? "Filtro de busca aplicado" : "Equipe completa"}
           icon="search"
           tone="info"
@@ -145,7 +138,7 @@ function FarmaceuticosManager() {
       </div>
 
       <FilterBar>
-        <div className={ui.searchWrap}>
+        <div className={ui.searchInputWrap}>
           <SfarIcon name="search" size={14} className={ui.searchIcon} />
           <input
             type="text"
@@ -158,11 +151,7 @@ function FarmaceuticosManager() {
         </div>
 
         {termo && (
-          <SfarButton
-            variant="ghost"
-            icon="close"
-            onClick={() => setTermo("")}
-          >
+          <SfarButton variant="ghost" icon="close" onClick={() => setTermo("")}>
             Limpar
           </SfarButton>
         )}
@@ -170,21 +159,23 @@ function FarmaceuticosManager() {
 
       <DataTable
         columns={columns}
-        rows={filtrados}
-        loading={loading}
-        emptyTitle="Nenhum farmacêutico encontrado"
+        data={filtrados}
+        emptyIcon="doctor"
+        emptyTitle={loading ? "Carregando equipe..." : "Nenhum farmacêutico encontrado"}
         emptyDescription={
           termo.trim()
             ? "Nenhum profissional corresponde ao filtro informado."
             : "Cadastre o primeiro membro da equipe farmacêutica para habilitar o acesso."
         }
         emptyAction={
+          !loading &&
           !termo.trim() && (
             <SfarButton variant="primary" icon="plus" onClick={abrirNovo}>
               Cadastrar Farmacêutico
             </SfarButton>
           )
         }
+        footerText={`${filtrados.length} farmacêutico(s) listado(s)`}
       />
 
       <FarmaceuticoFormModal

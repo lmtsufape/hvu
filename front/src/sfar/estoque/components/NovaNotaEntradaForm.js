@@ -90,10 +90,12 @@ function NovaNotaEntradaForm() {
   };
 
   const handleAddItem = () => {
+    if (isSubmitting) return;
     setItens((prev) => [...prev, criarItemVazio()]);
   };
 
   const handleRemoveItem = (index) => {
+    if (isSubmitting) return;
     setItens((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== index) : prev));
   };
 
@@ -160,6 +162,7 @@ function NovaNotaEntradaForm() {
           <SfarButton
             variant="secondary"
             icon="arrowLeft"
+            disabled={isSubmitting}
             onClick={() => router.push("/sfar/farmaceutico/notas-entrada")}
           >
             Voltar
@@ -183,14 +186,16 @@ function NovaNotaEntradaForm() {
           </h2>
 
           <div className={ui.formGrid}>
-            <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <label className={ui.fieldLabel} htmlFor="nf-fornecedor">
-                  Fornecedor *
+                <label className={ui.formLabel} htmlFor="nf-fornecedor">
+                  Fornecedor <span className={ui.requiredMark}>*</span>
                 </label>
                 <SfarButton
                   variant="ghost"
+                  size="sm"
                   icon="plus"
+                  disabled={isSubmitting}
                   onClick={() => setFornecedorModalOpen(true)}
                 >
                   Novo Fornecedor
@@ -198,7 +203,7 @@ function NovaNotaEntradaForm() {
               </div>
               <select
                 id="nf-fornecedor"
-                className={`${ui.select} ${errors.fornecedorId ? ui.inputError : ""}`}
+                className={`${ui.formControl} ${errors.fornecedorId ? ui.formControlError : ""}`}
                 value={form.fornecedorId}
                 onChange={(e) => handleFieldChange("fornecedorId", e.target.value)}
                 disabled={isSubmitting}
@@ -211,18 +216,18 @@ function NovaNotaEntradaForm() {
                 ))}
               </select>
               {errors.fornecedorId && (
-                <span className={ui.errorMessage}>{errors.fornecedorId}</span>
+                <span className={ui.formErrorText}>{errors.fornecedorId}</span>
               )}
             </div>
 
-            <div className={ui.fieldGroup}>
-              <label className={ui.fieldLabel} htmlFor="nf-numero">
-                Número da NF *
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="nf-numero">
+                Número da NF <span className={ui.requiredMark}>*</span>
               </label>
               <input
                 id="nf-numero"
                 type="text"
-                className={`${ui.input} ${errors.numeroNotaFiscal ? ui.inputError : ""}`}
+                className={`${ui.formControl} ${errors.numeroNotaFiscal ? ui.formControlError : ""}`}
                 placeholder="Ex.: NF-2026-0045"
                 value={form.numeroNotaFiscal}
                 onChange={(e) => handleFieldChange("numeroNotaFiscal", e.target.value)}
@@ -230,18 +235,18 @@ function NovaNotaEntradaForm() {
                 disabled={isSubmitting}
               />
               {errors.numeroNotaFiscal && (
-                <span className={ui.errorMessage}>{errors.numeroNotaFiscal}</span>
+                <span className={ui.formErrorText}>{errors.numeroNotaFiscal}</span>
               )}
             </div>
 
-            <div className={ui.fieldGroup}>
-              <label className={ui.fieldLabel} htmlFor="nf-serie">
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="nf-serie">
                 Série
               </label>
               <input
                 id="nf-serie"
                 type="text"
-                className={ui.input}
+                className={ui.formControl}
                 placeholder="Ex.: 1"
                 value={form.serie}
                 onChange={(e) => handleFieldChange("serie", e.target.value)}
@@ -250,68 +255,68 @@ function NovaNotaEntradaForm() {
               />
             </div>
 
-            <div className={ui.fieldGroup}>
-              <label className={ui.fieldLabel} htmlFor="nf-emissao">
-                Data de Emissão *
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="nf-emissao">
+                Data de Emissão <span className={ui.requiredMark}>*</span>
               </label>
               <input
                 id="nf-emissao"
                 type="date"
-                className={`${ui.input} ${errors.dataEmissao ? ui.inputError : ""}`}
+                className={`${ui.formControl} ${errors.dataEmissao ? ui.formControlError : ""}`}
                 value={form.dataEmissao}
                 onChange={(e) => handleFieldChange("dataEmissao", e.target.value)}
                 disabled={isSubmitting}
               />
               {errors.dataEmissao && (
-                <span className={ui.errorMessage}>{errors.dataEmissao}</span>
+                <span className={ui.formErrorText}>{errors.dataEmissao}</span>
               )}
             </div>
 
-            <div className={ui.fieldGroup}>
-              <label className={ui.fieldLabel} htmlFor="nf-entrada">
-                Data de Entrada *
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="nf-entrada">
+                Data de Entrada <span className={ui.requiredMark}>*</span>
               </label>
               <input
                 id="nf-entrada"
                 type="date"
-                className={`${ui.input} ${errors.dataRecebimento ? ui.inputError : ""}`}
+                className={`${ui.formControl} ${errors.dataRecebimento ? ui.formControlError : ""}`}
                 value={form.dataRecebimento}
                 onChange={(e) => handleFieldChange("dataRecebimento", e.target.value)}
                 disabled={isSubmitting}
               />
               {errors.dataRecebimento && (
-                <span className={ui.errorMessage}>{errors.dataRecebimento}</span>
+                <span className={ui.formErrorText}>{errors.dataRecebimento}</span>
               )}
             </div>
 
-            <div className={ui.fieldGroup}>
-              <label className={ui.fieldLabel} htmlFor="nf-valor">
-                Valor Total da NF (R$) *
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="nf-valor">
+                Valor Total da NF (R$) <span className={ui.requiredMark}>*</span>
               </label>
               <input
                 id="nf-valor"
                 type="number"
                 step="0.01"
                 min="0"
-                className={`${ui.input} ${errors.valorTotal ? ui.inputError : ""}`}
+                className={`${ui.formControl} ${errors.valorTotal ? ui.formControlError : ""}`}
                 placeholder={somaItens.toFixed(2)}
                 value={form.valorTotal}
                 onChange={(e) => handleFieldChange("valorTotal", e.target.value)}
                 disabled={isSubmitting}
               />
               {errors.valorTotal && (
-                <span className={ui.errorMessage}>{errors.valorTotal}</span>
+                <span className={ui.formErrorText}>{errors.valorTotal}</span>
               )}
             </div>
 
-            <div className={ui.fieldGroup}>
-              <label className={ui.fieldLabel} htmlFor="nf-processo">
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="nf-processo">
                 Processo Vinculado
               </label>
               <input
                 id="nf-processo"
                 type="text"
-                className={ui.input}
+                className={ui.formControl}
                 placeholder="Ex.: 23000.001245/2026-10"
                 value={form.processoVinculado}
                 onChange={(e) => handleFieldChange("processoVinculado", e.target.value)}
@@ -320,14 +325,14 @@ function NovaNotaEntradaForm() {
               />
             </div>
 
-            <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
-              <label className={ui.fieldLabel} htmlFor="nf-ateste">
-                Ateste Técnico *
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+              <label className={ui.formLabel} htmlFor="nf-ateste">
+                Ateste Técnico <span className={ui.requiredMark}>*</span>
               </label>
               <input
                 id="nf-ateste"
                 type="text"
-                className={`${ui.input} ${errors.atesteTecnico ? ui.inputError : ""}`}
+                className={`${ui.formControl} ${errors.atesteTecnico ? ui.formControlError : ""}`}
                 placeholder="Ex.: Recebido e conferido conforme especificações"
                 value={form.atesteTecnico}
                 onChange={(e) => handleFieldChange("atesteTecnico", e.target.value)}
@@ -335,19 +340,19 @@ function NovaNotaEntradaForm() {
                 disabled={isSubmitting}
               />
               {errors.atesteTecnico && (
-                <span className={ui.errorMessage}>{errors.atesteTecnico}</span>
+                <span className={ui.formErrorText}>{errors.atesteTecnico}</span>
               )}
             </div>
 
-            <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
-              <label className={ui.fieldLabel} htmlFor="nf-pdf">
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+              <label className={ui.formLabel} htmlFor="nf-pdf">
                 Arquivo da Nota Fiscal (PDF opcional — apenas armazenamento e visualização)
               </label>
               <input
                 id="nf-pdf"
                 type="file"
                 accept="application/pdf,.pdf"
-                className={ui.input}
+                className={ui.formControl}
                 onChange={handlePdfSelect}
                 disabled={isSubmitting}
               />
@@ -357,18 +362,18 @@ function NovaNotaEntradaForm() {
                 </span>
               )}
               {errors.arquivoPdf && (
-                <span className={ui.errorMessage}>{errors.arquivoPdf}</span>
+                <span className={ui.formErrorText}>{errors.arquivoPdf}</span>
               )}
             </div>
 
-            <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
-              <label className={ui.fieldLabel} htmlFor="nf-obs">
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+              <label className={ui.formLabel} htmlFor="nf-obs">
                 Observações
               </label>
               <textarea
                 id="nf-obs"
                 rows={2}
-                className={ui.textarea}
+                className={`${ui.formControl} ${ui.formTextarea}`}
                 value={form.observacao}
                 onChange={(e) => handleFieldChange("observacao", e.target.value)}
                 disabled={isSubmitting}
@@ -405,13 +410,18 @@ function NovaNotaEntradaForm() {
                 Soma dos itens: <strong>{formatCurrencyBRL(somaItens)}</strong>
               </span>
             </div>
-            <SfarButton variant="secondary" icon="plus" onClick={handleAddItem}>
+            <SfarButton
+              variant="secondary"
+              icon="plus"
+              disabled={isSubmitting}
+              onClick={handleAddItem}
+            >
               Adicionar Item
             </SfarButton>
           </div>
 
           {errors.itens && (
-            <p className={ui.errorMessage} style={{ marginBottom: 12 }}>
+            <p className={ui.formErrorText} style={{ marginBottom: 12 }}>
               {errors.itens}
             </p>
           )}
@@ -444,7 +454,9 @@ function NovaNotaEntradaForm() {
                     {itens.length > 1 && (
                       <SfarButton
                         variant="danger"
+                        size="sm"
                         icon="trash"
+                        disabled={isSubmitting}
                         onClick={() => handleRemoveItem(idx)}
                       >
                         Remover
@@ -453,10 +465,12 @@ function NovaNotaEntradaForm() {
                   </div>
 
                   <div className={ui.formGrid}>
-                    <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
-                      <label className={ui.fieldLabel}>Produto *</label>
+                    <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+                      <label className={ui.formLabel}>
+                        Produto <span className={ui.requiredMark}>*</span>
+                      </label>
                       <select
-                        className={ui.select}
+                        className={ui.formControl}
                         value={item.produtoId}
                         onChange={(e) => handleItemChange(idx, "produtoId", e.target.value)}
                         disabled={isSubmitting}
@@ -470,11 +484,13 @@ function NovaNotaEntradaForm() {
                       </select>
                     </div>
 
-                    <div className={ui.fieldGroup}>
-                      <label className={ui.fieldLabel}>Número do Lote *</label>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Número do Lote <span className={ui.requiredMark}>*</span>
+                      </label>
                       <input
                         type="text"
-                        className={ui.input}
+                        className={ui.formControl}
                         placeholder="Ex.: L-2026-01"
                         value={item.numeroLote}
                         onChange={(e) => handleItemChange(idx, "numeroLote", e.target.value)}
@@ -482,11 +498,13 @@ function NovaNotaEntradaForm() {
                       />
                     </div>
 
-                    <div className={ui.fieldGroup}>
-                      <label className={ui.fieldLabel}>Fabricante *</label>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Fabricante <span className={ui.requiredMark}>*</span>
+                      </label>
                       <input
                         type="text"
-                        className={ui.input}
+                        className={ui.formControl}
                         placeholder="Ex.: VetPharma"
                         value={item.fabricante}
                         onChange={(e) => handleItemChange(idx, "fabricante", e.target.value)}
@@ -494,48 +512,54 @@ function NovaNotaEntradaForm() {
                       />
                     </div>
 
-                    <div className={ui.fieldGroup}>
-                      <label className={ui.fieldLabel}>Data de Fabricação</label>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>Data de Fabricação</label>
                       <input
                         type="date"
-                        className={ui.input}
+                        className={ui.formControl}
                         value={item.dataFabricacao}
                         onChange={(e) => handleItemChange(idx, "dataFabricacao", e.target.value)}
                         disabled={isSubmitting}
                       />
                     </div>
 
-                    <div className={ui.fieldGroup}>
-                      <label className={ui.fieldLabel}>Data de Validade *</label>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Data de Validade <span className={ui.requiredMark}>*</span>
+                      </label>
                       <input
                         type="date"
-                        className={ui.input}
+                        className={ui.formControl}
                         value={item.dataValidade}
                         onChange={(e) => handleItemChange(idx, "dataValidade", e.target.value)}
                         disabled={isSubmitting}
                       />
                     </div>
 
-                    <div className={ui.fieldGroup}>
-                      <label className={ui.fieldLabel}>Quantidade *</label>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Quantidade <span className={ui.requiredMark}>*</span>
+                      </label>
                       <input
                         type="number"
                         min="1"
                         step="1"
-                        className={ui.input}
+                        className={ui.formControl}
                         value={item.quantidade}
                         onChange={(e) => handleItemChange(idx, "quantidade", e.target.value)}
                         disabled={isSubmitting}
                       />
                     </div>
 
-                    <div className={ui.fieldGroup}>
-                      <label className={ui.fieldLabel}>Valor Unitário (R$) *</label>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Valor Unitário (R$) <span className={ui.requiredMark}>*</span>
+                      </label>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
-                        className={ui.input}
+                        className={ui.formControl}
                         value={item.valorUnitarioCompra}
                         onChange={(e) =>
                           handleItemChange(idx, "valorUnitarioCompra", e.target.value)
@@ -544,11 +568,11 @@ function NovaNotaEntradaForm() {
                       />
                     </div>
 
-                    <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
-                      <label className={ui.fieldLabel}>Localização de Armazenamento</label>
+                    <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+                      <label className={ui.formLabel}>Localização de Armazenamento</label>
                       <input
                         type="text"
-                        className={ui.input}
+                        className={ui.formControl}
                         placeholder="Ex.: Prateleira A2, Geladeira 01, Cofre Controlados"
                         value={item.localizacaoArmazenamento}
                         onChange={(e) =>

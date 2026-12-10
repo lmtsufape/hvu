@@ -18,6 +18,7 @@ import {
 } from "../services/produtoService";
 import { formatCurrencyBRL, extractApiErrorMessage } from "../utils/produtoUtils";
 import ProdutoFormModal from "./ProdutoFormModal";
+import EntradaAvulsaModal from "../../estoque/components/EntradaAvulsaModal";
 
 function ProdutosManager() {
   const [produtos, setProdutos] = useState([]);
@@ -28,6 +29,7 @@ function ProdutosManager() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [avulsaState, setAvulsaState] = useState({ open: false, produtoId: "" });
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [isMutating, setIsMutating] = useState(false);
@@ -201,6 +203,17 @@ function ProdutosManager() {
       align: "right",
       render: (p) => (
         <div className={ui.actionsCell}>
+          {p.ativo && (
+            <button
+              type="button"
+              className={ui.iconBtn}
+              title="Registrar entrada avulsa de lote"
+              aria-label={`Entrada avulsa para ${p.nome}`}
+              onClick={() => setAvulsaState({ open: true, produtoId: String(p.id) })}
+            >
+              <SfarIcon name="boxes" size={14} />
+            </button>
+          )}
           <button
             type="button"
             className={ui.iconBtn}
@@ -237,9 +250,18 @@ function ProdutosManager() {
         title="Catálogo de Produtos"
         subtitle="Gerencie medicamentos, materiais hospitalares, itens de controle especial e limites de estoque."
         actions={
-          <SfarButton variant="primary" icon="plus" onClick={abrirNovo}>
-            Novo Produto
-          </SfarButton>
+          <>
+            <SfarButton
+              variant="secondary"
+              icon="boxes"
+              onClick={() => setAvulsaState({ open: true, produtoId: "" })}
+            >
+              Entrada Avulsa
+            </SfarButton>
+            <SfarButton variant="primary" icon="plus" onClick={abrirNovo}>
+              Novo Produto
+            </SfarButton>
+          </>
         }
       />
 
@@ -335,6 +357,12 @@ function ProdutosManager() {
         produtoId={editingId}
         onClose={() => setFormOpen(false)}
         onSaved={carregarProdutos}
+      />
+
+      <EntradaAvulsaModal
+        open={avulsaState.open}
+        initialProdutoId={avulsaState.produtoId}
+        onClose={() => setAvulsaState({ open: false, produtoId: "" })}
       />
 
       <ConfirmModal

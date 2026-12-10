@@ -202,7 +202,7 @@ function AcessosFisicosManager() {
               size="sm"
               variant="secondary"
               icon="check"
-              disabled={registrandoSaidaId === row.id}
+              disabled={registrandoSaidaId !== null}
               onClick={() => handleRegistrarSaida(row)}
             >
               {registrandoSaidaId === row.id ? "Salvando..." : "Registrar Saída"}
