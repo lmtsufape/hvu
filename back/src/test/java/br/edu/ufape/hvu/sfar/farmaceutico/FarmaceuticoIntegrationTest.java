@@ -1,0 +1,153 @@
+package br.edu.ufape.hvu.sfar.farmaceutico;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
+import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.AtualizarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
+
+@ActiveProfiles("test")
+@Testcontainers
+@SpringBootTest
+@AutoConfigureMockMvc
+class FarmaceuticoIntegrationTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16.0")
+            .withDatabaseName("hvu_test")
+            .withUsername("postgres")
+            .withPassword("password")
+            .withUrlParam("stringtype", "unspecified");
+
+    @DynamicPropertySource
+    static void datasourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private FarmaceuticoRepository farmaceuticoRepository;
+
+    @MockitoBean
+    private KeycloakFarmaciaPort keycloakFarmaciaPort;
+
+    @BeforeEach
+    void limparBanco() {
+        farmaceuticoRepository.deleteAll();
+    }
+
+    @Test
+    @WithMockUser(roles = "FARMACEUTICO")
+    void farmaceuticoDeveCadastrarListarEAtualizarOutroFarmaceutico() throws Exception {
+        when(keycloakFarmaciaPort.criarUsuarioFarmaceutico(anyString(), anyString(), anyString()))
+                .thenReturn("kc-farma-001");
+
+        CriarFarmaceuticoRequest request = new CriarFarmaceuticoRequest(
+                "Carlos Farmacêutico",
+                "carlos@hvu.edu.br",
+                "123.456.789-01",
+                "(87) 98888-7777",
+                "CRF-PE 77889",
+                "senha123"
+        );
+
+        MvcResult created = mockMvc.perform(post("/api/v1/sfar/farmaceuticos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.nome").value("Carlos Farmacêutico"))
+                .andExpect(jsonPath("$.crf").value("CRF-PE 77889"))
+                .andReturn();
+
+        JsonNode json = objectMapper.readTree(created.getResponse().getContentAsString());
+        long id = json.get("id").asLong();
+
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        AtualizarFarmaceuticoRequest updateReq = new AtualizarFarmaceuticoRequest(
+                "Carlos Silva",
+                "carlos.silva@hvu.edu.br",
+                "(87) 97777-6666",
+                "CRF-PE 77890"
+        );
+
+        mockMvc.perform(patch("/api/v1/sfar/farmaceuticos/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Carlos Silva"))
+                .andExpect(jsonPath("$.crf").value("CRF-PE 77890"));
+    }
+
+    @Test
+    void deveRetornarMeuPerfilUsandoSubjectDoJwt() throws Exception {
+        Farmaceutico farma = new Farmaceutico();
+        farma.setNome("Dra. Helena");
+        farma.setEmail("helena@hvu.edu.br");
+        farma.setCpf("999.888.777-66");
+        farma.setCrf("CRF-PE 10203");
+        farma.setUserId("sub-helena-123");
+        farma.setDeleted(false);
+        farmaceuticoRepository.save(farma);
+
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos/me")
+                        .with(jwt()
+                                .jwt(j -> j.subject("sub-helena-123"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Dra. Helena"))
+                .andExpect(jsonPath("$.crf").value("CRF-PE 10203"));
+    }
+
+    @Test
+    @WithMockUser(roles = "SECRETARIO")
+    void secretarioNaoDeveAcessarEndpointsDeFarmaceutico() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MEDICO")
+    void medicoNaoDeveAcessarEndpointsDeGestaoDeFarmaceutico() throws Exception {
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos"))
+                .andExpect(status().isForbidden());
+    }
+}

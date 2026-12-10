@@ -1,6 +1,6 @@
 import React from "react";
 import { useRouter } from "next/router";
-import { Header02 } from "@/components/Header";
+import { Header03 } from "@/components/Header";
 import { SubHeader } from "../../src/components/SubHeader";
 import Footer from "@/components/Footer";
 import "@/styles/styles.css";
@@ -18,7 +18,7 @@ function UpdateSolicitacaoDeExamepage() {
     
     return(
         <div className="divPai">
-            < Header02 />
+            < Header03 />
             
             {role.includes("medico") ? (
                 <SubHeader />

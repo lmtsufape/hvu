@@ -48,7 +48,41 @@ class FlywayIntegrationTest {
         assertThat(migracoesAplicadas)
                 .as("Quantidade de migrações Flyway aplicadas com sucesso")
                 .isNotNull()
-                .isGreaterThanOrEqualTo(34);
+                .isGreaterThanOrEqualTo(38);
+    }
+
+    @Test
+    void moduloSfarPossuiTabelaFarmaceuticoEColunasCatalogoEvoluidas() {
+        Integer tabelaFarmaceutico = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name = 'farmaceutico'
+                """,
+                Integer.class);
+        Integer colunasProdutoSfar = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'produto'
+                  AND column_name IN ('controle_especial', 'exige_receituario', 'estoque_minimo', 'estoque_maximo')
+                """,
+                Integer.class);
+        Integer colunaNomeFantasia = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'fornecedor'
+                  AND column_name = 'nome_fantasia'
+                """,
+                Integer.class);
+
+        assertThat(tabelaFarmaceutico).isEqualTo(1);
+        assertThat(colunasProdutoSfar).isEqualTo(4);
+        assertThat(colunaNomeFantasia).isEqualTo(1);
     }
 
     @Test

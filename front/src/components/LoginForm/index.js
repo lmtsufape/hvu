@@ -71,6 +71,8 @@ function FormularioLogin() {
             router.push("/lapa/telaprincipallaudos");
           } else if (userData.roles.includes("admin_lapa")) {
             router.push("/lapa/homeAdmin");
+          } else if (userData.roles.includes("farmaceutico")) {
+            router.push("/sfar/farmaceutico");
           }
         }
       } catch (error) {

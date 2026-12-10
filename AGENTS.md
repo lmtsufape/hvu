@@ -23,7 +23,7 @@ Sistema web de gestão de atendimentos clínicos veterinários, laboratório de 
 - **`ddl-auto: validate`**: nunca use `create`, `create-drop` ou `update`.
 - **Seeders (`common.seeders` / `repository.seeders`)**: apenas desenvolvimento local, nunca em produção.
 - **Testes de integração**: usam exclusivamente Testcontainers (`postgres:16.0`); nunca aponte para bancos compartilhados/produção.
-- **Migration mais recente**: `V34__remover_agendamento_de_ficha.sql` (próxima será `V35`).
+- **Migration mais recente**: `V38__estruturar_modulo_sfar_e_evoluir_catalogo.sql` (próxima será `V39`).
 
 ---
 
@@ -89,7 +89,8 @@ Sistema web de gestão de atendimentos clínicos veterinários, laboratório de 
 ### 4.5 Módulo Farmácia — SFAR *(em desenvolvimento)*
 Referências na raiz: `resolucao-sfar.md` (Resolução do Conselho Hospitalar do HVU/UFAPE), `uml-sfar.drawio` e protótipos de baixa fidelidade no Figma (validados pelo farmacêutico).
 
-- **Escopo de perfis (decisão de projeto)**: **somente `farmaceutico` (novo) e `medico` (já existente)**. **Não** criar perfis de Chefia SFAR, Diretoria do HVU, Técnico ou Servidor. Todas as aprovações, análises, prorrogações, dispensações, conferências e controles de estoque da resolução ficam no perfil `farmaceutico`; todas as requisições (gerais, controlados, contingência e kits cirúrgicos) ficam no perfil `medico`.
+- **Arquitetura DDD isolada (SFAR)**: backend em `br.edu.ufape.hvu.sfar/{shared,farmaceutico,fornecedor,produto,...}` (endpoints `/api/v1/sfar/*`, mappers manuais `@Component`, DTOs `record` mínimos por tela, zero `ModelMapper`, sem novos métodos na `Facade.java`) e frontend em `front/src/sfar/` + `front/pages/sfar/` (Design System SFAR, 100% ícones FontAwesome, zero emojis). Seeders sob `@Profile({"dev", "docker"})` + `sfar.seed.enabled=true`; bootstrap opcional do 1º farmacêutico em produção via `SFAR_BOOTSTRAP_FARMACEUTICO_*`.
+- **Escopo de perfis (decisão de projeto)**: **somente `farmaceutico` (novo) e `medico` (já existente)**. **Não** criar perfis de Chefia SFAR, Diretoria do HVU, Técnico ou Servidor, e **`secretario` não possui acesso à SFAR**. Todas as aprovações, análises, prorrogações, dispensações, conferências e controles de estoque da resolução ficam no perfil `farmaceutico`; todas as requisições (gerais, controlados, contingência e kits cirúrgicos) ficam no perfil `medico`.
 - **Entidades novas (`uml-sfar.drawio`)**:
   - `Farmaceutico` (`extends Usuario`, `crf`), `Fornecedor` (`cnpj`, `razaoSocial`, `nomeFantasia`, `ativo`), `NotaEntrada` (`numeroNotaFiscal`, `serie`, `dataEmissao`, `dataRecebimento`, `valorTotal`, `processoVinculado`, `atesteTecnico`).
   - `Produto` (`codigo`, `nome`, `categoria: CategoriaProduto`, `unidadeMedida: UnidadeMedida`, `controleEspecial`, `exigeReceituario`, `estoqueMinimo`, `estoqueMaximo`, `documentoRegistro`, `ativo`) e `Lote` (`numeroLote`, `fabricante`, `dataFabricacao`, `dataValidade`, `quantidadeInicial`, `quantidadeAtual`, `valorUnitarioCompra`, `situacao: SituacaoLote`).

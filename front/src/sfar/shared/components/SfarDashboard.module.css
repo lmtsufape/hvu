@@ -1,0 +1,130 @@
+.bannerInfo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 24px;
+  border-radius: var(--sfar-radius-md);
+  background-color: var(--sfar-info-bg);
+  border: 1px solid var(--sfar-info-border);
+  color: var(--sfar-info-text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.sectionBlock {
+  margin-bottom: 28px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--sfar-text-primary);
+}
+
+.actionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.actionCard {
+  background-color: var(--sfar-bg-surface);
+  border: 1px solid var(--sfar-border);
+  border-radius: var(--sfar-radius-md);
+  padding: 20px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 158px;
+  box-shadow: var(--sfar-shadow-sm);
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.actionCard:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--sfar-primary);
+  box-shadow: var(--sfar-shadow-md);
+}
+
+.actionCard:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+  background-color: var(--sfar-bg-subtle);
+}
+
+.actionCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.actionIconWrap {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--sfar-radius-md);
+  background-color: var(--sfar-primary-soft);
+  border: 1px solid var(--sfar-primary-border);
+  color: var(--sfar-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.actionIconWrapWarning {
+  background-color: var(--sfar-warning-bg);
+  border-color: var(--sfar-warning-border);
+  color: var(--sfar-warning-text);
+}
+
+.actionIconWrapPurple {
+  background-color: var(--sfar-purple-bg);
+  border-color: var(--sfar-purple-border);
+  color: var(--sfar-purple-text);
+}
+
+.actionIconWrapInfo {
+  background-color: var(--sfar-info-bg);
+  border-color: var(--sfar-info-border);
+  color: var(--sfar-info-text);
+}
+
+.actionCardTitle {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sfar-text-primary);
+}
+
+.actionCardDesc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sfar-text-secondary);
+  line-height: 1.5;
+}
+
+.actionCardFooter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sfar-primary);
+}
+
+.actionCardFooterMuted {
+  color: var(--sfar-text-muted);
+  font-weight: 500;
+}

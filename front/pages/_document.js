@@ -24,9 +24,50 @@ export default function Document() {
           html, body {
             margin: 0;
             padding: 0;
+            background-color: #FFFFFF;
           }
-          body > div:not(#__next):not(#barra-brasil) {
+          body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: clip;
+          }
+          body.hvu-has-sidebar {
+            padding-left: var(--hvu-sidebar-width, 260px) !important;
+            transition: padding-left 200ms ease;
+            box-sizing: border-box;
+          }
+          @media (max-width: 900px) {
+            body.hvu-has-sidebar {
+              padding-left: 0 !important;
+            }
+          }
+          #__next {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+          }
+          body > div:has(> [vw]),
+          #vlibras-access-wrapper {
+            position: fixed;
+            width: 0;
+            height: 0;
             margin: 0 !important;
+            padding: 0 !important;
+          }
+          div[vw] {
+            position: fixed;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          div[vw] .vw-links,
+          div[vw] .vw-links ul {
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          body > next-route-announcer {
+            margin: 0 !important;
+            padding: 0 !important;
           }
         `}</style>
       </Head>

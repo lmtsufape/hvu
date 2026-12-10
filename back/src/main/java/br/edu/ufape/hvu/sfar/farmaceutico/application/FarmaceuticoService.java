@@ -1,0 +1,108 @@
+package br.edu.ufape.hvu.sfar.farmaceutico.application;
+
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import br.edu.ufape.hvu.exception.DuplicateAccountException;
+import br.edu.ufape.hvu.exception.IdNotFoundException;
+import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
+import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.AtualizarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoResumoResponse;
+import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class FarmaceuticoService {
+
+    private final FarmaceuticoRepository farmaceuticoRepository;
+    private final FarmaceuticoMapper farmaceuticoMapper;
+    private final KeycloakFarmaciaPort keycloakFarmaciaPort;
+
+    @Transactional(readOnly = true)
+    public FarmaceuticoPerfilResponse buscarMeuPerfil(String userId) {
+        Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Farmacêutico", "userId", userId));
+        return farmaceuticoMapper.toPerfilResponse(farmaceutico);
+    }
+
+    @Transactional(readOnly = true)
+    public FarmaceuticoPerfilResponse buscarPorId(long id) {
+        Farmaceutico farmaceutico = farmaceuticoRepository.findById(id)
+                .orElseThrow(() -> new IdNotFoundException(id, "Farmacêutico"));
+        return farmaceuticoMapper.toPerfilResponse(farmaceutico);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FarmaceuticoResumoResponse> listarAtivos() {
+        return farmaceuticoMapper.toResumoResponseList(
+                farmaceuticoRepository.findByDeletedFalseOrderByNomeAscIdAsc()
+        );
+    }
+
+    @Transactional
+    public FarmaceuticoPerfilResponse cadastrar(CriarFarmaceuticoRequest request) {
+        String crfNormalizado = FarmaceuticoMapper.normalizarCrf(request.crf());
+        String emailNormalizado = FarmaceuticoMapper.normalizarEmail(request.email());
+        String cpfNormalizado = request.cpf().trim();
+
+        if (farmaceuticoRepository.existsByCrf(crfNormalizado)) {
+            throw new DuplicateAccountException("farmacêutico", "CRF");
+        }
+        if (farmaceuticoRepository.existsByEmailIgnoreCase(emailNormalizado)) {
+            throw new DuplicateAccountException("farmacêutico", "e-mail");
+        }
+        if (farmaceuticoRepository.existsByCpf(cpfNormalizado)) {
+            throw new DuplicateAccountException("farmacêutico", "CPF");
+        }
+
+        String userId = keycloakFarmaciaPort.criarUsuarioFarmaceutico(
+                cpfNormalizado,
+                emailNormalizado,
+                request.senha()
+        );
+
+        try {
+            Farmaceutico novo = farmaceuticoMapper.toEntity(request, userId);
+            Farmaceutico salvo = farmaceuticoRepository.save(novo);
+            return farmaceuticoMapper.toPerfilResponse(salvo);
+        } catch (RuntimeException ex) {
+            try {
+                keycloakFarmaciaPort.excluirUsuario(userId);
+            } catch (RuntimeException ignored) {
+                // Evita mascarar a exceção original durante rollback compensatório
+            }
+            throw ex;
+        }
+    }
+
+    @Transactional
+    public FarmaceuticoPerfilResponse atualizar(long id, AtualizarFarmaceuticoRequest request) {
+        Farmaceutico existente = farmaceuticoRepository.findById(id)
+                .orElseThrow(() -> new IdNotFoundException(id, "Farmacêutico"));
+
+        String crfNormalizado = FarmaceuticoMapper.normalizarCrf(request.crf());
+        String emailNormalizado = FarmaceuticoMapper.normalizarEmail(request.email());
+
+        if (farmaceuticoRepository.existsByCrfAndIdNot(crfNormalizado, id)) {
+            throw new DuplicateAccountException("farmacêutico", "CRF");
+        }
+        if (farmaceuticoRepository.existsByEmailIgnoreCaseAndIdNot(emailNormalizado, id)) {
+            throw new DuplicateAccountException("farmacêutico", "e-mail");
+        }
+
+        String emailAnterior = existente.getEmail();
+        farmaceuticoMapper.updateEntity(request, existente);
+        Farmaceutico atualizado = farmaceuticoRepository.save(existente);
+
+        if (existente.getUserId() != null && !emailNormalizado.equalsIgnoreCase(emailAnterior)) {
+            keycloakFarmaciaPort.atualizarEmail(existente.getUserId(), emailNormalizado);
+        }
+
+        return farmaceuticoMapper.toPerfilResponse(atualizado);
+    }
+}
