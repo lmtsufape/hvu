@@ -50,6 +50,7 @@ Com o sistema, é possível realizar o cadastro e acompanhamento de animais e se
 | **Secretário** | Gerencia agendamentos e fluxo de atendimento |
 | **Patologista** | Responsável pelas análises do LAPA; cadastra animais e laudos laboratoriais |
 | **Administrador LAPA** | Administra o sistema e os usuários do laboratório |
+| **Farmacêutico (SFAR)** | Gerencia catálogo de produtos, fornecedores, equipe farmacêutica, estoque, dispensação e relatórios da Farmácia Hospitalar |
 
 ---
 
@@ -125,6 +126,8 @@ Edite o `.env` conforme necessário. O `.env` é ignorado pelo Git (`.gitignore`
 | `KEYCLOAK_REALM` | Realm do Keycloak | backend |
 | `KEYCLOAK_CLIENT_ID` / `KEYCLOAK_CLIENT_SECRET` | Cliente `create_user` usado na autenticação/registro | backend + frontend |
 | `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` / `NEXT_PUBLIC_KEYCLOAK_CLIENT_SECRET` | Variáveis públicas do frontend (lidas no build do Next.js) | frontend |
+| `SFAR_SEED_ENABLED` | Ativa os seeders determinísticos do módulo SFAR em `dev`/`docker` (`true`/`false`, padrão `false`) | backend |
+| `SFAR_BOOTSTRAP_FARMACEUTICO_*` | Provisionamento idempotente do 1º farmacêutico em produção (`NOME`, `EMAIL`, `CPF`, `TELEFONE`, `CRF`, `SENHA`) | backend |
 
 ### Rodando o backend localmente (sem Docker)
 
@@ -207,6 +210,59 @@ cd back && bash mvnw -Dtest=AnimalServiceTest test
 ```
 
 > Se o `mvnw` não tiver permissão de execução, use `bash mvnw` ou `chmod +x mvnw`.
+
+### Testes unitários e build do frontend
+
+```bash
+# Testes unitários dos utilitários SFAR
+node --test front/src/sfar/produto/utils/__tests__/produtoUtils.test.js \
+            front/src/sfar/fornecedor/utils/__tests__/fornecedorUtils.test.js \
+            front/src/sfar/farmaceutico/utils/__tests__/farmaceuticoUtils.test.js
+
+# Build de produção do frontend (Pages Router)
+cd front && npm run build
+```
+
+---
+
+## Módulo Farmácia Hospitalar (SFAR)
+
+O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V38`).
+
+### Organização e Interface
+* **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,fornecedor,produto}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
+* **Frontend:** `front/src/sfar/` e `front/pages/sfar/` (`/sfar/farmaceutico`, `/sfar/farmaceutico/produtos`, `/sfar/farmaceutico/fornecedores`, `/sfar/farmaceutico/equipe`, `/sfar/medico`), integrados à sidebar vertical retrátil unificada (`AppSidebar`) com fundo branco e 100% ícones FontAwesome.
+
+### Endpoints e Controle de Acesso
+
+| Endpoint | Perfis autorizados | Finalidade |
+|---|---|---|
+| `GET/POST/PATCH /api/v1/sfar/farmaceuticos/**` | `FARMACEUTICO` | Perfil próprio (`/me`), listagem, cadastro e edição da equipe farmacêutica |
+| `GET/POST/PATCH/DELETE /api/v1/sfar/fornecedores/**` | `FARMACEUTICO` | Gestão completa de fornecedores, validação de CNPJ e `/opcoes` |
+| `GET/POST/PATCH/DELETE /api/v1/sfar/produtos/**` | `FARMACEUTICO` | Gestão completa de produtos, limites de estoque, controle especial e ativação/inativação |
+| `GET /api/v1/sfar/produtos/opcoes` | `FARMACEUTICO`, `MEDICO` | Lista leve de itens ativos (sem métricas ou limites de estoque) para solicitações |
+
+> Os perfis `SECRETARIO`, `TUTOR`, `PATOLOGISTA` e `ADMIN_LAPA` recebem **HTTP 403** em todos os endpoints `/api/v1/sfar/*`.
+
+### Ambiente de Desenvolvimento (SFAR)
+* `realm-export-dev.json` já inclui a role, grupo e usuário dev `farmaceutico` (`farmaceutico@farmaceutico.com` / `password`).
+* Em `docker-compose.dev.yml`, `SFAR_SEED_ENABLED=true` executa o `SfarSeedOrchestrator` (idempotente) criando 1 farmacêutico dev (`CRF-PE 12345`), 3 fornecedores e 6 produtos de exemplo.
+
+### Bootstrap do 1º Farmacêutico em Produção
+Como o login exige o usuário sincronizado no Keycloak **e** na tabela `farmaceutico` do PostgreSQL, o `FarmaceuticoBootstrapRunner` permite provisionar o primeiro farmacêutico em produção de forma idempotente (executa **somente** quando `farmaceuticoRepository.count() == 0` e as variáveis abaixo estão preenchidas):
+
+1. Garanta que a role de realm **`farmaceutico`** exista no Keycloak de produção.
+2. Adicione temporariamente no `.env` do servidor de produção:
+   ```bash
+   SFAR_BOOTSTRAP_FARMACEUTICO_NOME="Nome do Farmacêutico"
+   SFAR_BOOTSTRAP_FARMACEUTICO_EMAIL="farmaceutico@ufape.edu.br"
+   SFAR_BOOTSTRAP_FARMACEUTICO_CPF="000.000.000-00"
+   SFAR_BOOTSTRAP_FARMACEUTICO_TELEFONE="(87) 99999-0000"
+   SFAR_BOOTSTRAP_FARMACEUTICO_CRF="CRF-PE 00000"
+   SFAR_BOOTSTRAP_FARMACEUTICO_SENHA="SenhaForteTemporaria!"
+   ```
+3. Suba/reinicie o container `backend` e confirme nos logs a criação do farmacêutico inicial.
+4. Faça login no sistema com a conta criada, **remova as variáveis `SFAR_BOOTSTRAP_FARMACEUTICO_*` do `.env`** e cadastre os demais farmacêuticos diretamente em `/sfar/farmaceutico/equipe`.
 
 ---
 

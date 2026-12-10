@@ -89,7 +89,7 @@ Sistema web de gestão de atendimentos clínicos veterinários, laboratório de 
 ### 4.5 Módulo Farmácia — SFAR *(em desenvolvimento)*
 Referências na raiz: `resolucao-sfar.md` (Resolução do Conselho Hospitalar do HVU/UFAPE), `uml-sfar.drawio` e protótipos de baixa fidelidade no Figma (validados pelo farmacêutico).
 
-- **Arquitetura DDD isolada (SFAR)**: backend em `br.edu.ufape.hvu.sfar/{shared,farmaceutico,fornecedor,produto,...}` (endpoints `/api/v1/sfar/*`, mappers manuais `@Component`, DTOs `record` mínimos por tela, zero `ModelMapper`, sem novos métodos na `Facade.java`) e frontend em `front/src/sfar/` + `front/pages/sfar/` (Design System SFAR, 100% ícones FontAwesome, zero emojis). Seeders sob `@Profile({"dev", "docker"})` + `sfar.seed.enabled=true`; bootstrap opcional do 1º farmacêutico em produção via `SFAR_BOOTSTRAP_FARMACEUTICO_*`.
+- **Arquitetura DDD isolada (SFAR — `[EP01]` e `[EP02]` concluídos)**: backend em `br.edu.ufape.hvu.sfar/{shared,farmaceutico,fornecedor,produto,...}` (endpoints `/api/v1/sfar/*`, mappers manuais `@Component`, DTOs `record` mínimos por tela, zero `ModelMapper`, sem novos métodos na `Facade.java`) e frontend em `front/src/sfar/` + `front/pages/sfar/` (`/sfar/farmaceutico`, `/produtos`, `/fornecedores`, `/equipe`, `/sfar/medico`; Design System SFAR, fundo `#FFFFFF`, `AppSidebar` vertical unificada, 100% ícones FontAwesome, zero emojis e zero citações de artigos/portarias na UI). Seeders extensíveis (`SfarSeeder` + `SfarSeedOrchestrator`) sob `@Profile({"dev", "docker"})` + `sfar.seed.enabled=true`; bootstrap opcional do 1º farmacêutico em produção via `SFAR_BOOTSTRAP_FARMACEUTICO_*`.
 - **Escopo de perfis (decisão de projeto)**: **somente `farmaceutico` (novo) e `medico` (já existente)**. **Não** criar perfis de Chefia SFAR, Diretoria do HVU, Técnico ou Servidor, e **`secretario` não possui acesso à SFAR**. Todas as aprovações, análises, prorrogações, dispensações, conferências e controles de estoque da resolução ficam no perfil `farmaceutico`; todas as requisições (gerais, controlados, contingência e kits cirúrgicos) ficam no perfil `medico`.
 - **Entidades novas (`uml-sfar.drawio`)**:
   - `Farmaceutico` (`extends Usuario`, `crf`), `Fornecedor` (`cnpj`, `razaoSocial`, `nomeFantasia`, `ativo`), `NotaEntrada` (`numeroNotaFiscal`, `serie`, `dataEmissao`, `dataRecebimento`, `valorTotal`, `processoVinculado`, `atesteTecnico`).
@@ -107,16 +107,18 @@ Referências na raiz: `resolucao-sfar.md` (Resolução do Conselho Hospitalar do
 
 ---
 
-## 5. Suíte de Testes (21 Testes) e Comandos
+## 5. Suíte de Testes e Comandos
 
-| Classe | Testes | Escopo |
-|---|---|---|
-| `VagaAgendamentoIntegrationTest` | 7 | Concorrência de publicação semanal/turno, advisory lock, duplicidade, lock pessimista em agendamento e ciclo Disponível ↔ Agendado ↔ Cancelado. |
-| `CodigoProntuarioIntegrationTest` | 5 | Geração atômica COMUM/SILVESTRE, concorrência, alteração de tipo e independência de agendamento histórico. |
-| `AnimalServiceTest` | 4 | Unitários de busca/erro de animal e `findPacientesFlat` (com/sem origem). |
-| `FlywayIntegrationTest` | 3 | Contexto, aplicação das 34 migrations e ausência de `agendamento_id` / `medico_responsavel_id` em `ficha`. |
-| `FichaResponseIntegrationTest` | 1 | Serialização de `FichaResponse` e `facade.toFichaResponses` com `medico` e `animalId`. |
-| `HvuApplicationTests` | 1 | Sanidade do contexto Spring Boot. |
+| Classe / Grupo | Escopo |
+|---|---|
+| `VagaAgendamentoIntegrationTest` (7) | Concorrência de publicação semanal/turno, advisory lock, duplicidade, lock pessimista em agendamento e ciclo Disponível ↔ Agendado ↔ Cancelado. |
+| `CodigoProntuarioIntegrationTest` (5) | Geração atômica COMUM/SILVESTRE, concorrência, alteração de tipo e independência de agendamento histórico. |
+| `AnimalServiceTest` (4) | Unitários de busca/erro de animal e `findPacientesFlat` (com/sem origem). |
+| `FlywayIntegrationTest` (4) | Contexto, aplicação das `>= 38` migrations (`farmaceutico`, `produto`, `fornecedor`) e integridade de `ficha`. |
+| `FichaResponseIntegrationTest` (1) + `HvuApplicationTests` (1) | Serialização de `FichaResponse` e sanidade do contexto Spring Boot. |
+| **Testes SFAR Unitários** (`sfar/**`) | `FarmaceuticoServiceTest`, `FarmaceuticoMapperTest`, `FarmaceuticoBootstrapRunnerTest`, `FornecedorServiceTest`, `FornecedorMapperTest`, `ProdutoServiceTest`, `ProdutoMapperTest`, `CnpjValidatorTest`, `SfarSeedOrchestratorTest`. |
+| **Testes SFAR Integração** (`sfar/**`) | `FarmaceuticoIntegrationTest`, `FornecedorIntegrationTest`, `ProdutoIntegrationTest` (CRUD, validação, matriz `403` entre todos os 6 perfis). |
+| **Testes SFAR Frontend** (`node --test`) | `produtoUtils.test.js`, `fornecedorUtils.test.js`, `farmaceuticoUtils.test.js` (15 testes). |
 
 ```bash
 # Backend
