@@ -8,6 +8,8 @@
 # e o `next dev` aplica hot reload automaticamente.
 services:
   frontend:
+    build:
+      target: build
     command: ["sh", "-c", "npm run dev -- -H 0.0.0.0"]
     develop:
       watch:

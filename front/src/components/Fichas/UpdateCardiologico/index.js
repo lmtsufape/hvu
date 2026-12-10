@@ -35,9 +35,12 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-export default function UpdateCardiologicaSteps() {
+export default function UpdateCardiologicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo, animalId: queryAnimalId, fichaId: queryFichaId, agendamentoId: queryAgendamentoId, consultaId: queryConsultaId } = router.query;
+  const queryAnimalId = animalIdProp;
+  const queryFichaId = fichaIdProp;
+  const queryConsultaId = undefined;
 
   const [step, setStep] = useState(1);
   const [roles, setRoles] = useState([]);
@@ -50,7 +53,6 @@ export default function UpdateCardiologicaSteps() {
   const [consultaId, setConsultaId] = useState(null);
   const [fichaId, setFichaId] = useState(null);
   const [animalId, setAnimalId] = useState(null);
-  const [agendamentoId, setAgendamentoId] = useState(null);
   const [data, setData] = useState("");
   const [isReadOnly, setIsReadOnly] = useState(false);
 
@@ -150,10 +152,9 @@ export default function UpdateCardiologicaSteps() {
     if (router.isReady) {
       if (queryConsultaId) setConsultaId(queryConsultaId);
       if (queryFichaId) setFichaId(queryFichaId);
-      if (queryAgendamentoId) setAgendamentoId(queryAgendamentoId);
       if (queryAnimalId) setAnimalId(queryAnimalId);
     }
-  }, [router.isReady, queryConsultaId, queryFichaId, queryAgendamentoId, queryAnimalId]);
+  }, [router.isReady, queryConsultaId, queryFichaId, queryAnimalId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -167,23 +168,25 @@ export default function UpdateCardiologicaSteps() {
 
     const fetchDataForPDF = async () => {
       try {
-        const [animalData, tutorData, userData] = await Promise.all([
+        const [animalData, tutorData] = await Promise.all([
           getAnimalById(animalId),
-          getTutorByAnimal(animalId),
-          getCurrentUsuario()
+          getTutorByAnimal(animalId)
         ]);
         setAnimal(animalData || {});
         setTutor(tutorData || {});
-        if (userData?.usuario?.id) {
-          const medicoData = await getMedicoById(userData.usuario.id);
-          setMedicoLogado(medicoData);
+        if (modo === "criar") {
+          const userData = await getCurrentUsuario();
+          if (userData?.usuario?.id) {
+            const medicoData = await getMedicoById(userData.usuario.id);
+            setMedicoLogado(medicoData);
+          }
         }
       } catch (error) {
         console.error('Erro ao buscar dados para cabeçalho/PDF:', error);
       }
     };
     fetchDataForPDF();
-  }, [animalId]);
+  }, [animalId, modo]);
 
   useEffect(() => {
     if (modo === "criar") {
@@ -202,7 +205,7 @@ export default function UpdateCardiologicaSteps() {
             : fichaResponse.conteudo);
         }
         setData(fichaResponse?.dataHora);
-        if (fichaResponse?.medico) setMedicoLogado(fichaResponse.medico);
+        setMedicoLogado(fichaResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {
@@ -271,9 +274,8 @@ export default function UpdateCardiologicaSteps() {
     if (event?.preventDefault) event.preventDefault();
     setShowErrorAlert(false);
 
-    const currentModo = router.query.modo || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('modo'));
-    const currentFichaId = fichaId || router.query.fichaId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fichaId'));
-    const currentAgendamentoId = agendamentoId || router.query.agendamentoId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('agendamentoId'));
+    const currentModo = modoProp;
+    const currentFichaId = fichaId || fichaIdProp;
 
     const dataFormatada = moment(data).isValid()
       ? moment(data).format("YYYY-MM-DDTHH:mm:ss")
@@ -283,8 +285,7 @@ export default function UpdateCardiologicaSteps() {
       nome: "Ficha clínica cardiológica",
       conteudo: { ...formData },
       dataHora: dataFormatada,
-      agendamento: { id: Number(currentAgendamentoId) },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

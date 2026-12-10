@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import br.edu.ufape.hvu.model.Animal;
 import java.util.List;
 import br.edu.ufape.hvu.controller.dto.response.AnimalERacaPorOrigemResponse;
+import br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse;
 import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 
 @Repository
@@ -26,4 +27,42 @@ public interface AnimalRepository extends JpaRepository<Animal, Long> {
             """)
     List<AnimalERacaPorOrigemResponse> findAnimaisERacasPorOrigem(
             @Param("origem") OrigemAnimal origem);
+
+    @Query("""
+            SELECT new br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse(
+                a.id,
+                a.nome,
+                e.nome,
+                r.nome
+            )
+            FROM Animal a
+            LEFT JOIN a.raca r
+            LEFT JOIN r.especie e
+            WHERE (CAST(:nome AS string) IS NULL OR CAST(:nome AS string) = '' OR LOWER(a.nome) LIKE LOWER(CONCAT('%', CAST(:nome AS string), '%')))
+              AND (CAST(:raca AS string) IS NULL OR CAST(:raca AS string) = '' OR LOWER(r.nome) LIKE LOWER(CONCAT('%', CAST(:raca AS string), '%')))
+            ORDER BY a.nome ASC
+            """)
+    List<PacienteFlatResponse> findPacientesFlat(
+            @Param("nome") String nome,
+            @Param("raca") String raca);
+
+    @Query("""
+            SELECT new br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse(
+                a.id,
+                a.nome,
+                e.nome,
+                r.nome
+            )
+            FROM Animal a
+            LEFT JOIN a.raca r
+            LEFT JOIN r.especie e
+            WHERE a.origemAnimal = :origem
+              AND (CAST(:nome AS string) IS NULL OR CAST(:nome AS string) = '' OR LOWER(a.nome) LIKE LOWER(CONCAT('%', CAST(:nome AS string), '%')))
+              AND (CAST(:raca AS string) IS NULL OR CAST(:raca AS string) = '' OR LOWER(r.nome) LIKE LOWER(CONCAT('%', CAST(:raca AS string), '%')))
+            ORDER BY a.nome ASC
+            """)
+    List<PacienteFlatResponse> findPacientesFlatByOrigem(
+            @Param("origem") OrigemAnimal origem,
+            @Param("nome") String nome,
+            @Param("raca") String raca);
 }

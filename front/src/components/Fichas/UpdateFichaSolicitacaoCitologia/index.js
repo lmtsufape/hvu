@@ -44,9 +44,12 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-function FichaSolicitacaoCitologia() {
+function FichaSolicitacaoCitologia({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo, animalId: queryAnimalId, fichaId: queryFichaId, agendamentoId: queryAgendamentoId, consultaId: queryConsultaId } = router.query;
+  const queryAnimalId = animalIdProp;
+  const queryFichaId = fichaIdProp;
+  const queryConsultaId = undefined;
 
   const [showAlert, setShowAlert] = useState(false);
   const [showOtherInput, setShowOtherInput] = useState(false);
@@ -64,7 +67,6 @@ function FichaSolicitacaoCitologia() {
   const [consultaId, setConsultaId] = useState(null);
   const [fichaId, setFichaId] = useState(null);
   const [data, setData] = useState("");
-  const [agendamentoId, setAgendamentoId] = useState(null);
 
   const [animalId, setAnimalId] = useState(null);
   const [animal, setAnimal] = useState({});
@@ -114,9 +116,8 @@ function FichaSolicitacaoCitologia() {
       if (queryConsultaId) setConsultaId(queryConsultaId);
       if (queryAnimalId) setAnimalId(queryAnimalId);
       if (queryFichaId) setFichaId(queryFichaId);
-      if (queryAgendamentoId) setAgendamentoId(queryAgendamentoId);
     }
-  }, [router.isReady, queryConsultaId, queryAnimalId, queryFichaId, queryAgendamentoId]);
+  }, [router.isReady, queryConsultaId, queryAnimalId, queryFichaId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -128,6 +129,7 @@ function FichaSolicitacaoCitologia() {
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchMedicoData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -143,7 +145,7 @@ function FichaSolicitacaoCitologia() {
       }
     };
     fetchMedicoData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -185,7 +187,7 @@ function FichaSolicitacaoCitologia() {
           }
         }
         setData(fichaResponse?.dataHora);
-        if (fichaResponse?.medico) setMedicoLogado(fichaResponse.medico);
+        setMedicoLogado(fichaResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {
@@ -270,9 +272,8 @@ function FichaSolicitacaoCitologia() {
     if (event?.preventDefault) event.preventDefault();
     setShowErrorAlert(false);
 
-    const currentModo = modo || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('modo'));
-    const currentFichaId = fichaId || queryFichaId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fichaId'));
-    const currentAgendamentoId = agendamentoId || queryAgendamentoId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('agendamentoId'));
+    const currentModo = modo;
+    const currentFichaId = fichaId || queryFichaId;
 
     const dataFormatada = moment(data).isValid() 
       ? moment(data).format("YYYY-MM-DDTHH:mm:ss") 
@@ -306,10 +307,7 @@ function FichaSolicitacaoCitologia() {
         citologia: formData.citologia
       },
       dataHora: dataFormatada,
-      agendamento: {
-        id: Number(currentAgendamentoId)
-      },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

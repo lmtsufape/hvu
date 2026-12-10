@@ -15,7 +15,8 @@ import { getAnimalById } from '../../../../services/animalService';
 import { getCurrentUsuario } from "../../../../services/userService";
 import { getMedicoById } from "../../../../services/medicoService";
 
-function FichaSolicitacaoCitologia() {
+function FichaSolicitacaoCitologia({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
     const [showAlert, setShowAlert] = useState(false);
     const [showOtherInput, setShowOtherInput] = useState(false);
     const [otherValue, setOtherValue] = useState("");
@@ -35,7 +36,6 @@ function FichaSolicitacaoCitologia() {
     const [showButtons, setShowButtons] = useState(false);
     const [tutor, setTutor] = useState({});
     const router = useRouter();
-    const [agendamentoId, setAgendamentoId] = useState(null);
     const [medicoLogado, setMedicoLogado] = useState(null);
 
     const [formData, setFormData] = useState({
@@ -81,7 +81,7 @@ function FichaSolicitacaoCitologia() {
 
                 if (medicoId) {
                     const medicoCompletoData = await getMedicoById(medicoId);
-                    
+
                     //Armazena o objeto COMPLETO (que tem o CRMV) no estado
                     setMedicoLogado(medicoCompletoData);
                 }
@@ -155,20 +155,16 @@ function FichaSolicitacaoCitologia() {
     // Obtém o ID da ficha e animal da URL
     useEffect(() => {
         if (router.isReady) {
-            const id = router.query.fichaId;
-            const animalId = router.query.animalId;
-            const aId = router.query.agendamentoId; 
+            const id = fichaIdProp;
+            const animalId = animalIdProp;
             if (id) {
                 setConsultaId(id);
-            }
-            if (aId) {
-                setAgendamentoId(aId); 
             }
             if (animalId) {
                 setAnimalId(animalId);
             }
         }
-    }, [router.isReady, router.query.fichaId, router.query.animalId]);
+    }, [router.isReady, fichaIdProp, animalIdProp]);
 
     // Carrega os dados do animal e tutor
     useEffect(() => {
@@ -344,9 +340,7 @@ function FichaSolicitacaoCitologia() {
                 citologia: formData.citologia
             },
             dataHora: dataFormatada,
-            agendamento: {
-                id: Number(agendamentoId)
-            }
+            animalId: Number(animalId)
         };
 
 
@@ -359,7 +353,7 @@ function FichaSolicitacaoCitologia() {
             setShowAlert(true);
         } catch (error) {
             console.error("Erro ao criar ficha:", error);
-            
+
             const isDataIntegrityError = error?.response?.data?.error === "Erro de integridade de dados" || error?.response?.data?.message?.includes("violates foreign key constraint");
                 if (error?.response?.data?.message && !isDataIntegrityError) {
                     setErrorMessage(error?.response?.data?.message);
@@ -723,7 +717,7 @@ function FichaSolicitacaoCitologia() {
                             <p style={{ margin: 0 }}>Carregando dados do médico...</p>
                             )}
                         </div>
-                    
+
 
                     <div className={styles.button_box}>
                         <CancelarWhiteButton onClick={cleanLocalStorage} />

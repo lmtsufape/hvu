@@ -10,6 +10,7 @@ import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 import br.edu.ufape.hvu.repository.AnimalRepository;
 import lombok.RequiredArgsConstructor;
 import br.edu.ufape.hvu.controller.dto.response.AnimalERacaPorOrigemResponse;
+import br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +31,15 @@ public class AnimalService implements AnimalServiceInterface {
 
 	public List<AnimalERacaPorOrigemResponse> findAnimaisERacasPorOrigem(OrigemAnimal origem) {
 		return repository.findAnimaisERacasPorOrigem(origem);
+	}
+
+	public List<PacienteFlatResponse> findPacientesFlat(String nome, String raca, OrigemAnimal origem) {
+		String nomeFiltro = (nome != null && !nome.isBlank()) ? nome.trim() : null;
+		String racaFiltro = (raca != null && !raca.isBlank()) ? raca.trim() : null;
+		if (origem != null) {
+			return repository.findPacientesFlatByOrigem(origem, nomeFiltro, racaFiltro);
+		}
+		return repository.findPacientesFlat(nomeFiltro, racaFiltro);
 	}
 
 	public List<Animal> getAllAnimal() {

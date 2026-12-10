@@ -42,7 +42,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -182,7 +188,8 @@ class VagaAgendamentoIntegrationTest {
 
         Vaga vagaLiberada = vagaRepository.findById(vaga.getId()).orElseThrow();
         assertEquals(String.valueOf(StatusAgendamentoEVaga.Disponivel), vagaLiberada.getStatus());
-        assertEquals(0, agendamentoRepository.count());
+        Agendamento agendamentoPreservado = agendamentoRepository.findById(agendamento.getId()).orElseThrow();
+        assertEquals(String.valueOf(StatusAgendamentoEVaga.Cancelado), agendamentoPreservado.getStatus());
     }
 
     @Test
@@ -207,6 +214,88 @@ class VagaAgendamentoIntegrationTest {
         BusinessException exception = assertThrows(BusinessException.class, () -> facade.saveVaga(duplicada));
         assertTrue(exception.getMessage().contains("horário"));
         assertEquals(1, vagaRepository.count());
+    }
+
+    @Test
+    void publicacaoConcorrente_naoDuplicaVagasDoMesmoMedico() throws Exception {
+        Medico medico = criarMedico();
+        Especialidade especialidade = criarEspecialidade();
+        TipoConsulta tipoConsulta = criarTipoConsulta();
+        LocalDate segunda = proximaSegunda();
+
+        List<VagaTipoRequest> turnoManha = List.of(
+                vagaTipoRequest(especialidade, tipoConsulta, medico, LocalTime.of(8, 0)),
+                vagaTipoRequest(especialidade, tipoConsulta, medico, LocalTime.of(9, 0)));
+
+        VagaCreateRequest request = vagaCreateRequest(segunda, turnoManha);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch largada = new CountDownLatch(1);
+        List<Future<String>> futures = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            futures.add(executor.submit(() -> {
+                largada.await();
+                return facade.createVagasByTurno(request, SESSION);
+            }));
+        }
+        largada.countDown();
+
+        List<String> resultados = new ArrayList<>();
+        for (Future<String> future : futures) {
+            resultados.add(future.get(30, TimeUnit.SECONDS));
+        }
+        executor.shutdown();
+
+        assertEquals(2, vagaRepository.count(),
+                "Duas publicações simultâneas não podem criar vagas duplicadas");
+        String detalhamento = String.join(" ", resultados);
+        assertTrue(detalhamento.contains("não foi adicionada"),
+                "A segunda publicação deve relatar as vagas duplicadas: " + detalhamento);
+    }
+
+    @Test
+    void limitesDeTurno_respeitadosSobPublicacaoConcorrente() throws Exception {
+        Especialidade especialidade = criarEspecialidade();
+        TipoConsulta tipoConsulta = criarTipoConsulta();
+        LocalDate segunda = proximaSegunda();
+
+        List<LocalTime> horarios = List.of(
+                LocalTime.of(7, 0), LocalTime.of(7, 10), LocalTime.of(7, 20),
+                LocalTime.of(7, 30), LocalTime.of(7, 40));
+
+        List<VagaTipoRequest> requestA = new ArrayList<>();
+        List<VagaTipoRequest> requestB = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            Medico medicoA = criarMedico();
+            requestA.add(vagaTipoRequest(especialidade, tipoConsulta, medicoA, horarios.get(i)));
+            Medico medicoB = criarMedico();
+            requestB.add(vagaTipoRequest(especialidade, tipoConsulta, medicoB, horarios.get(i)));
+        }
+
+        VagaCreateRequest publicacaoA = vagaCreateRequest(segunda, requestA);
+        VagaCreateRequest publicacaoB = vagaCreateRequest(segunda, requestB);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch largada = new CountDownLatch(1);
+        Future<String> futA = executor.submit(() -> {
+            largada.await();
+            return facade.createVagasByTurno(publicacaoA, SESSION);
+        });
+        Future<String> futB = executor.submit(() -> {
+            largada.await();
+            return facade.createVagasByTurno(publicacaoB, SESSION);
+        });
+        largada.countDown();
+
+        String resultadoA = futA.get(30, TimeUnit.SECONDS);
+        String resultadoB = futB.get(30, TimeUnit.SECONDS);
+        executor.shutdown();
+
+        assertEquals(8, vagaRepository.count(),
+                "O limite de 8 vagas por turno deve valer mesmo com publicações simultâneas");
+        String detalhamento = resultadoA + " " + resultadoB;
+        assertTrue(detalhamento.contains("limite de vagas para o dia ou turno atingido"),
+                "Os registros excedentes devem ser reportados: " + detalhamento);
     }
 
     private AgendamentoRequest agendamentoRequest(Animal animal) {
@@ -267,11 +356,14 @@ class VagaAgendamentoIntegrationTest {
         return animalRepository.save(animal);
     }
 
+    private long contadorMedico = 0;
+
     private Medico criarMedico() {
+        contadorMedico++;
         Medico medico = new Medico();
         medico.setNome("Médico Teste");
-        medico.setEmail("medico@teste.com");
-        medico.setUserId("medico-user-id");
+        medico.setEmail("medico" + contadorMedico + "@teste.com");
+        medico.setUserId("medico-user-id-" + contadorMedico);
         medico.setCrmv("1234");
         return medicoRepository.save(medico);
     }

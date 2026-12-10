@@ -20,6 +20,15 @@ export default function Document() {
           src="//barra.brasil.gov.br/barra_2.0.js"
           type="text/javascript"
         ></script>
+        <style>{`
+          html, body {
+            margin: 0;
+            padding: 0;
+          }
+          body > div:not(#__next):not(#barra-brasil) {
+            margin: 0 !important;
+          }
+        `}</style>
       </Head>
       <body>
         <div
@@ -29,13 +38,17 @@ export default function Document() {
             height: "20px",
             padding: "0 0 0 10px",
             display: "block",
+            overflow: "hidden",
           }}
         >
-          <ul id="menu-barra-temp" style={{ listStyle: "none" }}>
+          <ul
+            id="menu-barra-temp"
+            style={{ listStyle: "none", margin: 0, padding: 0 }}
+          >
             <li
               style={{
-                display: "inline",
-                float: "left",
+                display: "inline-block",
+                lineHeight: "20px",
                 paddingRight: "10px",
                 marginRight: "10px",
                 borderRight: "1px solid #EDEDED",

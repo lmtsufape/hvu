@@ -48,6 +48,30 @@ class FlywayIntegrationTest {
         assertThat(migracoesAplicadas)
                 .as("Quantidade de migrações Flyway aplicadas com sucesso")
                 .isNotNull()
-                .isGreaterThanOrEqualTo(32);
+                .isGreaterThanOrEqualTo(34);
+    }
+
+    @Test
+    void fichaNaoPossuiColunaOuConstraintDeAgendamentoNemMedicoResponsavel() {
+        Integer colunas = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'ficha'
+                  AND column_name IN ('agendamento_id', 'medico_responsavel_id')
+                """,
+                Integer.class);
+        Integer constraints = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM pg_constraint
+                WHERE conrelid = 'public.ficha'::regclass
+                  AND conname IN ('fk_ficha_agendamento', 'fk_ficha_medico_responsavel')
+                """,
+                Integer.class);
+
+        assertThat(colunas).isZero();
+        assertThat(constraints).isZero();
     }
 }

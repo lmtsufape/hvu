@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/router";
 import "bootstrap/dist/css/bootstrap.min.css";
 import styles from "./index.module.css";
 import VoltarButton from "../../VoltarButton";
@@ -10,7 +11,9 @@ import { createFicha } from '../../../../services/fichaService';
 import FinalizarFichaModal from "../FinalizarFichaModal";
 import { CancelarWhiteButton } from "../../WhiteButton";
 
-function TermoDeConcientizacao() {
+function TermoDeConcientizacao({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
+  const router = useRouter();
   const [showErrorAlert, setShowErrorAlert] = useState(false);
   const [showAlert, setShowAlert] = useState(false);
   const [roles, setRoles] = useState([]);
@@ -81,7 +84,8 @@ function TermoDeConcientizacao() {
       conteudo: {
         termoDeConscientizacao: termoConscientizacaoBase64
       },
-      dataHora: dataFormatada 
+      dataHora: dataFormatada,
+      animalId: Number(animalIdProp)
     };
 
     setShowErrorAlert(false);
