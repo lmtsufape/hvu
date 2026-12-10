@@ -104,14 +104,15 @@ function buildNavGroups(role, usuarioId, pathname) {
           { label: "Início", href: "/sfar/farmaceutico", icon: faHouse, exact: true },
           { label: "Produtos", href: "/sfar/farmaceutico/produtos", icon: faPills },
           { label: "Fornecedores", href: "/sfar/farmaceutico/fornecedores", icon: faTruckField },
+          { label: "Notas de Entrada", href: "/sfar/farmaceutico/notas-entrada", icon: faFileInvoice },
+          { label: "Análise de Estoque", href: "/sfar/farmaceutico/estoque", icon: faBoxesStacked },
+          { label: "Acesso Físico", href: "/sfar/farmaceutico/acessos", icon: faShieldHalved },
           { label: "Equipe SFAR", href: "/sfar/farmaceutico/equipe", icon: faUserDoctor },
         ],
       },
       {
         title: "Próximos Módulos",
         items: [
-          { label: "Entrada de Estoque", href: null, icon: faFileInvoice, soon: true },
-          { label: "Análise de Estoque", href: null, icon: faBoxesStacked, soon: true },
           { label: "Solicitações", href: null, icon: faClipboardList, soon: true },
           { label: "Relatórios", href: null, icon: faChartColumn, soon: true },
         ],

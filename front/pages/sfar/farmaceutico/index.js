@@ -11,6 +11,7 @@ import {
 import { getMeuPerfilFarmaceutico } from "../../../src/sfar/farmaceutico/services/farmaceuticoService";
 import { listarProdutos } from "../../../src/sfar/produto/services/produtoService";
 import { listarFornecedores } from "../../../src/sfar/fornecedor/services/fornecedorService";
+import { buscarIndicadoresEstoque } from "../../../src/sfar/estoque/services/estoqueService";
 import styles from "../../../src/sfar/shared/components/SfarDashboard.module.css";
 
 function DashboardFarmaceuticoContent() {
@@ -18,9 +19,11 @@ function DashboardFarmaceuticoContent() {
   const [perfil, setPerfil] = useState(null);
   const [metricas, setMetricas] = useState({
     produtosAtivos: 0,
-    produtosInativos: 0,
-    produtosControlados: 0,
     fornecedoresAtivos: 0,
+    lotesVencidos: 0,
+    lotesVencendo60Dias: 0,
+    produtosAbaixoMinimo: 0,
+    totalLotesAtivos: 0,
     carregando: true,
   });
 
@@ -28,10 +31,11 @@ function DashboardFarmaceuticoContent() {
     let active = true;
     async function loadDashboard() {
       try {
-        const [perfilData, produtosData, fornecedoresData] = await Promise.all([
+        const [perfilData, produtosData, fornecedoresData, estoqueData] = await Promise.all([
           getMeuPerfilFarmaceutico().catch(() => null),
           listarProdutos().catch(() => []),
           listarFornecedores().catch(() => []),
+          buscarIndicadoresEstoque().catch(() => null),
         ]);
         if (!active) return;
 
@@ -41,9 +45,11 @@ function DashboardFarmaceuticoContent() {
         setPerfil(perfilData);
         setMetricas({
           produtosAtivos: produtos.filter((p) => p.ativo).length,
-          produtosInativos: produtos.filter((p) => !p.ativo).length,
-          produtosControlados: produtos.filter((p) => p.controleEspecial && p.ativo).length,
           fornecedoresAtivos: fornecedores.filter((f) => f.ativo).length,
+          lotesVencidos: estoqueData?.lotesVencidos ?? 0,
+          lotesVencendo60Dias: estoqueData?.lotesVencendo60Dias ?? 0,
+          produtosAbaixoMinimo: estoqueData?.produtosAbaixoMinimo ?? 0,
+          totalLotesAtivos: estoqueData?.totalLotesAtivos ?? 0,
           carregando: false,
         });
       } catch {
@@ -59,6 +65,22 @@ function DashboardFarmaceuticoContent() {
   }, []);
 
   const operacoesAtivas = [
+    {
+      title: "Notas Fiscais & Entrada",
+      description: "Registre notas fiscais com anexo PDF e crie lotes rastreáveis no estoque.",
+      icon: "fileInvoice",
+      tone: "primary",
+      href: "/sfar/farmaceutico/notas-entrada",
+      status: "Ativo",
+    },
+    {
+      title: "Análise de Estoque",
+      description: "Monitore lotes, validades em até 60 dias, estoque mínimo, inventário e baixas.",
+      icon: "boxes",
+      tone: "warning",
+      href: "/sfar/farmaceutico/estoque",
+      status: "Ativo",
+    },
     {
       title: "Catálogo de Produtos",
       description: "Cadastre, edite, pesquise e gerencie controle especial, receituário e limites de estoque.",
@@ -76,6 +98,14 @@ function DashboardFarmaceuticoContent() {
       status: "Ativo",
     },
     {
+      title: "Acesso Físico",
+      description: "Registre a entrada e saída de terceiros, manutenção e visitantes acompanhados.",
+      icon: "shield",
+      tone: "info",
+      href: "/sfar/farmaceutico/acessos",
+      status: "Ativo",
+    },
+    {
       title: "Equipe Farmacêutica",
       description: "Cadastre e gerencie farmacêuticos habilitados com registro no CRF para atuar na SFAR.",
       icon: "doctor",
@@ -87,22 +117,8 @@ function DashboardFarmaceuticoContent() {
 
   const proximosModulos = [
     {
-      title: "Notas Fiscais & Entrada",
-      description: "Registro de notas de entrada com anexo PDF e criação de lotes rastreáveis.",
-      icon: "fileInvoice",
-      tone: "primary",
-      sliceLabel: "Slice 2",
-    },
-    {
-      title: "Análise de Estoque",
-      description: "Monitoramento de lotes, validade (60 dias), quarentena e alertas de estoque mínimo.",
-      icon: "boxes",
-      tone: "warning",
-      sliceLabel: "Slice 2",
-    },
-    {
       title: "Fila de Solicitações",
-      description: "Análise, dispensação FEFO, registro de receituário, prorrogação e kits cirúrgicos.",
+      description: "Análise, dispensação por validade, registro de receituário, prorrogação e kits cirúrgicos.",
       icon: "clipboardList",
       tone: "purple",
       sliceLabel: "Slices 3–5",
@@ -137,17 +153,17 @@ function DashboardFarmaceuticoContent() {
           <>
             <SfarButton
               variant="secondary"
-              icon="supplier"
-              onClick={() => router.push("/sfar/farmaceutico/fornecedores")}
+              icon="boxes"
+              onClick={() => router.push("/sfar/farmaceutico/estoque")}
             >
-              Fornecedores
+              Análise de Estoque
             </SfarButton>
             <SfarButton
               variant="primary"
               icon="plus"
-              onClick={() => router.push("/sfar/farmaceutico/produtos")}
+              onClick={() => router.push("/sfar/farmaceutico/notas-entrada/nova")}
             >
-              Gerenciar Produtos
+              Nova Nota de Entrada
             </SfarButton>
           </>
         }
@@ -164,34 +180,34 @@ function DashboardFarmaceuticoContent() {
         <KpiCard
           label="Produtos ativos"
           value={metricas.carregando ? "..." : metricas.produtosAtivos}
-          hint="Itens disponíveis no catálogo"
+          hint={`${metricas.totalLotesAtivos} lote(s) com saldo · ${metricas.fornecedoresAtivos} fornecedor(es)`}
           icon="pills"
           tone="primary"
           onClick={() => router.push("/sfar/farmaceutico/produtos")}
         />
         <KpiCard
-          label="Controle especial"
-          value={metricas.carregando ? "..." : metricas.produtosControlados}
-          hint="Itens sujeitos a controle especial"
-          icon="shield"
-          tone="purple"
-          onClick={() => router.push("/sfar/farmaceutico/produtos")}
+          label="Lotes vencidos"
+          value={metricas.carregando ? "..." : metricas.lotesVencidos}
+          hint="Itens expirados para segregação/descarte"
+          icon="calendarXmark"
+          tone="danger"
+          onClick={() => router.push("/sfar/farmaceutico/estoque")}
         />
         <KpiCard
-          label="Fornecedores ativos"
-          value={metricas.carregando ? "..." : metricas.fornecedoresAtivos}
-          hint="Parceiros habilitados para entrada"
-          icon="supplier"
-          tone="info"
-          onClick={() => router.push("/sfar/farmaceutico/fornecedores")}
-        />
-        <KpiCard
-          label="Produtos inativos"
-          value={metricas.carregando ? "..." : metricas.produtosInativos}
-          hint="Mantidos apenas para histórico"
-          icon="ban"
+          label="Vencendo em até 60 dias"
+          value={metricas.carregando ? "..." : metricas.lotesVencendo60Dias}
+          hint="Lotes com validade próxima"
+          icon="clock"
           tone="warning"
-          onClick={() => router.push("/sfar/farmaceutico/produtos")}
+          onClick={() => router.push("/sfar/farmaceutico/estoque")}
+        />
+        <KpiCard
+          label="Abaixo do estoque mínimo"
+          value={metricas.carregando ? "..." : metricas.produtosAbaixoMinimo}
+          hint="Produtos que exigem reposição"
+          icon="warning"
+          tone="purple"
+          onClick={() => router.push("/sfar/farmaceutico/estoque")}
         />
       </div>
 

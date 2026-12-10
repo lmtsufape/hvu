@@ -20,11 +20,14 @@ services:
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Defina KEYCLOAK_CLIENT_SECRET no arquivo .env}
       KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Defina KEYCLOAK_ADMIN_PASSWORD no arquivo .env}
+      SFAR_STORAGE_NF_DIR: ${SFAR_STORAGE_NF_DIR:-/var/lib/hvu/sfar/notas-fiscais}
+      SFAR_SCHEDULER_ENABLED: ${SFAR_SCHEDULER_ENABLED:-true}
     depends_on:
       - backend-db
       - keycloak
     volumes:
       - hvu-uploads:/app/uploads
+      - sfar_nf_pdfs:/var/lib/hvu/sfar/notas-fiscais
 
   backend-db:
     image: postgres:16.0
@@ -101,6 +104,8 @@ volumes:
   keycloak-pg-data:
     driver: local
   hvu-uploads:
+    driver: local
+  sfar_nf_pdfs:
     driver: local
 
 networks:
