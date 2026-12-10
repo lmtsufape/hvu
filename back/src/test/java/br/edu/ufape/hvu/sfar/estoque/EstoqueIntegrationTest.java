@@ -13,6 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,11 +24,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -107,6 +112,9 @@ class EstoqueIntegrationTest {
     private MovimentacaoEstoqueRepository movimentacaoRepository;
     @Autowired
     private AcessoFisicoRepository acessoFisicoRepository;
+
+    @Value("${sfar.storage.nf-dir}")
+    private String storageDir;
 
     private Fornecedor fornecedor;
     private Produto produto;
@@ -384,6 +392,93 @@ class EstoqueIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void deveLimparPdfNoRollbackTransacionalEAceitarPdfMaiorQue1Mb() throws Exception {
+        // 1) Upload válido > 1.5 MB confirma configuração multipart de até 10 MB sem tocar em application.yml
+        byte[] pdfGrande = new byte[1600 * 1024];
+        byte[] header = "%PDF-1.4\n".getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(header, 0, pdfGrande, 0, header.length);
+
+        LocalDate hoje = LocalDate.now();
+        RegistrarNotaEntradaRequest reqOk = new RegistrarNotaEntradaRequest(
+                fornecedor.getId(),
+                "NF-BIG-01",
+                "1",
+                hoje.minusDays(1),
+                hoje,
+                new BigDecimal("145.00"),
+                null,
+                "Ateste OK",
+                null,
+                List.of(new ItemNotaEntradaRequest(
+                        produto.getId(), "LOT-BIG-01", "Lab A", null, hoje.plusMonths(6),
+                        10, new BigDecimal("14.50"), null))
+        );
+
+        mockMvc.perform(multipart("/api/v1/sfar/notas-entrada")
+                        .file(new MockMultipartFile("dados", "", MediaType.APPLICATION_JSON_VALUE,
+                                objectMapper.writeValueAsBytes(reqOk)))
+                        .file(new MockMultipartFile("arquivoPdf", "nf-big.pdf", "application/pdf", pdfGrande))
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.possuiPdf").value(true));
+
+        long arquivosAntes = contarArquivosPdfNoStorage();
+
+        // 2) Produto inativo provoca rollback após salvar PDF -> PDF temporário deve ser removido do disco
+        Produto inativo = new Produto();
+        inativo.setCodigo("MED-INATIVO-RB");
+        inativo.setNome("Produto Inativo Rollback");
+        inativo.setCategoria("Medicamento");
+        inativo.setUnidadeMedida("UN");
+        inativo.setValorUnitario(5.0);
+        inativo.setAtivo(false);
+        inativo = produtoRepository.save(inativo);
+
+        RegistrarNotaEntradaRequest reqFalha = new RegistrarNotaEntradaRequest(
+                fornecedor.getId(),
+                "NF-ROLLBACK-01",
+                "1",
+                hoje.minusDays(1),
+                hoje,
+                new BigDecimal("50.00"),
+                null,
+                "Ateste",
+                null,
+                List.of(new ItemNotaEntradaRequest(
+                        inativo.getId(), "LOT-RB-01", "Lab RB", null, hoje.plusMonths(6),
+                        10, new BigDecimal("5.00"), null))
+        );
+
+        mockMvc.perform(multipart("/api/v1/sfar/notas-entrada")
+                        .file(new MockMultipartFile("dados", "", MediaType.APPLICATION_JSON_VALUE,
+                                objectMapper.writeValueAsBytes(reqFalha)))
+                        .file(new MockMultipartFile("arquivoPdf", "nf-rb.pdf", "application/pdf",
+                                "%PDF-1.4\n%rollback\n%%EOF".getBytes(StandardCharsets.US_ASCII)))
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isBadRequest());
+
+        assertThat(contarArquivosPdfNoStorage()).isEqualTo(arquivosAntes);
+        assertThat(notaEntradaRepository.count()).isEqualTo(1L);
+
+        // 3) Multipart sem parte obrigatória 'dados' retorna 400 em PT-BR (e não 500)
+        mockMvc.perform(multipart("/api/v1/sfar/notas-entrada")
+                        .file(new MockMultipartFile("arquivoPdf", "so-pdf.pdf", "application/pdf",
+                                "%PDF-1.4\n%%EOF".getBytes(StandardCharsets.US_ASCII)))
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isBadRequest());
+    }
+
+    private long contarArquivosPdfNoStorage() throws Exception {
+        Path dir = Paths.get(storageDir);
+        if (!Files.exists(dir)) {
+            return 0L;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            return walk.filter(Files::isRegularFile).count();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "MEDICO", "SECRETARIO", "TUTOR", "PATOLOGISTA", "ADMIN_LAPA" })
     void perfisNaoFarmaceuticosDevemReceber403EmTodosOsEndpointsDeEstoque(String role) throws Exception {
@@ -396,6 +491,23 @@ class EstoqueIntegrationTest {
         mockMvc.perform(get("/api/v1/sfar/estoque/movimentacoes").with(roleJwt(role)))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/sfar/acessos-fisicos").with(roleJwt(role)))
+                .andExpect(status().isForbidden());
+        LocalDate hoje = LocalDate.now();
+        RegistrarEntradaAvulsaRequest avulsaValida = new RegistrarEntradaAvulsaRequest(
+                produto.getId(), "LOT-AUTH", "Lab", null, hoje.plusMonths(6),
+                5, new BigDecimal("10.00"), null, "Teste 403", null);
+        RegistrarAcessoFisicoRequest acessoValido = new RegistrarAcessoFisicoRequest(
+                "Visitante", "123.456.789-00", null, "Visita", "Servidor", null);
+
+        mockMvc.perform(post("/api/v1/sfar/estoque/lotes/entrada-avulsa")
+                        .with(roleJwt(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(avulsaValida)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/sfar/acessos-fisicos")
+                        .with(roleJwt(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(acessoValido)))
                 .andExpect(status().isForbidden());
     }
 }

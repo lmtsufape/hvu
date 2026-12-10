@@ -27,6 +27,7 @@ import {
   extractApiErrorMessage,
   SITUACAO_LOTE_META,
 } from "../utils/estoqueUtils";
+import EntradaAvulsaModal from "./EntradaAvulsaModal";
 
 function NotasEntradaManager() {
   const router = useRouter();
@@ -41,6 +42,7 @@ function NotasEntradaManager() {
 
   const [detalhe, setDetalhe] = useState(null);
   const [loadingDetalhe, setLoadingDetalhe] = useState(false);
+  const [avulsaOpen, setAvulsaOpen] = useState(false);
 
   const [pdfModal, setPdfModal] = useState({ open: false, notaId: null, titulo: "", nome: "" });
   const [uploadingNotaId, setUploadingNotaId] = useState(null);
@@ -107,6 +109,7 @@ function NotasEntradaManager() {
   };
 
   const iniciarAnexoPdf = (notaId) => {
+    if (uploadingNotaId !== null) return;
     uploadTargetNotaIdRef.current = notaId;
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -115,6 +118,7 @@ function NotasEntradaManager() {
   };
 
   const handleFileChange = async (event) => {
+    if (uploadingNotaId !== null) return;
     const file = event.target.files?.[0];
     const notaId = uploadTargetNotaIdRef.current;
     if (!file || !notaId) return;
@@ -217,10 +221,10 @@ function NotasEntradaManager() {
       label: "Ações",
       align: "right",
       render: (row) => (
-        <div className={ui.actionGroup}>
+        <div className={ui.actionsCell}>
           <button
             type="button"
-            className={ui.iconButton}
+            className={ui.iconBtn}
             title="Ver detalhes e lotes"
             aria-label={`Ver detalhes da NF ${row.numeroNotaFiscal}`}
             onClick={() => abrirDetalhe(row.id)}
@@ -230,7 +234,7 @@ function NotasEntradaManager() {
           {row.possuiPdf ? (
             <button
               type="button"
-              className={ui.iconButton}
+              className={ui.iconBtn}
               title="Visualizar PDF da Nota Fiscal"
               aria-label={`Visualizar PDF da NF ${row.numeroNotaFiscal}`}
               onClick={() => abrirPdf(row)}
@@ -240,10 +244,10 @@ function NotasEntradaManager() {
           ) : (
             <button
               type="button"
-              className={ui.iconButton}
+              className={ui.iconBtn}
               title="Anexar PDF da Nota Fiscal"
               aria-label={`Anexar PDF da NF ${row.numeroNotaFiscal}`}
-              disabled={uploadingNotaId === row.id}
+              disabled={uploadingNotaId !== null}
               onClick={() => iniciarAnexoPdf(row.id)}
             >
               <SfarIcon name="plus" size={14} />
@@ -271,41 +275,43 @@ function NotasEntradaManager() {
         title="Notas Fiscais de Entrada"
         subtitle="Registre entradas de medicamentos e insumos vinculados a fornecedores, lotes e arquivo PDF da nota."
         actions={
-          <SfarButton
-            variant="primary"
-            icon="plus"
-            onClick={() => router.push("/sfar/farmaceutico/notas-entrada/nova")}
-          >
-            Nova Nota Fiscal
-          </SfarButton>
+          <>
+            <SfarButton
+              variant="secondary"
+              icon="boxes"
+              onClick={() => setAvulsaOpen(true)}
+            >
+              Entrada Avulsa
+            </SfarButton>
+            <SfarButton
+              variant="primary"
+              icon="plus"
+              onClick={() => router.push("/sfar/farmaceutico/notas-entrada/nova")}
+            >
+              Nova Nota Fiscal
+            </SfarButton>
+          </>
         }
       />
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: 16,
-          marginBottom: 20,
-        }}
-      >
+      <div className={ui.kpiGrid}>
         <KpiCard
           label="Notas registradas"
-          value={resumo.total}
+          value={loading ? "..." : resumo.total}
           hint="No filtro atual"
           icon="fileInvoice"
           tone="primary"
         />
         <KpiCard
           label="Valor total recebido"
-          value={formatCurrencyBRL(resumo.valorSoma)}
+          value={loading ? "..." : formatCurrencyBRL(resumo.valorSoma)}
           hint="Soma das notas filtradas"
           icon="chart"
           tone="info"
         />
         <KpiCard
           label="Notas com PDF anexado"
-          value={resumo.comPdf}
+          value={loading ? "..." : resumo.comPdf}
           hint="Disponíveis para visualização"
           icon="filePdf"
           tone="purple"
@@ -313,7 +319,7 @@ function NotasEntradaManager() {
       </div>
 
       <FilterBar>
-        <div className={ui.searchWrap}>
+        <div className={ui.searchInputWrap}>
           <SfarIcon name="search" size={14} className={ui.searchIcon} />
           <input
             type="text"
@@ -326,7 +332,7 @@ function NotasEntradaManager() {
         </div>
 
         <select
-          className={ui.select}
+          className={ui.selectInput}
           value={fornecedorId}
           onChange={(e) => setFornecedorId(e.target.value)}
           aria-label="Filtrar por fornecedor"
@@ -341,7 +347,7 @@ function NotasEntradaManager() {
 
         <input
           type="date"
-          className={ui.input}
+          className={ui.selectInput}
           style={{ width: 160 }}
           value={dataInicio}
           onChange={(e) => setDataInicio(e.target.value)}
@@ -351,7 +357,7 @@ function NotasEntradaManager() {
 
         <input
           type="date"
-          className={ui.input}
+          className={ui.selectInput}
           style={{ width: 160 }}
           value={dataFim}
           onChange={(e) => setDataFim(e.target.value)}
@@ -377,15 +383,16 @@ function NotasEntradaManager() {
 
       <DataTable
         columns={columns}
-        rows={notas}
-        loading={loading}
-        emptyTitle="Nenhuma nota de entrada encontrada"
+        data={notas}
+        emptyIcon="fileInvoice"
+        emptyTitle={loading ? "Carregando notas de entrada..." : "Nenhuma nota de entrada encontrada"}
         emptyDescription={
           temFiltro
             ? "Ajuste os filtros ou o período para localizar outras notas fiscais."
             : "Registre a primeira nota fiscal para gerar lotes rastreáveis no estoque."
         }
         emptyAction={
+          !loading &&
           !temFiltro && (
             <SfarButton
               variant="primary"
@@ -396,22 +403,29 @@ function NotasEntradaManager() {
             </SfarButton>
           )
         }
+        footerText={`${notas.length} nota(s) fiscal(is) listada(s)`}
       />
 
       {(detalhe || loadingDetalhe) && (
-        <div className={ui.modalBackdrop} role="dialog" aria-modal="true" aria-label="Detalhes da Nota Fiscal">
-          <div className={ui.modalCard} style={{ maxWidth: 860, width: "94vw" }}>
+        <div
+          className={ui.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Detalhes da Nota Fiscal"
+        >
+          <div className={ui.modalDialog} style={{ maxWidth: 860, width: "94vw" }}>
             <div className={ui.modalHeader}>
-              <h2 className={ui.modalTitle}>
+              <div className={ui.modalTitleWrap}>
                 <SfarIcon name="fileInvoice" size={18} />
-                <span>
+                <h2 className={ui.modalTitle}>
                   {detalhe ? `Nota Fiscal ${detalhe.numeroNotaFiscal}` : "Carregando nota fiscal..."}
-                </span>
-              </h2>
+                </h2>
+              </div>
               <button
                 type="button"
-                className={ui.modalClose}
+                className={ui.modalCloseBtn}
                 onClick={() => setDetalhe(null)}
+                disabled={uploadingNotaId !== null}
                 aria-label="Fechar detalhes"
               >
                 <SfarIcon name="close" size={16} />
@@ -419,44 +433,44 @@ function NotasEntradaManager() {
             </div>
 
             <div className={ui.modalBody}>
-              {loadingDetalhe && <p className={ui.confirmText}>Carregando itens e lotes...</p>}
+              {loadingDetalhe && <p style={{ margin: 0 }}>Carregando itens e lotes...</p>}
               {!loadingDetalhe && detalhe && (
                 <>
                   <div className={ui.formGrid} style={{ marginBottom: 18 }}>
                     <div>
-                      <div className={ui.fieldLabel}>Fornecedor</div>
+                      <div className={ui.formLabel}>Fornecedor</div>
                       <div>{detalhe.fornecedorNome}</div>
                     </div>
                     <div>
-                      <div className={ui.fieldLabel}>Valor Total</div>
+                      <div className={ui.formLabel}>Valor Total</div>
                       <div style={{ fontWeight: 700 }}>{formatCurrencyBRL(detalhe.valorTotal)}</div>
                     </div>
                     <div>
-                      <div className={ui.fieldLabel}>Emissão / Entrada</div>
+                      <div className={ui.formLabel}>Emissão / Entrada</div>
                       <div>
                         {formatDateBr(detalhe.dataEmissao)} · {formatDateBr(detalhe.dataRecebimento)}
                       </div>
                     </div>
                     <div>
-                      <div className={ui.fieldLabel}>Registrado por</div>
+                      <div className={ui.formLabel}>Registrado por</div>
                       <div>
                         {detalhe.farmaceuticoNome} ({detalhe.farmaceuticoCrf}) ·{" "}
                         {formatDateTimeBr(detalhe.criadoEm)}
                       </div>
                     </div>
                     <div>
-                      <div className={ui.fieldLabel}>Ateste Técnico</div>
+                      <div className={ui.formLabel}>Ateste Técnico</div>
                       <div>{detalhe.atesteTecnico}</div>
                     </div>
                     <div>
-                      <div className={ui.fieldLabel}>Processo Vinculado</div>
+                      <div className={ui.formLabel}>Processo Vinculado</div>
                       <div>{detalhe.processoVinculado || "—"}</div>
                     </div>
                   </div>
 
                   {detalhe.observacao && (
                     <div style={{ marginBottom: 16 }}>
-                      <div className={ui.fieldLabel}>Observações</div>
+                      <div className={ui.formLabel}>Observações</div>
                       <div>{detalhe.observacao}</div>
                     </div>
                   )}
@@ -534,13 +548,18 @@ function NotasEntradaManager() {
                   <SfarButton
                     variant="secondary"
                     icon="plus"
+                    disabled={uploadingNotaId !== null}
                     onClick={() => iniciarAnexoPdf(detalhe.id)}
                   >
-                    Anexar PDF
+                    {uploadingNotaId === detalhe.id ? "Anexando..." : "Anexar PDF"}
                   </SfarButton>
                 )
               )}
-              <SfarButton variant="primary" onClick={() => setDetalhe(null)}>
+              <SfarButton
+                variant="primary"
+                disabled={uploadingNotaId !== null}
+                onClick={() => setDetalhe(null)}
+              >
                 Fechar
               </SfarButton>
             </div>
@@ -554,6 +573,11 @@ function NotasEntradaManager() {
         fileName={pdfModal.nome}
         loadPdfBlob={loadPdfBlob}
         onClose={() => setPdfModal({ open: false, notaId: null, titulo: "", nome: "" })}
+      />
+
+      <EntradaAvulsaModal
+        open={avulsaOpen}
+        onClose={() => setAvulsaOpen(false)}
       />
     </>
   );

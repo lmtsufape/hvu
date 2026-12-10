@@ -31,6 +31,8 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Defina KEYCLOAK_ADMIN_PASSWORD}
       SFAR_STORAGE_NF_DIR: /var/lib/hvu/sfar/notas-fiscais
       SFAR_SCHEDULER_ENABLED: "true"
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 10MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 12MB
     volumes:
       - hvu-uploads:/app/uploads
       - sfar_nf_pdfs:/var/lib/hvu/sfar/notas-fiscais

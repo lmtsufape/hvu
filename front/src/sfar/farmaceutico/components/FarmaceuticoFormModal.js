@@ -130,15 +130,17 @@ function FarmaceuticoFormModal({ open, farmaceuticoId, onClose, onSaved }) {
       aria-modal="true"
       aria-label={isEditing ? "Editar Farmacêutico" : "Novo Farmacêutico"}
     >
-      <div className={ui.modalCard}>
+      <div className={ui.modalDialog}>
         <div className={ui.modalHeader}>
-          <h2 className={ui.modalTitle}>
+          <div className={ui.modalTitleWrap}>
             <SfarIcon name="doctor" size={18} />
-            <span>{isEditing ? "Editar Farmacêutico" : "Novo Farmacêutico"}</span>
-          </h2>
+            <h2 className={ui.modalTitle}>
+              {isEditing ? "Editar Farmacêutico" : "Novo Farmacêutico"}
+            </h2>
+          </div>
           <button
             type="button"
-            className={ui.modalClose}
+            className={ui.modalCloseBtn}
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Fechar modal"
@@ -150,51 +152,51 @@ function FarmaceuticoFormModal({ open, farmaceuticoId, onClose, onSaved }) {
         <form onSubmit={handleSubmit} noValidate>
           <div className={ui.modalBody}>
             {loadingDetalhe ? (
-              <p className={ui.confirmText}>Carregando dados do farmacêutico...</p>
+              <p style={{ margin: 0 }}>Carregando dados do farmacêutico...</p>
             ) : (
               <div className={ui.formGrid}>
-                <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
-                  <label className={ui.fieldLabel} htmlFor="farma-nome">
-                    Nome completo *
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+                  <label className={ui.formLabel} htmlFor="farma-nome">
+                    Nome completo <span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="farma-nome"
                     type="text"
-                    className={`${ui.input} ${errors.nome ? ui.inputError : ""}`}
+                    className={`${ui.formControl} ${errors.nome ? ui.formControlError : ""}`}
                     placeholder="Ex.: Dra. Maria Oliveira"
                     value={form.nome}
                     onChange={(e) => handleFieldChange("nome", e.target.value)}
                     maxLength={255}
                     disabled={isSubmitting}
                   />
-                  {errors.nome && <span className={ui.errorMessage}>{errors.nome}</span>}
+                  {errors.nome && <span className={ui.formErrorText}>{errors.nome}</span>}
                 </div>
 
-                <div className={ui.fieldGroup}>
-                  <label className={ui.fieldLabel} htmlFor="farma-crf">
-                    Registro CRF *
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="farma-crf">
+                    Registro CRF <span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="farma-crf"
                     type="text"
-                    className={`${ui.input} ${errors.crf ? ui.inputError : ""}`}
+                    className={`${ui.formControl} ${errors.crf ? ui.formControlError : ""}`}
                     placeholder="Ex.: CRF-PE 12345"
                     value={form.crf}
                     onChange={(e) => handleFieldChange("crf", e.target.value)}
                     maxLength={30}
                     disabled={isSubmitting}
                   />
-                  {errors.crf && <span className={ui.errorMessage}>{errors.crf}</span>}
+                  {errors.crf && <span className={ui.formErrorText}>{errors.crf}</span>}
                 </div>
 
-                <div className={ui.fieldGroup}>
-                  <label className={ui.fieldLabel} htmlFor="farma-telefone">
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="farma-telefone">
                     Telefone
                   </label>
                   <input
                     id="farma-telefone"
                     type="text"
-                    className={ui.input}
+                    className={ui.formControl}
                     placeholder="(87) 99999-0000"
                     value={form.telefone}
                     onChange={(e) => handleFieldChange("telefone", e.target.value)}
@@ -203,49 +205,49 @@ function FarmaceuticoFormModal({ open, farmaceuticoId, onClose, onSaved }) {
                   />
                 </div>
 
-                <div className={`${ui.fieldGroup} ${ui.fieldGroupFull}`}>
-                  <label className={ui.fieldLabel} htmlFor="farma-email">
-                    E-mail institucional *
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+                  <label className={ui.formLabel} htmlFor="farma-email">
+                    E-mail institucional <span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="farma-email"
                     type="email"
-                    className={`${ui.input} ${errors.email ? ui.inputError : ""}`}
+                    className={`${ui.formControl} ${errors.email ? ui.formControlError : ""}`}
                     placeholder="nome@ufape.edu.br"
                     value={form.email}
                     onChange={(e) => handleFieldChange("email", e.target.value)}
                     maxLength={255}
                     disabled={isSubmitting}
                   />
-                  {errors.email && <span className={ui.errorMessage}>{errors.email}</span>}
+                  {errors.email && <span className={ui.formErrorText}>{errors.email}</span>}
                 </div>
 
-                <div className={ui.fieldGroup}>
-                  <label className={ui.fieldLabel} htmlFor="farma-cpf">
-                    CPF {!isEditing ? "*" : "(somente leitura)"}
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="farma-cpf">
+                    CPF {!isEditing ? <span className={ui.requiredMark}>*</span> : "(somente leitura)"}
                   </label>
                   <input
                     id="farma-cpf"
                     type="text"
-                    className={`${ui.input} ${errors.cpf ? ui.inputError : ""}`}
+                    className={`${ui.formControl} ${errors.cpf ? ui.formControlError : ""}`}
                     placeholder="000.000.000-00"
                     value={form.cpf}
                     onChange={(e) => handleFieldChange("cpf", e.target.value)}
                     maxLength={20}
                     disabled={isSubmitting || isEditing}
                   />
-                  {errors.cpf && <span className={ui.errorMessage}>{errors.cpf}</span>}
+                  {errors.cpf && <span className={ui.formErrorText}>{errors.cpf}</span>}
                 </div>
 
                 {!isEditing && (
-                  <div className={ui.fieldGroup}>
-                    <label className={ui.fieldLabel} htmlFor="farma-senha">
-                      Senha inicial *
+                  <div className={ui.formGroup}>
+                    <label className={ui.formLabel} htmlFor="farma-senha">
+                      Senha inicial <span className={ui.requiredMark}>*</span>
                     </label>
                     <input
                       id="farma-senha"
                       type="password"
-                      className={`${ui.input} ${errors.senha ? ui.inputError : ""}`}
+                      className={`${ui.formControl} ${errors.senha ? ui.formControlError : ""}`}
                       placeholder="Mínimo de 6 caracteres"
                       value={form.senha}
                       onChange={(e) => handleFieldChange("senha", e.target.value)}
@@ -253,7 +255,7 @@ function FarmaceuticoFormModal({ open, farmaceuticoId, onClose, onSaved }) {
                       disabled={isSubmitting}
                     />
                     {errors.senha && (
-                      <span className={ui.errorMessage}>{errors.senha}</span>
+                      <span className={ui.formErrorText}>{errors.senha}</span>
                     )}
                   </div>
                 )}

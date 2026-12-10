@@ -3,7 +3,13 @@ import { toast } from "react-toastify";
 import SfarIcon from "./SfarIcon";
 import { SfarButton, sfarUiStyles as ui } from "./SfarUi";
 
-function PdfViewerModal({ open, title = "Nota Fiscal (PDF)", fileName = "nota-fiscal.pdf", loadPdfBlob, onClose }) {
+function PdfViewerModal({
+  open,
+  title = "Nota Fiscal (PDF)",
+  fileName = "nota-fiscal.pdf",
+  loadPdfBlob,
+  onClose,
+}) {
   const [blobUrl, setBlobUrl] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -24,7 +30,7 @@ function PdfViewerModal({ open, title = "Nota Fiscal (PDF)", fileName = "nota-fi
         if (!active) return;
         currentUrl = window.URL.createObjectURL(blob);
         setBlobUrl(currentUrl);
-      } catch (error) {
+      } catch {
         if (!active) return;
         const msg = "Não foi possível carregar o PDF da nota fiscal.";
         setErrorMessage(msg);
@@ -59,15 +65,15 @@ function PdfViewerModal({ open, title = "Nota Fiscal (PDF)", fileName = "nota-fi
 
   return (
     <div className={ui.modalBackdrop} role="dialog" aria-modal="true" aria-label={title}>
-      <div className={ui.modalCard} style={{ maxWidth: 960, width: "95vw" }}>
+      <div className={ui.modalDialog} style={{ maxWidth: 960, width: "95vw" }}>
         <div className={ui.modalHeader}>
-          <h2 className={ui.modalTitle}>
+          <div className={ui.modalTitleWrap}>
             <SfarIcon name="filePdf" size={18} />
-            <span>{title}</span>
-          </h2>
+            <h2 className={ui.modalTitle}>{title}</h2>
+          </div>
           <button
             type="button"
-            className={ui.modalClose}
+            className={ui.modalCloseBtn}
             onClick={onClose}
             aria-label="Fechar visualizador de PDF"
           >
@@ -76,8 +82,12 @@ function PdfViewerModal({ open, title = "Nota Fiscal (PDF)", fileName = "nota-fi
         </div>
 
         <div className={ui.modalBody} style={{ padding: 16 }}>
-          {loading && <p className={ui.confirmText}>Carregando documento PDF...</p>}
-          {!loading && errorMessage && <p className={ui.errorMessage}>{errorMessage}</p>}
+          {loading && <p style={{ margin: 0 }}>Carregando documento PDF...</p>}
+          {!loading && errorMessage && (
+            <p className={ui.formErrorText} style={{ margin: 0 }}>
+              {errorMessage}
+            </p>
+          )}
           {!loading && !errorMessage && blobUrl && (
             <iframe
               src={blobUrl}
