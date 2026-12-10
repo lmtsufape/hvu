@@ -10,7 +10,8 @@ import moment from 'moment';
 import { createFicha } from '../../../../services/fichaService';
 import { getCurrentUsuario } from '../../../../services/userService';
 
-function ReabilitacaoIntegrativaSteps() {
+function ReabilitacaoIntegrativaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const [step, setStep] = useState(1);
   const [userId, setUserId] = useState(null);
   const [roles, setRoles] = useState([]);
@@ -23,8 +24,8 @@ function ReabilitacaoIntegrativaSteps() {
   const prevStep = () => setStep(step - 1);
   const [consultaId, setConsultaId] = useState(null);
   const router = useRouter();
-  const [agendamentoId, setAgendamentoId] = useState(null);
-       
+  const [animalId, setAnimalId] = useState(null);
+
 
   const [formData, setFormData] = useState({
 
@@ -71,7 +72,7 @@ function ReabilitacaoIntegrativaSteps() {
       primeiraOcorrencia: "",
       evolucao: "",
     },
-    
+
     medicacaoAdministrada: "",
 
     //pate 2
@@ -168,7 +169,7 @@ function ReabilitacaoIntegrativaSteps() {
 
   });
 
-    // Carrega os dados do formulário do localStorage 
+    // Carrega os dados do formulário do localStorage
   useEffect(() => {
       if (typeof window !== 'undefined') {
           const savedFormData = localStorage.getItem("fichaReabilitacaoFormData");
@@ -176,28 +177,27 @@ function ReabilitacaoIntegrativaSteps() {
               setFormData(JSON.parse(savedFormData));
           }
       }
-  }, []); 
+  }, []);
 
-  // Salva os dados do formulário no localStorage 
+  // Salva os dados do formulário no localStorage
   useEffect(() => {
       if (typeof window !== 'undefined') {
           localStorage.setItem("fichaReabilitacaoFormData", JSON.stringify(formData));
       }
-  }, [formData]); 
+  }, [formData]);
 
   // Obtém o ID da ficha da URL
   useEffect(() => {
     if (router.isReady) {
-        const id = router.query.fichaId;
-        const aId = router.query.agendamentoId; 
+        const id = fichaIdProp;
         if (id) {
           setConsultaId(id);
         }
         if (aId) {
-            setAgendamentoId(aId); 
-        } 
+            setAnimalId(animalIdProp);
+        }
       }
-  }, [router.isReady, router.query.fichaId]);
+  }, [router.isReady, fichaIdProp]);
 
   useEffect(() => {
       if (typeof window !== 'undefined') {
@@ -216,7 +216,7 @@ function ReabilitacaoIntegrativaSteps() {
           } catch (error) {
               console.error('Erro ao buscar usuário:', error);
           } finally {
-              setLoading(false); 
+              setLoading(false);
           }
       };
       fetchData();
@@ -227,11 +227,11 @@ function ReabilitacaoIntegrativaSteps() {
           const medicoFromQuery = router.query.medico;
           if (medicoFromQuery) {
             const nomeMedico = decodeURIComponent(medicoFromQuery);
-  
+
             // ATUALIZA o formData com o nome do médico vindo da URL.
             setFormData(prevData => ({
               ...prevData,
-              medicosResponsaveis: nomeMedico 
+              medicosResponsaveis: nomeMedico
             }));
           }
         }
@@ -247,7 +247,7 @@ function ReabilitacaoIntegrativaSteps() {
               <h3 className={styles.message}>Acesso negado: Você não tem permissão para acessar esta página.</h3>
           </div>
       );
-  }    
+  }
 
   if (!token) {
       return (
@@ -259,7 +259,7 @@ function ReabilitacaoIntegrativaSteps() {
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-  
+
     // Verifica se o campo é aninhado (ex.: historicoClinico.ortopedico)
     if (name.includes(".")) {
       const [parent, child] = name.split(".");
@@ -291,7 +291,7 @@ function ReabilitacaoIntegrativaSteps() {
             // remove o valor
             updatedPreferencias = updatedPreferencias.filter(item => item !== value);
     }
-    
+
     // atualiza o formData chamando handleChange com o array novo
     handleChange({
         target: {
@@ -315,8 +315,8 @@ const handlePrincipiosChange = (event) => {
       // remove o valor
       updatedPrincipios = updatedPrincipios.filter(item => item !== value);
   }
-  
-  
+
+
   // atualiza o formData chamando handleChange com o array novo
   handleChange({
       target: {
@@ -338,28 +338,28 @@ const handleSelectChange = (e, index) => {
     };
   });
 }
-  
+
 
   const handleRadioAninhado = (e) => {
     const { name, value } = e.target;
     const nameParts = name.split('.'); // Divida o nome para obter o caminho
     const newFormData = { ...formData };
-  
+
     let temp = newFormData;
     for (let i = 0; i < nameParts.length - 1; i++) {
       temp = temp[nameParts[i]] = temp[nameParts[i]] || {}; // Navega na estrutura
     }
     temp[nameParts[nameParts.length - 1]] = value; // Atualiza o valor no caminho final
-  
+
     setFormData(newFormData);
   };
 
   const handleSubmit = async (nomeDoMedicoResponsavel) => {
     const finalFormData = { ...formData, medicosResponsaveis: nomeDoMedicoResponsavel };
     setShowErrorAlert(false);
-    const dataFormatada = moment().format("YYYY-MM-DDTHH:mm:ss"); 
+    const dataFormatada = moment().format("YYYY-MM-DDTHH:mm:ss");
     const fichaData = {
-        nome: "Ficha de Reabilitação Integrativa",  
+        nome: "Ficha de Reabilitação Integrativa",
         conteudo:{
             numeroProntuario: formData.numeroProntuario,
             peso: formData.peso,
@@ -373,7 +373,7 @@ const handleSelectChange = (e, index) => {
 
             queixaPrincipal2: formData.queixaPrincipal2,
             medicacaoAdministrada: formData.medicacaoAdministrada,
-           
+
            //part2
             sistemaDigestorio:formData.sistemaDigestorio,
             sistemaCardiorespiratorio:formData.sistemaCardiorespiratorio,
@@ -383,7 +383,7 @@ const handleSelectChange = (e, index) => {
             sistemaTegumentarAnexos:formData.sistemaTegumentarAnexos,
             sistemaVisual: formData.sistemaVisual,
             manejosGerais:formData.manejosGerais,
-            
+
 
 
             //part3
@@ -404,12 +404,10 @@ const handleSelectChange = (e, index) => {
         principios:formData.principios,
         constituicaoCorporal:formData.constituicaoCorporal,
         preferencias:formData.preferencias,
-            
+
         },
         dataHora: dataFormatada,
-         agendamento: {
-                id: Number(agendamentoId)
-            }
+         animalId: Number(animalId)
     };
 
     try {
@@ -419,7 +417,7 @@ const handleSelectChange = (e, index) => {
         setShowAlert(true);
     } catch (error) {
         console.error("Erro ao criar ficha:", error);
-        
+
             const isDataIntegrityError = error?.response?.data?.error === "Erro de integridade de dados" || error?.response?.data?.message?.includes("violates foreign key constraint");
                 if (error?.response?.data?.message && !isDataIntegrityError) {
                     setErrorMessage(error?.response?.data?.message);
@@ -440,9 +438,9 @@ const handleSelectChange = (e, index) => {
     switch(step) {
       case 1:
         return (
-          <Reabilitacao 
-            formData={formData} 
-            handleChange={handleChange} 
+          <Reabilitacao
+            formData={formData}
+            handleChange={handleChange}
             nextStep={nextStep}
             cleanLocalStorage={cleanLocalStorage}
           />
@@ -450,8 +448,8 @@ const handleSelectChange = (e, index) => {
       case 2:
           return (
               <Reabilitacao2
-              formData={formData} 
-              handleChange={handleChange} 
+              formData={formData}
+              handleChange={handleChange}
               nextStep={nextStep}
               prevStep={prevStep}
               />
@@ -461,21 +459,21 @@ const handleSelectChange = (e, index) => {
         <>
         {showAlert && consultaId &&
         <div className={styles.alert}>
-          <Alert message="Ficha criada com sucesso!" 
+          <Alert message="Ficha criada com sucesso!"
           show={showAlert} url={`/createConsulta/${consultaId}`} />
         </div>}
-        {showErrorAlert && 
+        {showErrorAlert &&
         <div className={styles.alert}>
-          <ErrorAlert message={"Erro ao criar ficha"} 
+          <ErrorAlert message={"Erro ao criar ficha"}
           show={showErrorAlert} />
         </div>}
 
           <Reabilitacao3
-          formData={formData} 
+          formData={formData}
           handlePreferenciasChange={handlePreferenciasChange}
           handlePrincipiosChange={handlePrincipiosChange}
           handleChange={handleChange}
-          handleRadioAninhado={handleRadioAninhado} 
+          handleRadioAninhado={handleRadioAninhado}
           handleSubmit={handleSubmit}
           prevStep={prevStep}
           handleSelectChange={handleSelectChange}

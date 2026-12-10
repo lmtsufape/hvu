@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import styles from "./index.module.css";
 import SearchBar from '../SearchBar';
-import { getAnimaisPorOrigem } from '../../../services/animalService'; // Ajuste o caminho se necessário
+import { getPacientes } from '../../../services/animalService';
 import VoltarButton from '../VoltarButton';
 
 function PacientesByMedico() {
@@ -33,8 +33,7 @@ function PacientesByMedico() {
         const fetchData = async () => {
             try {
                 setLoading(true);
-                // Envia a enum 'HVU' como parâmetro de origem
-                const animaisData = await getAnimaisPorOrigem("HVU");
+                const animaisData = await getPacientes({ origem: "HVU" });
                 setAnimais(animaisData || []);
                 setErro("");
             } catch (error) {
@@ -82,10 +81,21 @@ function PacientesByMedico() {
         setSearchTerm(term);
     };
 
-    // Filtra diretamente pelas propriedades simples do record (nome)
-    const filteredAnimais = animais.filter((item) =>
-        item.nome?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const normalizarTexto = (texto) =>
+        (texto || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase();
+
+    const filteredAnimais = animais.filter((item) => {
+        const term = normalizarTexto(searchTerm.trim());
+        if (!term) return true;
+        return (
+            normalizarTexto(item.animalNome).includes(term) ||
+            normalizarTexto(item.racaNome).includes(term) ||
+            normalizarTexto(item.especieNome).includes(term)
+        );
+    });
 
     const handleAnimalClick = (animalId) => {
         router.push(`/getAnimalByIdByMedico/${animalId}`);
@@ -97,7 +107,7 @@ function PacientesByMedico() {
             <h1>Pacientes</h1>
             <div className={styles.navbar}>
                 <SearchBar
-                    placeholder={"Buscar paciente"}
+                    placeholder={"Buscar paciente, raça ou espécie"}
                     onSearchChange={handleSearchChange}
                 />
             </div>
@@ -107,19 +117,23 @@ function PacientesByMedico() {
             ) : (
                 <ul className={styles.lista}>
                     {filteredAnimais.map((item) => (
-                        <li key={item.id} className={styles.info_box}>
+                        <li key={item.animalId} className={styles.info_box}>
                             <div className={styles.info}>
                                 <h6>Paciente</h6>
-                                <p>{item.nome}</p>
+                                <p>{item.animalNome || "Não informado"}</p>
+                            </div>
+                            <div className={styles.info}>
+                                <h6>Espécie</h6>
+                                <p>{item.especieNome || "Não especificado"}</p>
                             </div>
                             <div className={styles.info}>
                                 <h6>Raça</h6>
-                                <p>{item.raca}</p>
+                                <p>{item.racaNome || "Não especificado"}</p>
                             </div>
                             <div className={styles.button_box}>
                                 <button
                                     className={styles.acessar_button}
-                                    onClick={() => handleAnimalClick(item.id)}
+                                    onClick={() => handleAnimalClick(item.animalId)}
                                 >
                                     Visualizar
                                 </button>

@@ -36,9 +36,12 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-function OrtopedicaSteps() {
+function OrtopedicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo, animalId: queryAnimalId, fichaId: queryFichaId, agendamentoId: queryAgendamentoId, consultaId: queryConsultaId } = router.query;
+  const queryAnimalId = animalIdProp;
+  const queryFichaId = fichaIdProp;
+  const queryConsultaId = undefined;
 
   const [step, setStep] = useState(1);
   const [roles, setRoles] = useState([]);
@@ -51,7 +54,6 @@ function OrtopedicaSteps() {
   const [consultaId, setConsultaId] = useState(null);
   const [fichaId, setFichaId] = useState(null);
   const [animalId, setAnimalId] = useState(null);
-  const [agendamentoId, setAgendamentoId] = useState(null);
   const [data, setData] = useState("");
   const [isReadOnly, setIsReadOnly] = useState(false);
 
@@ -252,10 +254,9 @@ function OrtopedicaSteps() {
     if (router.isReady) {
       if (queryConsultaId) setConsultaId(queryConsultaId);
       if (queryFichaId) setFichaId(queryFichaId);
-      if (queryAgendamentoId) setAgendamentoId(queryAgendamentoId);
       if (queryAnimalId) setAnimalId(queryAnimalId);
     }
-  }, [router.isReady, queryConsultaId, queryFichaId, queryAgendamentoId, queryAnimalId]);
+  }, [router.isReady, queryConsultaId, queryFichaId, queryAnimalId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -267,6 +268,7 @@ function OrtopedicaSteps() {
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchUserData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -282,7 +284,7 @@ function OrtopedicaSteps() {
       }
     };
     fetchUserData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -320,7 +322,7 @@ function OrtopedicaSteps() {
           setFormData(parsedConteudo);
         }
         setData(formDataResponse?.dataHora);
-        if (formDataResponse?.medico) setMedicoLogado(formDataResponse.medico);
+        setMedicoLogado(formDataResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {
@@ -466,9 +468,8 @@ function OrtopedicaSteps() {
   const handleSubmit = async () => {
     setShowErrorAlert(false);
 
-    const currentModo = modo || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('modo'));
-    const currentFichaId = fichaId || queryFichaId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fichaId'));
-    const currentAgendamentoId = agendamentoId || queryAgendamentoId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('agendamentoId'));
+    const currentModo = modo;
+    const currentFichaId = fichaId || queryFichaId;
 
     const dataFormatada = moment(data).isValid() 
       ? moment(data).format("YYYY-MM-DDTHH:mm:ss") 
@@ -534,8 +535,7 @@ function OrtopedicaSteps() {
         medicosResponsaveis: formData.medicosResponsaveis,
       },
       dataHora: dataFormatada,
-      agendamento: { id: Number(currentAgendamentoId) },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

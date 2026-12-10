@@ -31,17 +31,20 @@
 .info_box {
     width: 1200px;
     height: 139px;
+    padding: 0 32px;
+    box-sizing: border-box;
     border-radius: 10px;
     border: 0.5px solid #B1B1B1;
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     align-items: center;
-
+    gap: 16px;
 }
 
 .info {
-    width: 384px;
-    height: 59px;
+    flex: 1;
+    min-width: 0;
+    min-height: 59px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -68,12 +71,13 @@
 }
 
 .button_box {
-    width: 384px;
+    width: auto;
+    flex-shrink: 0;
     height: 44px;
     display: flex;
     gap: 24px;
     align-items: center;
-    justify-content: right;
+    justify-content: flex-end;
 }
 
 .acessar_button {

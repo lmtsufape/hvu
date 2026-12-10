@@ -10,7 +10,8 @@ import moment from 'moment';
 import { createFicha } from '../../../../services/fichaService';
 import { getCurrentUsuario } from '../../../../services/userService';
 
-function OrtopedicaSteps() {
+function OrtopedicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const [step, setStep] = useState(1);
   const [userId, setUserId] = useState(null);
   const [roles, setRoles] = useState([]);
@@ -25,7 +26,7 @@ function OrtopedicaSteps() {
   const [ladosVisiveisGrupoExame, setLadosVisiveisGrupoExame] = useState({});
   const [consultaId, setConsultaId] = useState(null);
   const router = useRouter();
-  const [agendamentoId, setAgendamentoId] = useState(null);
+  const [animalId, setAnimalId] = useState(null);
 
   const [formData, setFormData] = useState({
 
@@ -225,16 +226,15 @@ function OrtopedicaSteps() {
   // Obtém o ID da ficha da URL
   useEffect(() => {
     if (router.isReady) {
-        const id = router.query.fichaId;
-        const aId = router.query.agendamentoId; // Obtém o ID do agendamento da URL
+        const id = fichaIdProp;
         if (id) {
           setConsultaId(id);
         }
         if (aId) {
-          setAgendamentoId(aId); // Define o ID do agendamento
+          setAnimalId(animalIdProp);
         }
     }
-  }, [router.isReady, router.query.fichaId]);
+  }, [router.isReady, fichaIdProp]);
 
   useEffect(() => {
       if (typeof window !== 'undefined') {
@@ -440,9 +440,7 @@ function OrtopedicaSteps() {
             medicosResponsaveis: formData.medicosResponsaveis,
         },
         dataHora: dataFormatada,
-        agendamento: {
-                id: Number(agendamentoId)
-            }
+        animalId: Number(animalId)
     };
 
     try {

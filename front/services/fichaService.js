@@ -1,28 +1,29 @@
 import api from '../common/http-common-back';
 
-function resolveAnimalId(ficha) {
-    if (ficha?.animal?.id != null) {
-        return Number(ficha.animal.id);
+export function normalizeFichaPayload(ficha) {
+    if (!ficha || typeof ficha !== 'object') {
+        throw new Error("Dados da ficha não informados.");
     }
 
-    if (ficha?.animalId != null) {
-        return Number(ficha.animalId);
+    if (Object.prototype.hasOwnProperty.call(ficha, 'animal')
+        || Object.prototype.hasOwnProperty.call(ficha, 'agendamento')) {
+        throw new Error("A ficha deve utilizar apenas animalId.");
     }
 
-    if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        const queryAnimalId = params.get('animalId');
-        if (queryAnimalId) {
-            return Number(queryAnimalId);
-        }
-
-        const storedAnimalId = localStorage.getItem('animalId');
-        if (storedAnimalId) {
-            return Number(storedAnimalId);
-        }
+    const rawAnimalId = ficha.animalId;
+    const animalId = Number(rawAnimalId);
+    if (rawAnimalId == null || !Number.isInteger(animalId) || animalId <= 0) {
+        throw new Error("ID do animal é obrigatório e deve ser um número positivo.");
     }
 
-    return null;
+    const payload = {
+        nome: ficha.nome,
+        conteudo: ficha.conteudo,
+        dataHora: ficha.dataHora,
+        animalId
+    };
+
+    return payload;
 }
 
 export async function getAllFichas() {
@@ -36,14 +37,8 @@ export async function getAllFichas() {
 
 export async function createFicha(ficha) {
     try {
-        const normalizedFicha = { ...ficha };
-        const animalId = resolveAnimalId(normalizedFicha);
-
-        if (animalId && !normalizedFicha.animal?.id) {
-            normalizedFicha.animal = { id: animalId };
-        }
-
-        const response = await api.post('/ficha', normalizedFicha);
+        const payload = normalizeFichaPayload(ficha);
+        const response = await api.post('/ficha', payload);
         return response.data;
     } catch (error) {
         throw error;
@@ -75,7 +70,11 @@ export async function getFichasByAnimalId(animalId) {
 
 export async function updateFicha(formData, fichaId) {
     try {
-        const response = await api.patch(`/ficha/${fichaId}`, formData);
+        if (!Number.isInteger(Number(fichaId)) || Number(fichaId) <= 0) {
+            throw new Error("ID da ficha inválido para atualização.");
+        }
+        const payload = normalizeFichaPayload(formData);
+        const response = await api.patch(`/ficha/${fichaId}`, payload);
         return response.data;
     } catch (error) {
         throw error;

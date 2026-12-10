@@ -1,18 +1,15 @@
 package br.edu.ufape.hvu;
 
 import br.edu.ufape.hvu.controller.dto.response.FichaResponse;
-import br.edu.ufape.hvu.model.Agendamento;
+import br.edu.ufape.hvu.facade.Facade;
 import br.edu.ufape.hvu.model.Animal;
 import br.edu.ufape.hvu.model.Ficha;
 import br.edu.ufape.hvu.model.Medico;
-import br.edu.ufape.hvu.model.Vaga;
 import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 import br.edu.ufape.hvu.model.enums.TipoAnimal;
-import br.edu.ufape.hvu.repository.AgendamentoRepository;
 import br.edu.ufape.hvu.repository.AnimalRepository;
 import br.edu.ufape.hvu.repository.FichaRepository;
 import br.edu.ufape.hvu.repository.MedicoRepository;
-import br.edu.ufape.hvu.repository.VagaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +23,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -52,35 +50,26 @@ class FichaResponseIntegrationTest {
     private AnimalRepository animalRepository;
 
     @Autowired
-    private AgendamentoRepository agendamentoRepository;
-
-    @Autowired
-    private VagaRepository vagaRepository;
-
-    @Autowired
     private MedicoRepository medicoRepository;
 
     @Autowired
     private FichaRepository fichaRepository;
 
+    @Autowired
+    private Facade facade;
+
     @BeforeEach
     void limparBanco() {
         fichaRepository.deleteAll();
-        vagaRepository.deleteAll();
-        agendamentoRepository.deleteAll();
         animalRepository.deleteAll();
         medicoRepository.deleteAll();
     }
 
     @Test
     @Transactional
-    void fichaResponseDistingueMedicoCriadorDoMedicoResponsavel() {
+    void fichaResponseRetornaMedicoEAnimalId() {
         Medico criador = criarMedico("Criador", "criador@example.com", "criador-user");
-        Medico responsavel = criarMedico("Responsavel", "responsavel@example.com", "responsavel-user");
-
         Animal animal = criarAnimal();
-        Agendamento agendamento = criarAgendamento(animal);
-        criarVaga(responsavel, agendamento);
 
         Ficha ficha = new Ficha();
         ficha.setNome("Ficha Clínica Médica");
@@ -88,13 +77,16 @@ class FichaResponseIntegrationTest {
         ficha.setDataHora(LocalDateTime.now());
         ficha.setAnimal(animal);
         ficha.setMedico(criador);
-        ficha.setAgendamento(agendamento);
         fichaRepository.save(ficha);
 
         FichaResponse response = new FichaResponse(ficha);
 
         assertEquals("Criador", response.getMedico().getNome());
-        assertEquals("Responsavel", response.getMedicoResponsavel().getNome());
+        assertEquals(animal.getId(), response.getAnimalId());
+
+        FichaResponse batchedResponse = facade.toFichaResponses(List.of(ficha)).get(0);
+        assertEquals("Criador", batchedResponse.getMedico().getNome());
+        assertEquals(animal.getId(), batchedResponse.getAnimalId());
     }
 
     private Medico criarMedico(String nome, String email, String userId) {
@@ -116,19 +108,4 @@ class FichaResponseIntegrationTest {
         return animalRepository.save(animal);
     }
 
-    private Agendamento criarAgendamento(Animal animal) {
-        Agendamento agendamento = new Agendamento();
-        agendamento.setAnimal(animal);
-        agendamento.setDataVaga(LocalDateTime.now());
-        return agendamentoRepository.save(agendamento);
-    }
-
-    private Vaga criarVaga(Medico medicoResponsavel, Agendamento agendamento) {
-        Vaga vaga = new Vaga();
-        vaga.setMedico(medicoResponsavel);
-        vaga.setAgendamento(agendamento);
-        vaga.setStatus("Disponivel");
-        vaga.setDataHora(LocalDateTime.now());
-        return vagaRepository.save(vaga);
-    }
 }

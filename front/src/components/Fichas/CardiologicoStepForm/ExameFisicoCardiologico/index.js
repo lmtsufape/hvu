@@ -29,7 +29,6 @@ function AtendimentoCardiologico({
   const [tutor, setTutor] = useState({ nome: '' });
   const router = useRouter();
   const { id } = router.query;
-  const [agendamentoId, setAgendamentoId] = useState(null);
 
   useEffect(() => {
     if (id) {

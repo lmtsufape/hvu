@@ -10,6 +10,7 @@ import br.edu.ufape.hvu.controller.dto.auth.TokenResponse;
 import br.edu.ufape.hvu.controller.dto.request.*;
 import br.edu.ufape.hvu.controller.dto.response.ContadorProntuarioResponse;
 import br.edu.ufape.hvu.controller.dto.response.FichaDetailResponse;
+import br.edu.ufape.hvu.controller.dto.response.FichaResponse;
 import br.edu.ufape.hvu.controller.dto.response.TutorEAnimalPorOrigemFlatResponse;
 import br.edu.ufape.hvu.exception.OrigemAnimalInvalidaException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
@@ -18,6 +19,8 @@ import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.model.enums.TipoAnimal;
 import br.edu.ufape.hvu.model.enums.TipoServico;
 import br.edu.ufape.hvu.repository.AgendamentoRepository;
+import br.edu.ufape.hvu.repository.MedicoRepository;
+import br.edu.ufape.hvu.repository.VagaRepository;
 import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 import br.edu.ufape.hvu.repository.AnimalRepository;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +42,7 @@ import br.edu.ufape.hvu.mapper.ConsultaMapper;
 import br.edu.ufape.hvu.controller.dto.response.AnimalResponseFix;
 import br.edu.ufape.hvu.controller.dto.response.ConsultaResponseFix;
 import br.edu.ufape.hvu.controller.dto.response.AnimalERacaPorOrigemResponse;
+import br.edu.ufape.hvu.controller.dto.response.PacienteFlatResponse;
 
 @Service
 @RequiredArgsConstructor
@@ -707,11 +711,16 @@ public class Facade {
     public Vaga saveVaga(Vaga newInstance) {
         newInstance.setStatus(String.valueOf(StatusAgendamentoEVaga.Disponivel));
 
-        if (newInstance.getMedico() != null && newInstance.getDataHora() != null
-                && vagaServiceInterface.existsByDataHoraAndMedicoId(newInstance.getDataHora(),
-                        newInstance.getMedico().getId())) {
-            throw new BusinessException("vaga.duplicada",
-                    "Já existe uma vaga para este médico neste horário.");
+        if (newInstance.getMedico() != null && newInstance.getDataHora() != null) {
+            // Serializa criações concorrentes de vagas para o mesmo médico,
+            // fechando a janela de corrida entre a verificação e a inserção.
+            medicoRepository.findByIdWithLock(newInstance.getMedico().getId());
+
+            if (vagaServiceInterface.existsByDataHoraAndMedicoId(newInstance.getDataHora(),
+                    newInstance.getMedico().getId())) {
+                throw new BusinessException("vaga.duplicada",
+                        "Já existe uma vaga para este médico neste horário.");
+            }
         }
 
         try {
@@ -865,6 +874,13 @@ public class Facade {
                 "Você não tem acesso a essa operação");
     }
 
+    public List<PacienteFlatResponse> findPacientesFlat(
+            String nome,
+            String raca,
+            OrigemAnimal origem) {
+        return animalServiceInterface.findPacientesFlat(nome, raca, origem);
+    }
+
     public boolean isRetornoExpirado(Long id) {
         List<Vaga> vagas = vagaServiceInterface.findLatestVagaForEachAnimal();
         Animal animal = animalServiceInterface.findAnimalById(id);
@@ -935,6 +951,11 @@ public class Facade {
 
     @Transactional
     public String createVagasByTurno(VagaCreateRequest vagaRequestDTO, String idSessio) {
+        // Serializa publicações semanais concorrentes no banco:
+        // garante que os limites de 16 vagas/dia e 8/turno sejam avaliados
+        // de forma atômica e evita corridas entre duas publicações simultâneas.
+        vagaRepository.acquirePublicationLock(733101L);
+
         List<Vaga> vagas = new ArrayList<>();
         LocalDate startDate = vagaRequestDTO.getData();
         LocalDate endDate = vagaRequestDTO.getDataFinal();
@@ -943,19 +964,33 @@ public class Facade {
 
         if (endDate == null) {
             if (isWeekend(startDate)) {
-                detalheBuilder.append(
-                        createVagas(startDate, vagaRequestDTO.getTurnoManha(), "Manhã", vagas, countCriacao, idSessio));
-                detalheBuilder.append(" ").append(
-                        createVagas(startDate, vagaRequestDTO.getTurnoTarde(), "Tarde", vagas, countCriacao, idSessio));
+                try {
+                    detalheBuilder.append(
+                            createVagas(startDate, vagaRequestDTO.getTurnoManha(), "Manhã", vagas, countCriacao, idSessio));
+                    detalheBuilder.append(" ").append(
+                            createVagas(startDate, vagaRequestDTO.getTurnoTarde(), "Tarde", vagas, countCriacao, idSessio));
+                } catch (RuntimeException e) {
+                    countCriacao[1]++;
+                    detalheBuilder.append("Vagas de ").append(startDate).append(" não foram criadas: ")
+                            .append(e.getMessage()).append(". ");
+                }
             }
         } else {
             LocalDate currentDate = startDate;
             while (!currentDate.isAfter(endDate)) {
                 if (isWeekend(currentDate)) {
-                    detalheBuilder.append(createVagas(currentDate, vagaRequestDTO.getTurnoManha(), "Manhã", vagas,
-                            countCriacao, idSessio));
-                    detalheBuilder.append(" ").append(createVagas(currentDate, vagaRequestDTO.getTurnoTarde(), "Tarde",
-                            vagas, countCriacao, idSessio));
+                    // Falha em um dia (ex.: limites atingidos) não deve abortar
+                    // a criação dos demais dias da semana.
+                    try {
+                        detalheBuilder.append(createVagas(currentDate, vagaRequestDTO.getTurnoManha(), "Manhã", vagas,
+                                countCriacao, idSessio));
+                        detalheBuilder.append(" ").append(createVagas(currentDate, vagaRequestDTO.getTurnoTarde(), "Tarde",
+                                vagas, countCriacao, idSessio));
+                    } catch (RuntimeException e) {
+                        countCriacao[1]++;
+                        detalheBuilder.append("Vagas de ").append(currentDate).append(" não foram criadas: ")
+                                .append(e.getMessage()).append(". ");
+                    }
                 }
                 currentDate = currentDate.plusDays(1);
             }
@@ -1009,6 +1044,10 @@ public class Facade {
                     count[1]++;
                     countCriacao[0]++;
                     detalheBuilder.append("Vaga ").append(dateTime).append(" adicionada com sucesso. ");
+                } else {
+                    countCriacao[1]++;
+                    detalheBuilder.append("Vaga ").append(dateTime)
+                            .append(" não foi adicionada: limite de vagas para o dia ou turno atingido. ");
                 }
             } catch (RuntimeException e) {
                 countCriacao[1]++;
@@ -1381,12 +1420,6 @@ public class Facade {
             cancelamentoServiceInterface.updateCancelamento(cancelamento);
         }
 
-        if (!fichaServiceInterface.findFichasByAgendamentoId(agendamento.getId()).isEmpty()) {
-            throw new BusinessException(
-                    "agendamento.possui.ficha",
-                    "Não é possível excluir um agendamento que possui ficha clínica vinculada.");
-        }
-
         agendamentoServiceInterface.deleteAgendamento(id);
     }
 
@@ -1580,18 +1613,12 @@ public class Facade {
     public Animal updateAnimal(Long id, AnimalRequest request, String idSession) {
         Animal animal = animalServiceInterface.findAnimalById(id);
         Tutor tutor = tutorServiceInterface.findTutorByAnimalId(animal.getId());
-        Medico medico = findMedicoByUserId(idSession);
 
         boolean isPatologista = keycloakService.hasRolePatologista(idSession);
-        boolean isMedico = keycloakService.hasRoleMedico(idSession);
         boolean isTutor = keycloakService.hasRoleTutor(idSession);
 
         if (isTutor && !tutor.getUserId().equals(idSession)) {
             throw new ForbiddenOperationException("Você não é responsável por este animal");
-        }
-
-        if (isMedico && !existsVagaByMedicoIdAndAnimalId(medico.getId(), animal.getId())) {
-            throw new ForbiddenOperationException("Você não é o médico responsável por este animal");
         }
 
         if (!isPatologista && !animal.getOrigemAnimal().equals(OrigemAnimal.HVU)) {
@@ -1845,47 +1872,31 @@ public class Facade {
         // 3. Associa o animal existente
         ficha.setAnimal(animal);
 
-        // 4. Busca e associa o agendamento existente, quando informado
-        if (fichaRequest.getAgendamentoId() != null && fichaRequest.getAgendamentoId() > 0) {
-            Agendamento agendamento = agendamentoServiceInterface.findAgendamentoById(
-                    fichaRequest.getAgendamentoId());
-
-            if (agendamento.getAnimal() == null || agendamento.getAnimal().getId() != animal.getId()) {
-                throw new BusinessException(
-                        "agendamento.animal.incompativel",
-                        "O agendamento informado não pertence ao animal da ficha.");
-            }
-
-            ficha.setAgendamento(agendamento);
-        }
-
-        // 5. Associa o médico responsável pela criação da ficha
+        // 4. Associa o médico autor da ficha
         Medico medico = medicoServiceInterface.findByUserId(sessionId);
         ficha.setMedico(medico);
 
-        // 6. Garante código de prontuário se o animal nunca teve ficha
+        // 5. Regra de negócio do código de prontuário:
+        // - Se o animal já possui fichas clínicas, preserva o código existente.
+        // - Na primeira ficha, gera o código apenas com base no histórico de fichas.
+        //   O fluxo não consulta agendamentos, pois Ficha é independente desse módulo.
         if (!fichaServiceInterface.existsByAnimalId(animal.getId())) {
             codigoProntuarioService.garantirCodigoProntuario(animal.getId());
         }
 
-        // 7. Salva a ficha
+        // 6. Salva a ficha
         Ficha fichaSalva = fichaServiceInterface.saveFicha(ficha);
 
-        // 8. Resolve o médico responsável pelo agendamento (via vaga)
-        Medico medicoResponsavel = null;
-        if (fichaSalva.getAgendamento() != null) {
-            Vaga vaga = vagaServiceInterface.findVagaByAgendamento(fichaSalva.getAgendamento());
-            if (vaga != null) {
-                medicoResponsavel = vaga.getMedico();
-            }
-        }
-
-        // 9. Retorna o Response montado pelo Mapper
-        return fichaMapper.toResponse(fichaSalva, medicoResponsavel);
+        // 7. Retorna o Response montado pelo Mapper
+        return fichaMapper.toResponse(fichaSalva);
     }
 
     @Transactional
     public FichaDetailResponse updateFicha(FichaCreateRequest obj, Long id) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("ID da ficha deve ser positivo.");
+        }
+
         if (obj == null) {
             throw new IllegalArgumentException("FichaCreateRequest não pode ser nulo.");
         }
@@ -1894,53 +1905,18 @@ public class Facade {
             throw new IllegalArgumentException("Ficha deve estar vinculada a um animal válido.");
         }
 
+        Ficha existingFicha = findFichaById(id);
         Animal animal = animalServiceInterface.findAnimalById(obj.getAnimalId());
 
-        Ficha existingFicha = findFichaById(id);
         fichaMapper.updateEntity(obj, existingFicha);
         existingFicha.setAnimal(animal);
 
-        if (obj.getAgendamentoId() != null && obj.getAgendamentoId() > 0) {
-            Agendamento agendamento = agendamentoServiceInterface.findAgendamentoById(
-                    obj.getAgendamentoId());
-
-            if (agendamento.getAnimal() == null || agendamento.getAnimal().getId() != animal.getId()) {
-                throw new BusinessException(
-                        "agendamento.animal.incompativel",
-                        "O agendamento informado não pertence ao animal da ficha.");
-            }
-
-            existingFicha.setAgendamento(agendamento);
-        } else {
-            existingFicha.setAgendamento(null);
-        }
-
         Ficha fichaSalva = fichaServiceInterface.updateFicha(existingFicha);
-
-        Medico medicoResponsavel = null;
-        if (fichaSalva.getAgendamento() != null) {
-            Vaga vaga = vagaServiceInterface.findVagaByAgendamento(fichaSalva.getAgendamento());
-            if (vaga != null) {
-                medicoResponsavel = vaga.getMedico();
-            }
-        }
-
-        return fichaMapper.toResponse(fichaSalva, medicoResponsavel);
+        return fichaMapper.toResponse(fichaSalva);
     }
 
     public Ficha findFichaById(long id) {
         return fichaServiceInterface.findFichaById(id);
-    }
-
-    public List<Ficha> findFichasByAgendamentoId(Long agendamentoId) {
-        if (agendamentoId == null || agendamentoId <= 0) {
-            throw new IllegalArgumentException("O id do agendamento é inválido.");
-        }
-        if (!agendamentoRepository.existsById(agendamentoId)) {
-            throw new ResourceNotFoundException("Agendamento", "id", agendamentoId);
-        }
-
-        return fichaServiceInterface.findFichasByAgendamentoId(agendamentoId);
     }
 
     public List<Ficha> findFichasByMedicoId(Long medicoId) {
@@ -1967,6 +1943,16 @@ public class Facade {
 
     public List<Ficha> getAllFicha() {
         return fichaServiceInterface.getAllFicha();
+    }
+
+    public List<FichaResponse> toFichaResponses(List<Ficha> fichas) {
+        if (fichas == null || fichas.isEmpty()) {
+            return List.of();
+        }
+
+        return fichas.stream()
+                .map(FichaResponse::new)
+                .toList();
     }
 
     @Transactional
@@ -2310,6 +2296,8 @@ public class Facade {
     private final CampoLaudoMicroscopiaServiceInterface campoLaudoMicroscopiaServiceInterface;
     private final AnimalRepository animalRepository;
     private final AgendamentoRepository agendamentoRepository;
+    private final MedicoRepository medicoRepository;
+    private final VagaRepository vagaRepository;
 
     @Transactional
     public CampoLaudoMicroscopia saveCampoLaudoMicroscopia(CampoLaudoMicroscopia newInstance) {

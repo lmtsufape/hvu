@@ -128,11 +128,14 @@
     background-color: #f3f3f3;
 }
 
-/* Lista de agendamentos */
+/* Lista de fichas */
 .list {
     list-style-type: none;
     padding: 0;
     margin: 0 auto 2em auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .message {
@@ -270,6 +273,11 @@
 
 .acessar_button:hover {
     background-color: #39805F;
+}
+
+.acessar_button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* Responsivo */

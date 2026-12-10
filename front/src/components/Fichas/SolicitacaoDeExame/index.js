@@ -15,7 +15,8 @@ import { getCurrentUsuario } from "../../../../services/userService";
 import { getMedicoById } from "../../../../services/medicoService";
 
 
-function FichaSolicitacaoExame() {
+function FichaSolicitacaoExame({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
   const formBoxRef = useRef(null);
 
@@ -30,7 +31,6 @@ function FichaSolicitacaoExame() {
   const [animal, setAnimal] = useState({});
   const [tutor, setTutor] = useState({});
   const [showButtons, setShowButtons] = useState(false);
-  const [agendamentoId, setAgendamentoId] = useState(null);
   const [medicoLogado, setMedicoLogado] = useState(null); 
 
   // Estados para checkboxes e campos "Outros"
@@ -159,20 +159,16 @@ function FichaSolicitacaoExame() {
   // Obtém o ID da ficha e animal da URL
   useEffect(() => {
     if (router.isReady) {
-      const id = router.query.fichaId;
-      const animalId = router.query.animalId;
-      const aId = router.query.agendamentoId; // Obtém o ID do agendamento da URL
+      const id = fichaIdProp;
+      const animalId = animalIdProp;
       if (id) {
         setConsultaId(id);
-      }
-      if (aId) {
-        setAgendamentoId(aId); // Define o ID do agendamento  
       }
       if (animalId) {
         setAnimalId(animalId);
       }
     }
-  }, [router.isReady, router.query.fichaId, router.query.animalId]);
+  }, [router.isReady, fichaIdProp, animalIdProp]);
 
   // Carrega os dados do animal e tutor
   useEffect(() => {
@@ -326,9 +322,7 @@ function FichaSolicitacaoExame() {
         medicosResponsaveis: formData.medicosResponsaveis
       },
       dataHora: dataFormatada,
-      agendamento: {
-                id: Number(agendamentoId)
-            }
+      animalId: Number(animalId)
     };
 
 

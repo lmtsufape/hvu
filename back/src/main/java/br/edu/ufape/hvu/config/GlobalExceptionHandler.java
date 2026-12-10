@@ -12,9 +12,11 @@ import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -169,6 +171,34 @@ public class GlobalExceptionHandler {
         stackToStringList(ex.getStackTrace()),
         LocalDateTime.now()
     );
+
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
+        logger.warn("Corpo da requisição inválido ou malformado: {}", ex.getMessage());
+
+        ErrorResponse error = new ErrorResponse(
+                "Erro de formatação",
+                "Corpo da requisição inválido ou malformado.",
+                stackToStringList(ex.getStackTrace()),
+                LocalDateTime.now()
+        );
+
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleMethodArgumentTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        logger.warn("Parâmetro inválido: {}", ex.getMessage());
+
+        ErrorResponse error = new ErrorResponse(
+                "Erro de validação",
+                "Um parâmetro da requisição possui formato inválido.",
+                stackToStringList(ex.getStackTrace()),
+                LocalDateTime.now()
+        );
 
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }

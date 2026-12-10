@@ -36,9 +36,12 @@ const DownloadPdfStyledButton = ({ ficha, animal, tutor, medicoLogado }) => (
   </button>
 );
 
-function UpdateClinicaMedicaSilvestresSteps() {
+function UpdateClinicaMedicaSilvestresSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: modoProp }) {
+  const modo = modoProp;
   const router = useRouter();
-  const { modo, animalId: queryAnimalId, fichaId: queryFichaId, agendamentoId: queryAgendamentoId, consultaId: queryConsultaId } = router.query;
+  const queryAnimalId = animalIdProp;
+  const queryFichaId = fichaIdProp;
+  const queryConsultaId = undefined;
 
   const [step, setStep] = useState(1);
   const [roles, setRoles] = useState([]);
@@ -51,7 +54,6 @@ function UpdateClinicaMedicaSilvestresSteps() {
   const [consultaId, setConsultaId] = useState(null);
   const [fichaId, setFichaId] = useState(null);
   const [animalId, setAnimalId] = useState(null);
-  const [agendamentoId, setAgendamentoId] = useState(null);
   const [data, setData] = useState("");
   const [isReadOnly, setIsReadOnly] = useState(false);
 
@@ -157,10 +159,9 @@ function UpdateClinicaMedicaSilvestresSteps() {
     if (router.isReady) {
       if (queryConsultaId) setConsultaId(queryConsultaId);
       if (queryFichaId) setFichaId(queryFichaId);
-      if (queryAgendamentoId) setAgendamentoId(queryAgendamentoId);
       if (queryAnimalId) setAnimalId(queryAnimalId);
     }
-  }, [router.isReady, queryConsultaId, queryFichaId, queryAgendamentoId, queryAnimalId]);
+  }, [router.isReady, queryConsultaId, queryFichaId, queryAnimalId]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -174,23 +175,25 @@ function UpdateClinicaMedicaSilvestresSteps() {
 
     const fetchDataForPDF = async () => {
       try {
-        const [animalData, tutorData, userData] = await Promise.all([
+        const [animalData, tutorData] = await Promise.all([
           getAnimalById(animalId),
-          getTutorByAnimal(animalId),
-          getCurrentUsuario()
+          getTutorByAnimal(animalId)
         ]);
         setAnimal(animalData || {});
         setTutor(tutorData || {});
-        if (userData?.usuario?.id) {
-          const medicoData = await getMedicoById(userData.usuario.id);
-          setMedicoLogado(medicoData);
+        if (modo === "criar") {
+          const userData = await getCurrentUsuario();
+          if (userData?.usuario?.id) {
+            const medicoData = await getMedicoById(userData.usuario.id);
+            setMedicoLogado(medicoData);
+          }
         }
       } catch (error) {
         console.error('Erro ao buscar dados para o PDF:', error);
       }
     };
     fetchDataForPDF();
-  }, [animalId]);
+  }, [animalId, modo]);
 
   useEffect(() => {
     if (modo === "criar") {
@@ -209,7 +212,7 @@ function UpdateClinicaMedicaSilvestresSteps() {
             : formDataResponse.conteudo);
         }
         setData(formDataResponse?.dataHora);
-        if (formDataResponse?.medico) setMedicoLogado(formDataResponse.medico);
+        setMedicoLogado(formDataResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {
@@ -368,9 +371,8 @@ function UpdateClinicaMedicaSilvestresSteps() {
   const handleSubmit = async () => {
     setShowErrorAlert(false);
 
-    const currentModo = modo || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('modo'));
-    const currentFichaId = fichaId || queryFichaId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fichaId'));
-    const currentAgendamentoId = agendamentoId || queryAgendamentoId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('agendamentoId'));
+    const currentModo = modo;
+    const currentFichaId = fichaId || queryFichaId;
 
     const dataFormatada = moment(data).isValid()
       ? moment(data).format("YYYY-MM-DDTHH:mm:ss")
@@ -380,8 +382,7 @@ function UpdateClinicaMedicaSilvestresSteps() {
       nome: "Ficha Clínica Médica (silvestres ou exóticos)",
       conteudo: { ...formData },
       dataHora: dataFormatada,
-      agendamento: { id: Number(currentAgendamentoId) },
-      animal: { id: Number(animalId) }
+      animalId: Number(animalId)
     };
 
     try {

@@ -25,9 +25,6 @@ public class FichaRequest {
     @DateTimeFormat(pattern = "dd/MM/yyyy hh:mm")
     private LocalDateTime dataHora;
 
-    // nao é obrigatorio
-    private AgendamentoRequest agendamento;
-
     @NotNull(message = "O id do animal é obrigatório.")
     private AnimalRequest animal;
 
@@ -44,9 +41,6 @@ public class FichaRequest {
             throw new InvalidJsonException("Erro ao converter o campo 'conteudo' para JSON válido.", e);
         }
 
-        if (this.agendamento != null) {
-            ficha.setAgendamento(this.agendamento.convertToEntity());
-        }
         ficha.setAnimal(this.animal.convertToEntity());
 
         return ficha;
@@ -64,9 +58,6 @@ public class FichaRequest {
             throw new InvalidJsonException("Erro ao converter o campo 'conteudo' para JSON válido.", e);
         }
 
-        if (this.agendamento != null) {
-            ficha.setAgendamento(this.agendamento.convertToEntity());
-        }
         ficha.setAnimal(this.animal.convertToEntity());
     }
 }
