@@ -2,20 +2,31 @@ package br.edu.ufape.hvu.sfar.shared.seed;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.DefaultApplicationArguments;
+import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
+import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
+import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoque;
+import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoqueRepository;
+import br.edu.ufape.hvu.sfar.estoque.domain.NotaEntrada;
+import br.edu.ufape.hvu.sfar.estoque.domain.NotaEntradaRepository;
+import br.edu.ufape.hvu.sfar.estoque.seed.EstoqueSfarSeeder;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
 import br.edu.ufape.hvu.sfar.farmaceutico.seed.FarmaceuticoSfarSeeder;
@@ -38,37 +49,90 @@ class SfarSeedOrchestratorTest {
     @Mock
     private ProdutoRepository produtoRepository;
 
+    @Mock
+    private NotaEntradaRepository notaEntradaRepository;
+
+    @Mock
+    private LoteRepository loteRepository;
+
+    @Mock
+    private MovimentacaoEstoqueRepository movimentacaoRepository;
+
     @Test
     void deveExecutarSeedersEmOrdemESerIdempotenteEmReexecucao() {
+        AtomicLong seq = new AtomicLong(1L);
+        Map<String, Farmaceutico> farmasByUserId = new HashMap<>();
         Set<String> crfsSalvos = new HashSet<>();
-        when(farmaceuticoRepository.findByUserId(anyString())).thenReturn(Optional.empty());
+        when(farmaceuticoRepository.findByUserId(anyString()))
+                .thenAnswer(inv -> Optional.ofNullable(farmasByUserId.get(inv.getArgument(0))));
         when(farmaceuticoRepository.existsByCrf(anyString())).thenAnswer(inv -> crfsSalvos.contains(inv.getArgument(0)));
         when(farmaceuticoRepository.save(any(Farmaceutico.class))).thenAnswer(inv -> {
             Farmaceutico f = inv.getArgument(0);
+            if (f.getId() == 0L) f.setId(seq.getAndIncrement());
             crfsSalvos.add(f.getCrf());
+            farmasByUserId.put(f.getUserId(), f);
             return f;
         });
 
-        Set<String> cnpjsSalvos = new HashSet<>();
-        when(fornecedorRepository.existsByCnpj(anyString())).thenAnswer(inv -> cnpjsSalvos.contains(inv.getArgument(0)));
+        Map<String, Fornecedor> fornecedoresByCnpj = new HashMap<>();
+        when(fornecedorRepository.existsByCnpj(anyString()))
+                .thenAnswer(inv -> fornecedoresByCnpj.containsKey(inv.getArgument(0)));
+        when(fornecedorRepository.findByCnpj(anyString()))
+                .thenAnswer(inv -> Optional.ofNullable(fornecedoresByCnpj.get(inv.getArgument(0))));
         when(fornecedorRepository.save(any(Fornecedor.class))).thenAnswer(inv -> {
             Fornecedor f = inv.getArgument(0);
-            cnpjsSalvos.add(f.getCnpj());
+            if (f.getId() == 0L) f.setId(seq.getAndIncrement());
+            fornecedoresByCnpj.put(f.getCnpj(), f);
             return f;
         });
 
-        Set<String> codigosSalvos = new HashSet<>();
-        when(produtoRepository.existsByCodigo(anyString())).thenAnswer(inv -> codigosSalvos.contains(inv.getArgument(0)));
+        Map<String, Produto> produtosByCodigo = new HashMap<>();
+        when(produtoRepository.existsByCodigo(anyString()))
+                .thenAnswer(inv -> produtosByCodigo.containsKey(inv.getArgument(0)));
+        when(produtoRepository.findByCodigo(anyString()))
+                .thenAnswer(inv -> Optional.ofNullable(produtosByCodigo.get(inv.getArgument(0))));
         when(produtoRepository.save(any(Produto.class))).thenAnswer(inv -> {
             Produto p = inv.getArgument(0);
-            codigosSalvos.add(p.getCodigo());
+            if (p.getId() == 0L) p.setId(seq.getAndIncrement());
+            produtosByCodigo.put(p.getCodigo(), p);
             return p;
         });
+
+        Map<String, NotaEntrada> notasSalvas = new HashMap<>();
+        when(notaEntradaRepository.findByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCase(
+                anyLong(), anyString(), anyString()))
+                .thenAnswer(inv -> Optional.ofNullable(notasSalvas.get(
+                        inv.getArgument(0) + "|" + inv.getArgument(1) + "|" + inv.getArgument(2))));
+        when(notaEntradaRepository.save(any(NotaEntrada.class))).thenAnswer(inv -> {
+            NotaEntrada n = inv.getArgument(0);
+            if (n.getId() == null) n.setId(seq.getAndIncrement());
+            notasSalvas.put(n.getFornecedor().getId() + "|" + n.getNumeroNotaFiscal() + "|" + n.getSerie(), n);
+            return n;
+        });
+
+        Set<String> lotesSalvos = new HashSet<>();
+        when(loteRepository.existsByProdutoIdAndNumeroLoteIgnoreCase(anyLong(), anyString()))
+                .thenAnswer(inv -> lotesSalvos.contains(inv.getArgument(0) + "|" + inv.getArgument(1)));
+        when(loteRepository.save(any(Lote.class))).thenAnswer(inv -> {
+            Lote l = inv.getArgument(0);
+            if (l.getId() == null) l.setId(seq.getAndIncrement());
+            lotesSalvos.add(l.getProduto().getId() + "|" + l.getNumeroLote());
+            return l;
+        });
+        when(movimentacaoRepository.save(any(MovimentacaoEstoque.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
 
         SfarSeedOrchestrator orchestrator = new SfarSeedOrchestrator(List.of(
                 new FarmaceuticoSfarSeeder(farmaceuticoRepository),
                 new FornecedorSfarSeeder(fornecedorRepository),
-                new ProdutoSfarSeeder(produtoRepository)
+                new ProdutoSfarSeeder(produtoRepository),
+                new EstoqueSfarSeeder(
+                        farmaceuticoRepository,
+                        fornecedorRepository,
+                        produtoRepository,
+                        notaEntradaRepository,
+                        loteRepository,
+                        movimentacaoRepository)
         ));
 
         DefaultApplicationArguments args = new DefaultApplicationArguments();
@@ -76,11 +140,16 @@ class SfarSeedOrchestratorTest {
         orchestrator.run(args);
 
         assertThat(crfsSalvos).hasSize(1);
-        assertThat(cnpjsSalvos).hasSize(3);
-        assertThat(codigosSalvos).hasSize(6);
+        assertThat(fornecedoresByCnpj).hasSize(3);
+        assertThat(produtosByCodigo).hasSize(6);
+        assertThat(notasSalvas).hasSize(2);
+        assertThat(lotesSalvos).hasSize(6);
 
         verify(farmaceuticoRepository, times(1)).save(any(Farmaceutico.class));
         verify(fornecedorRepository, times(3)).save(any(Fornecedor.class));
         verify(produtoRepository, times(6)).save(any(Produto.class));
+        verify(notaEntradaRepository, times(2)).save(any(NotaEntrada.class));
+        verify(loteRepository, times(6)).save(any(Lote.class));
+        verify(movimentacaoRepository, times(6)).save(any(MovimentacaoEstoque.class));
     }
 }

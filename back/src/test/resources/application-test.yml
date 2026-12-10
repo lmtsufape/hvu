@@ -9,6 +9,14 @@ spring:
 common:
   seeders: false
 
+sfar:
+  seed:
+    enabled: false
+  scheduler:
+    enabled: false
+  storage:
+    nf-dir: ${java.io.tmpdir}/hvu-sfar-test-pdfs
+
 logging:
   level:
     root: WARN
