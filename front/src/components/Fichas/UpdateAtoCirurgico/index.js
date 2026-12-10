@@ -101,6 +101,7 @@ function UpdateAtoCirurgico({ animalId: animalIdProp, fichaId: fichaIdProp, modo
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -116,7 +117,7 @@ function UpdateAtoCirurgico({ animalId: animalIdProp, fichaId: fichaIdProp, modo
       }
     };
     fetchData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -157,7 +158,7 @@ function UpdateAtoCirurgico({ animalId: animalIdProp, fichaId: fichaIdProp, modo
             : fichaResponse.conteudo);
         }
         setData(fichaResponse?.dataHora);
-        if (fichaResponse?.medico) setMedicoLogado(fichaResponse.medico);
+        setMedicoLogado(fichaResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {

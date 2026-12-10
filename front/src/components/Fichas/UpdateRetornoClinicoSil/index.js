@@ -105,6 +105,7 @@ function UpdateFichaRetornoClinicoSil({ animalId: animalIdProp, fichaId: fichaId
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchMedicoData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -121,7 +122,7 @@ function UpdateFichaRetornoClinicoSil({ animalId: animalIdProp, fichaId: fichaId
     };
 
     fetchMedicoData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -159,7 +160,7 @@ function UpdateFichaRetornoClinicoSil({ animalId: animalIdProp, fichaId: fichaId
             : fichaResponse.conteudo);
         }
         setData(fichaResponse?.dataHora);
-        if (fichaResponse?.medico) setMedicoLogado(fichaResponse.medico);
+        setMedicoLogado(fichaResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {

@@ -161,6 +161,7 @@ function FichaSolicitacaoExame({ animalId: animalIdProp, fichaId: fichaIdProp, m
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchMedicoData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -176,7 +177,7 @@ function FichaSolicitacaoExame({ animalId: animalIdProp, fichaId: fichaIdProp, m
       }
     };
     fetchMedicoData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -208,7 +209,7 @@ function FichaSolicitacaoExame({ animalId: animalIdProp, fichaId: fichaIdProp, m
     const fetchFichaData = async () => {
       try {
         const fichaDataFromApi = await getFichaById(fichaId);
-        if (fichaDataFromApi?.medico) setMedicoLogado(fichaDataFromApi.medico);
+        setMedicoLogado(fichaDataFromApi?.medico || null);
         const conteudo = fichaDataFromApi.conteudo
           ? (typeof fichaDataFromApi.conteudo === 'string' ? JSON.parse(fichaDataFromApi.conteudo) : fichaDataFromApi.conteudo)
           : {};

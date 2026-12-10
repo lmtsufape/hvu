@@ -1613,18 +1613,12 @@ public class Facade {
     public Animal updateAnimal(Long id, AnimalRequest request, String idSession) {
         Animal animal = animalServiceInterface.findAnimalById(id);
         Tutor tutor = tutorServiceInterface.findTutorByAnimalId(animal.getId());
-        Medico medico = findMedicoByUserId(idSession);
 
         boolean isPatologista = keycloakService.hasRolePatologista(idSession);
-        boolean isMedico = keycloakService.hasRoleMedico(idSession);
         boolean isTutor = keycloakService.hasRoleTutor(idSession);
 
         if (isTutor && !tutor.getUserId().equals(idSession)) {
             throw new ForbiddenOperationException("Você não é responsável por este animal");
-        }
-
-        if (isMedico && !existsVagaByMedicoIdAndAnimalId(medico.getId(), animal.getId())) {
-            throw new ForbiddenOperationException("Você não é o médico responsável por este animal");
         }
 
         if (!isPatologista && !animal.getOrigemAnimal().equals(OrigemAnimal.HVU)) {

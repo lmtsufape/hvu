@@ -196,6 +196,7 @@ function UpdateDermatologicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchUserData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -211,7 +212,7 @@ function UpdateDermatologicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp
       }
     };
     fetchUserData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -252,7 +253,7 @@ function UpdateDermatologicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp
           }
         }
         setData(formDataResponse?.dataHora);
-        if (formDataResponse?.medico) setMedicoLogado(formDataResponse.medico);
+        setMedicoLogado(formDataResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {

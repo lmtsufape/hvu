@@ -214,6 +214,7 @@ function ReabilitacaoIntegrativaSteps({ animalId: animalIdProp, fichaId: fichaId
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchUserData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -229,7 +230,7 @@ function ReabilitacaoIntegrativaSteps({ animalId: animalIdProp, fichaId: fichaId
       }
     };
     fetchUserData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -267,7 +268,7 @@ function ReabilitacaoIntegrativaSteps({ animalId: animalIdProp, fichaId: fichaId
           setFormData(parsedConteudo);
         }
         setData(formDataResponse?.dataHora);
-        if (formDataResponse?.medico) setMedicoLogado(formDataResponse.medico);
+        setMedicoLogado(formDataResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {

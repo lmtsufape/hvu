@@ -129,6 +129,7 @@ function FichaSolicitacaoCitologia({ animalId: animalIdProp, fichaId: fichaIdPro
   }, []);
 
   useEffect(() => {
+    if (modo !== "criar") return;
     const fetchMedicoData = async () => {
       try {
         const userData = await getCurrentUsuario();
@@ -144,7 +145,7 @@ function FichaSolicitacaoCitologia({ animalId: animalIdProp, fichaId: fichaIdPro
       }
     };
     fetchMedicoData();
-  }, []);
+  }, [modo]);
 
   useEffect(() => {
     if (!animalId) return;
@@ -186,7 +187,7 @@ function FichaSolicitacaoCitologia({ animalId: animalIdProp, fichaId: fichaIdPro
           }
         }
         setData(fichaResponse?.dataHora);
-        if (fichaResponse?.medico) setMedicoLogado(fichaResponse.medico);
+        setMedicoLogado(fichaResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {

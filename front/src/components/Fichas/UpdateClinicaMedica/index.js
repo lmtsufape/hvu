@@ -173,23 +173,25 @@ function UpdateClinicaMedicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp
 
     const fetchDataForPDF = async () => {
       try {
-        const [animalData, tutorData, userData] = await Promise.all([
+        const [animalData, tutorData] = await Promise.all([
           getAnimalById(animalId),
-          getTutorByAnimal(animalId),
-          getCurrentUsuario()
+          getTutorByAnimal(animalId)
         ]);
         setAnimal(animalData || {});
         setTutor(tutorData || {});
-        if (userData?.usuario?.id) {
-          const medicoData = await getMedicoById(userData.usuario.id);
-          setMedicoLogado(medicoData);
+        if (modo === "criar") {
+          const userData = await getCurrentUsuario();
+          if (userData?.usuario?.id) {
+            const medicoData = await getMedicoById(userData.usuario.id);
+            setMedicoLogado(medicoData);
+          }
         }
       } catch (error) {
         console.error('Erro ao buscar dados para o PDF:', error);
       }
     };
     fetchDataForPDF();
-  }, [animalId]);
+  }, [animalId, modo]);
 
   useEffect(() => {
     if (modo === "criar") {
@@ -208,7 +210,7 @@ function UpdateClinicaMedicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp
             : formDataResponse.conteudo);
         }
         setData(formDataResponse?.dataHora);
-        if (formDataResponse?.medico) setMedicoLogado(formDataResponse.medico);
+        setMedicoLogado(formDataResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {

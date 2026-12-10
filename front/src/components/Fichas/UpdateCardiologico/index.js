@@ -168,23 +168,25 @@ export default function UpdateCardiologicaSteps({ animalId: animalIdProp, fichaI
 
     const fetchDataForPDF = async () => {
       try {
-        const [animalData, tutorData, userData] = await Promise.all([
+        const [animalData, tutorData] = await Promise.all([
           getAnimalById(animalId),
-          getTutorByAnimal(animalId),
-          getCurrentUsuario()
+          getTutorByAnimal(animalId)
         ]);
         setAnimal(animalData || {});
         setTutor(tutorData || {});
-        if (userData?.usuario?.id) {
-          const medicoData = await getMedicoById(userData.usuario.id);
-          setMedicoLogado(medicoData);
+        if (modo === "criar") {
+          const userData = await getCurrentUsuario();
+          if (userData?.usuario?.id) {
+            const medicoData = await getMedicoById(userData.usuario.id);
+            setMedicoLogado(medicoData);
+          }
         }
       } catch (error) {
         console.error('Erro ao buscar dados para cabeçalho/PDF:', error);
       }
     };
     fetchDataForPDF();
-  }, [animalId]);
+  }, [animalId, modo]);
 
   useEffect(() => {
     if (modo === "criar") {
@@ -203,7 +205,7 @@ export default function UpdateCardiologicaSteps({ animalId: animalIdProp, fichaI
             : fichaResponse.conteudo);
         }
         setData(fichaResponse?.dataHora);
-        if (fichaResponse?.medico) setMedicoLogado(fichaResponse.medico);
+        setMedicoLogado(fichaResponse?.medico || null);
       } catch (error) {
         console.error('Erro ao buscar dados da ficha:', error);
       } finally {
