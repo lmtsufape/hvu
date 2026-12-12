@@ -211,7 +211,7 @@ class NotificacaoERelatorioIntegrationTest {
         AbrirSolicitacaoControladoRequest reqCtrl = new AbrirSolicitacaoControladoRequest(
                 animal.getId(),
                 List.of(new ItemSolicitacaoCreateRequest(produtoControlado.getId(), 4, "Analgesia")),
-                "Uso hospitalar", null, null);
+                "Uso hospitalar", null, null, "Centro Cirúrgico");
         MvcResult ctrlRes = mockMvc.perform(post("/api/v1/sfar/solicitacoes/controlados")
                         .with(medicoJwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -261,10 +261,11 @@ class NotificacaoERelatorioIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.naoLidas").value(0));
 
-        // 4. Abre também 1 solicitação em contingência para validar KPIs e série semanal
+        // 4. Abre também 1 solicitação em contingência em outro setor para validar KPIs, série e filtro por setor
         AbrirSolicitacaoContingenciaRequest contReq = new AbrirSolicitacaoContingenciaRequest(
                 animal.getId(), null, "Urgência assistencial", "Choque", null,
-                List.of(new ItemSolicitacaoCreateRequest(produtoControlado.getId(), 1, null)));
+                List.of(new ItemSolicitacaoCreateRequest(produtoControlado.getId(), 1, null)),
+                "Emergência");
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
                         .with(medicoJwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -283,6 +284,21 @@ class NotificacaoERelatorioIntegrationTest {
                 .andExpect(jsonPath("$.serieSemanal.length()").value(1))
                 .andExpect(jsonPath("$.topItensSolicitados[0].totalSolicitado").value(5))
                 .andExpect(jsonPath("$.topItensSolicitados[0].totalDispensado").value(4));
+
+        // Filtro por setor nos relatórios e na fila de solicitações
+        mockMvc.perform(get("/api/v1/sfar/relatorios/solicitacoes")
+                        .param("setor", "Centro Cirúrgico")
+                        .with(farmaJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSolicitacoes").value(1))
+                .andExpect(jsonPath("$.solicitacoes[0].setor").value("Centro Cirúrgico"));
+
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes")
+                        .param("setor", "Emergência")
+                        .with(farmaJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].setor").value("Emergência"));
 
         // 6. Relatório de Movimentações
         mockMvc.perform(get("/api/v1/sfar/relatorios/movimentacoes").with(farmaJwt()))

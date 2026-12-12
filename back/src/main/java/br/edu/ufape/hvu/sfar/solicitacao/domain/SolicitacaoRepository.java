@@ -46,6 +46,7 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
                 m.id,
                 m.nome,
                 m.crmv,
+                s.setor,
                 a.nome,
                 a.codigoProntuario,
                 (SELECT COUNT(i.id) FROM ItemSolicitacao i WHERE i.solicitacao.id = s.id)
@@ -56,6 +57,7 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
             WHERE m.id = COALESCE(:medicoId, m.id)
               AND s.categoria = COALESCE(:categoria, s.categoria)
               AND s.status = COALESCE(:status, s.status)
+              AND (:setorNorm = '' OR LOWER(COALESCE(s.setor, '')) = :setorNorm)
               AND (CAST(:dataInicio AS timestamp) IS NULL OR s.dataCriacao >= :dataInicio)
               AND (CAST(:dataFim AS timestamp) IS NULL OR s.dataCriacao <= :dataFim)
               AND (:somenteContingencia = false OR s.contingencia = true)
@@ -68,6 +70,7 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
                    LOWER(s.numeroProtocolo) LIKE :termoPattern OR
                    LOWER(m.nome) LIKE :termoPattern OR
                    LOWER(COALESCE(m.crmv, '')) LIKE :termoPattern OR
+                   LOWER(COALESCE(s.setor, '')) LIKE :termoPattern OR
                    LOWER(COALESCE(a.nome, '')) LIKE :termoPattern OR
                    LOWER(COALESCE(a.codigoProntuario, '')) LIKE :termoPattern)
             ORDER BY s.dataCriacao DESC, s.id DESC
@@ -77,6 +80,7 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
             @Param("medicoId") Long medicoId,
             @Param("categoria") CategoriaSolicitacao categoria,
             @Param("status") StatusSolicitacao status,
+            @Param("setorNorm") String setorNorm,
             @Param("dataInicio") LocalDateTime dataInicio,
             @Param("dataFim") LocalDateTime dataFim,
             @Param("somenteContingencia") boolean somenteContingencia,

@@ -170,13 +170,14 @@ public class SolicitacaoService {
             String termo,
             CategoriaSolicitacao categoria,
             StatusSolicitacao status,
+            String setor,
             LocalDate dataInicio,
             LocalDate dataFim,
             boolean somenteContingencia,
             boolean somenteDevolucoes) {
         Medico medico = buscarMedicoLogado(medicoUserId);
         return pesquisarSolicitacoes(
-                termo, medico.getId(), categoria, status, dataInicio, dataFim, somenteContingencia, somenteDevolucoes)
+                termo, medico.getId(), categoria, status, setor, dataInicio, dataFim, somenteContingencia, somenteDevolucoes)
                 .stream()
                 .map(r -> new SolicitacaoResumoResponse(
                         r.id(),
@@ -192,6 +193,7 @@ public class SolicitacaoService {
                         r.medicoId(),
                         r.medicoNome(),
                         r.medicoCrmv(),
+                        r.setor(),
                         r.animalNome(),
                         r.animalProntuario(),
                         r.quantidadeItens()))
@@ -204,12 +206,13 @@ public class SolicitacaoService {
             Long medicoId,
             CategoriaSolicitacao categoria,
             StatusSolicitacao status,
+            String setor,
             LocalDate dataInicio,
             LocalDate dataFim,
             boolean somenteContingencia,
             boolean somenteDevolucoes) {
         return pesquisarSolicitacoes(
-                termo, medicoId, categoria, status, dataInicio, dataFim, somenteContingencia, somenteDevolucoes);
+                termo, medicoId, categoria, status, setor, dataInicio, dataFim, somenteContingencia, somenteDevolucoes);
     }
 
     @Transactional(readOnly = true)
@@ -268,6 +271,7 @@ public class SolicitacaoService {
                 origem.getAnimal() != null ? origem.getAnimal().getId() : null,
                 origem.getAnimal() != null ? origem.getAnimal().getNome() : null,
                 origem.getAnimal() != null ? origem.getAnimal().getCodigoProntuario() : null,
+                origem.getSetor(),
                 origem.getObservacoesMedico(),
                 itensAtivos
         );
@@ -324,6 +328,7 @@ public class SolicitacaoService {
                     sol.getDataCriacao(),
                     sol.getDataProcedimento(),
                     sol.getDataLimiteDevolucaoKit(),
+                    sol.getSetor(),
                     sol.getAnimal() != null ? sol.getAnimal().getNome() : null,
                     sol.getAnimal() != null ? sol.getAnimal().getCodigoProntuario() : null,
                     itensDto
@@ -349,6 +354,7 @@ public class SolicitacaoService {
                 protocolo, medico, animal, request.observacoesMedico(),
                 foraExpediente, request.justificativaForaExpediente(),
                 alertaReserva, request.justificativaReservaPessoal(), agora);
+        sol.definirSetor(request.setor());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -378,6 +384,7 @@ public class SolicitacaoService {
                 protocolo, medico, animal, request.observacoesMedico(),
                 foraExpediente, request.justificativaForaExpediente(),
                 alertaReserva, request.justificativaReservaPessoal(), agora);
+        sol.definirSetor(request.setor());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -434,6 +441,7 @@ public class SolicitacaoService {
                 request.observacoesMedico(),
                 foraExpediente,
                 agora);
+        sol.definirSetor(request.setor());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -514,6 +522,7 @@ public class SolicitacaoService {
                 request.observacoesMedico(),
                 foraExpediente,
                 agora);
+        sol.definirSetor(request.setor());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -1322,6 +1331,7 @@ public class SolicitacaoService {
             Long medicoId,
             CategoriaSolicitacao categoria,
             StatusSolicitacao status,
+            String setor,
             LocalDate dataInicio,
             LocalDate dataFim,
             boolean somenteContingencia,
@@ -1332,10 +1342,13 @@ public class SolicitacaoService {
         String pattern = (termo == null || termo.isBlank())
                 ? ""
                 : "%" + termo.trim().toLowerCase(Locale.ROOT) + "%";
+        String setorNorm = (setor == null || setor.isBlank())
+                ? ""
+                : setor.trim().toLowerCase(Locale.ROOT);
         LocalDateTime inicio = dataInicio != null ? dataInicio.atStartOfDay() : null;
         LocalDateTime fim = dataFim != null ? dataFim.atTime(23, 59, 59) : null;
         return solicitacaoRepository.pesquisarResumo(
-                pattern, medicoId, categoria, status, inicio, fim, somenteContingencia, somenteDevolucoes);
+                pattern, medicoId, categoria, status, setorNorm, inicio, fim, somenteContingencia, somenteDevolucoes);
     }
 
     private SolicitacaoDetalheResponse montarDetalhe(Solicitacao sol, boolean visaoFarmaceutico) {

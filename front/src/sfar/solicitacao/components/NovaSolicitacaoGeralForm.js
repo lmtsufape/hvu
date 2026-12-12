@@ -16,6 +16,9 @@ import {
   abrirSolicitacaoGeral,
 } from "../services/solicitacaoService";
 import {
+  SETORES_HVU,
+  OUTRO_SETOR_VALUE,
+  resolverSetorFinal,
   formatDateTimeBr,
   validateNovaSolicitacaoForm,
   buildAbrirSolicitacaoGeralPayload,
@@ -34,6 +37,8 @@ function NovaSolicitacaoGeralForm({ usuario }) {
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
   const [buscandoAnimais, setBuscandoAnimais] = useState(false);
 
+  const [setorSelecionado, setSetorSelecionado] = useState("");
+  const [setorOutro, setSetorOutro] = useState("");
   const [itens, setItens] = useState([]);
   const [observacoesMedico, setObservacoesMedico] = useState("");
   const [justificativaForaExpediente, setJustificativaForaExpediente] = useState("");
@@ -140,6 +145,15 @@ function NovaSolicitacaoGeralForm({ usuario }) {
           codigoProntuario: ultima.animalProntuario,
         });
       }
+      if (ultima.setor) {
+        if (SETORES_HVU.includes(ultima.setor)) {
+          setSetorSelecionado(ultima.setor);
+          setSetorOutro("");
+        } else {
+          setSetorSelecionado(OUTRO_SETOR_VALUE);
+          setSetorOutro(ultima.setor);
+        }
+      }
       if (ultima.observacoesMedico) {
         setObservacoesMedico(ultima.observacoesMedico);
       }
@@ -158,9 +172,13 @@ function NovaSolicitacaoGeralForm({ usuario }) {
     if (isSubmitting) return;
 
     const validationErrors = validateNovaSolicitacaoForm(itens);
+    const setorFinal = resolverSetorFinal(setorSelecionado, setorOutro);
+    if (!setorFinal) {
+      validationErrors.setor = "Selecione ou informe o setor solicitante.";
+    }
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      toast.error(validationErrors.itens);
+      toast.error(validationErrors.setor || validationErrors.itens);
       return;
     }
 
@@ -168,6 +186,7 @@ function NovaSolicitacaoGeralForm({ usuario }) {
     try {
       const payload = buildAbrirSolicitacaoGeralPayload({
         animalId: animalSelecionado?.id || null,
+        setor: setorFinal,
         itens,
         observacoesMedico,
         justificativaForaExpediente,
@@ -231,6 +250,66 @@ function NovaSolicitacaoGeralForm({ usuario }) {
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
+        {/* 0. Setor Solicitante */}
+        <section
+          style={{
+            backgroundColor: "#FFFFFF",
+            border: "1px solid var(--sfar-border)",
+            borderRadius: "var(--sfar-radius-md)",
+            padding: 20,
+            marginBottom: 20,
+            boxShadow: "var(--sfar-shadow-sm)",
+          }}
+        >
+          <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>
+            Setor Solicitante <span className={ui.requiredMark}>*</span>
+          </h2>
+          <div className={ui.formGrid}>
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="sfar-geral-setor">
+                Setor do HVU <span className={ui.requiredMark}>*</span>
+              </label>
+              <select
+                id="sfar-geral-setor"
+                className={ui.formControl}
+                value={setorSelecionado}
+                onChange={(e) => {
+                  setSetorSelecionado(e.target.value);
+                  setErrors((prev) => ({ ...prev, setor: undefined }));
+                }}
+              >
+                <option value="">Selecione o setor...</option>
+                {SETORES_HVU.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+                <option value={OUTRO_SETOR_VALUE}>Outro setor...</option>
+              </select>
+              {errors.setor && <span className={ui.formErrorText}>{errors.setor}</span>}
+            </div>
+            {setorSelecionado === OUTRO_SETOR_VALUE && (
+              <div className={ui.formGroup}>
+                <label className={ui.formLabel} htmlFor="sfar-geral-setor-outro">
+                  Especificar Setor <span className={ui.requiredMark}>*</span>
+                </label>
+                <input
+                  id="sfar-geral-setor-outro"
+                  type="text"
+                  maxLength={120}
+                  className={ui.formControl}
+                  placeholder="Informe o nome do setor..."
+                  value={setorOutro}
+                  onChange={(e) => {
+                    setSetorOutro(e.target.value);
+                    setErrors((prev) => ({ ...prev, setor: undefined }));
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* 1. Paciente (opcional) */}
         <section
           style={{

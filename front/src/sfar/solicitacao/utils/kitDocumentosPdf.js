@@ -24,6 +24,9 @@ export function gerarEtiquetaKitPdf(detalhe) {
   let y = 30;
   doc.setFontSize(10);
   doc.text(`Médico Solicitante: ${detalhe.medicoNome || "—"} (${detalhe.medicoCrmv || "—"})`, 10, y);
+  if (detalhe.setor) {
+    doc.text(`Setor: ${detalhe.setor}`, 95, y);
+  }
   y += 6;
   doc.text(
     `Paciente: ${detalhe.animal ? `${detalhe.animal.nome} (Prontuário ${detalhe.animal.codigoProntuario || "—"})` : "Não vinculado"}`,
@@ -70,6 +73,9 @@ export function gerarTermoRetiradaPdf(detalhe) {
   doc.text(`Status: ${STATUS_SOLICITACAO_META[detalhe.status]?.label || detalhe.status}`, 110, y);
   y += 6;
   doc.text(`Médico Solicitante: ${detalhe.medicoNome || "—"} (${detalhe.medicoCrmv || "—"})`, 14, y);
+  if (detalhe.setor) {
+    doc.text(`Setor: ${detalhe.setor}`, 110, y);
+  }
   y += 6;
   doc.text(`Farmacêutico Responsável: ${detalhe.farmaceuticoNome || "—"} (${detalhe.farmaceuticoCrf || "—"})`, 14, y);
   y += 6;
@@ -133,6 +139,9 @@ export function gerarTermoDevolucaoConferenciaPdf(detalhe) {
   doc.text(`Devolução informada em: ${formatDateTimeBr(detalhe.dataDevolucaoMedico)}`, 105, y);
   y += 6;
   doc.text(`Médico Solicitante: ${detalhe.medicoNome || "—"} (${detalhe.medicoCrmv || "—"})`, 14, y);
+  if (detalhe.setor) {
+    doc.text(`Setor: ${detalhe.setor}`, 110, y);
+  }
   y += 6;
   doc.text(`Farmacêutico Conferente: ${detalhe.farmaceuticoNome || "—"} (${detalhe.farmaceuticoCrf || "—"})`, 14, y);
   y += 6;

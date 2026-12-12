@@ -21,6 +21,9 @@ import {
 } from "../services/solicitacaoService";
 import {
   MOTIVOS_CONTINGENCIA,
+  SETORES_HVU,
+  OUTRO_SETOR_VALUE,
+  resolverSetorFinal,
   formatDateTimeBr,
   getDataLocalInput,
   validateNovaSolicitacaoForm,
@@ -73,6 +76,8 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
   const [buscandoAnimais, setBuscandoAnimais] = useState(false);
 
+  const [setorSelecionado, setSetorSelecionado] = useState(isKit ? "Centro Cirúrgico" : "");
+  const [setorOutro, setSetorOutro] = useState("");
   const [itens, setItens] = useState([]);
   const [observacoesMedico, setObservacoesMedico] = useState("");
   const [justificativaForaExpediente, setJustificativaForaExpediente] = useState("");
@@ -230,6 +235,15 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
           codigoProntuario: ultima.animalProntuario,
         });
       }
+      if (ultima.setor) {
+        if (SETORES_HVU.includes(ultima.setor)) {
+          setSetorSelecionado(ultima.setor);
+          setSetorOutro("");
+        } else {
+          setSetorSelecionado(OUTRO_SETOR_VALUE);
+          setSetorOutro(ultima.setor);
+        }
+      }
       if (ultima.observacoesMedico) {
         setObservacoesMedico(ultima.observacoesMedico);
       }
@@ -245,15 +259,19 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
     e.preventDefault();
     if (isSubmitting || bloqueadoPorSuspensao) return;
 
+    const setorFinal = resolverSetorFinal(setorSelecionado, setorOutro);
+
     let created = null;
     if (isControlados) {
       const validationErrors = validateNovaSolicitacaoForm(itens);
+      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
       try {
         const payload = buildAbrirSolicitacaoGeralPayload({
           animalId: animalSelecionado?.id,
+          setor: setorFinal,
           itens,
           observacoesMedico,
           justificativaForaExpediente,
@@ -271,6 +289,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         justificativaContingencia,
         itens,
       });
+      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
@@ -278,6 +297,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         created = await abrirSolicitacaoContingencia({
           animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
           categoria: null,
+          setor: setorFinal,
           motivoContingencia: motivoContingencia.trim(),
           justificativaContingencia: justificativaContingencia.trim(),
           observacoesMedico: observacoesMedico.trim() || null,
@@ -300,12 +320,14 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         justificativaUrgenciaKit,
         itens,
       });
+      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
       try {
         created = await abrirKitCirurgico({
           animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
+          setor: setorFinal,
           dataProcedimento: dataProcedimentoIso,
           urgenciaKit: Boolean(urgenciaKit || exigeUrgencia),
           justificativaUrgenciaKit: (urgenciaKit || exigeUrgencia) ? justificativaUrgenciaKit.trim() : null,
@@ -450,6 +472,65 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
       </div>
 
       <form onSubmit={handleSubmit}>
+        {/* Setor Solicitante */}
+        <section
+          style={{
+            background: "#FFFFFF",
+            border: "1px solid #E5E7EB",
+            borderRadius: 14,
+            padding: 20,
+            marginBottom: 18,
+          }}
+        >
+          <h2 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 12px 0", color: "#111827" }}>
+            Setor Solicitante <span className={ui.requiredMark}>*</span>
+          </h2>
+          <div className={ui.formGrid}>
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="sfar-especial-setor">
+                Setor do HVU <span className={ui.requiredMark}>*</span>
+              </label>
+              <select
+                id="sfar-especial-setor"
+                className={ui.formControl}
+                value={setorSelecionado}
+                onChange={(e) => {
+                  setSetorSelecionado(e.target.value);
+                  setErrors((prev) => ({ ...prev, setor: undefined }));
+                }}
+              >
+                <option value="">Selecione o setor...</option>
+                {SETORES_HVU.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+                <option value={OUTRO_SETOR_VALUE}>Outro setor...</option>
+              </select>
+              {errors.setor && <span className={ui.formErrorText}>{errors.setor}</span>}
+            </div>
+            {setorSelecionado === OUTRO_SETOR_VALUE && (
+              <div className={ui.formGroup}>
+                <label className={ui.formLabel} htmlFor="sfar-especial-setor-outro">
+                  Especificar Setor <span className={ui.requiredMark}>*</span>
+                </label>
+                <input
+                  id="sfar-especial-setor-outro"
+                  type="text"
+                  maxLength={120}
+                  className={ui.formControl}
+                  placeholder="Informe o nome do setor..."
+                  value={setorOutro}
+                  onChange={(e) => {
+                    setSetorOutro(e.target.value);
+                    setErrors((prev) => ({ ...prev, setor: undefined }));
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* 1. Modelos básicos de Kit (somente modo kit) */}
         {isKit && modelosKit.length > 0 && (
           <section

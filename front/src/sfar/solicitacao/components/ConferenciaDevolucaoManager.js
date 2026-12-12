@@ -190,7 +190,7 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
       <PageHeader
         icon="clipboardCheck"
         title={`Conferência de Devolução · ${detalhe.numeroProtocolo}`}
-        subtitle={`Médico: ${detalhe.medicoNome} (${detalhe.medicoCrmv || "—"}) · Prazo devolução: ${formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}`}
+        subtitle={`Médico: ${detalhe.medicoNome} (${detalhe.medicoCrmv || "—"})${detalhe.setor ? ` · Setor: ${detalhe.setor}` : ""} · Prazo devolução: ${formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}`}
         actions={
           <>
             {(detalhe.conferenciasDevolucao || []).length > 0 && (

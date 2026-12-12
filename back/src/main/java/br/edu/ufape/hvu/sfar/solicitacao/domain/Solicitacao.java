@@ -155,6 +155,9 @@ public class Solicitacao {
     @Column(name = "observacoes_devolucao", columnDefinition = "TEXT")
     private String observacoesDevolucao;
 
+    @Column(name = "setor", length = 120)
+    private String setor;
+
     @OneToMany(mappedBy = "solicitacao", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<ItemSolicitacao> itens = new ArrayList<>();
@@ -162,6 +165,10 @@ public class Solicitacao {
     @OneToMany(mappedBy = "solicitacao", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dataHora ASC, id ASC")
     private List<HistoricoSolicitacao> historico = new ArrayList<>();
+
+    public void definirSetor(String setor) {
+        this.setor = normalizar(setor);
+    }
 
     public static Solicitacao abrirGeral(
             String numeroProtocolo,

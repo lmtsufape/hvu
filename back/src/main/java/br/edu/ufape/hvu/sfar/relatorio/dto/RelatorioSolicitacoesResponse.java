@@ -43,6 +43,7 @@ public record RelatorioSolicitacoesResponse(
             LocalDateTime prazoRegularizacaoContingencia,
             String medicoNome,
             String medicoCrmv,
+            String setor,
             String animalNome,
             String animalProntuario,
             long quantidadeItens

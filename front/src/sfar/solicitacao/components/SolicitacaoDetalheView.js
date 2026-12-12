@@ -631,6 +631,11 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
           </div>
 
           <div>
+            <div className={ui.formLabel}>Setor Solicitante</div>
+            <div>{detalhe.setor || "Não informado"}</div>
+          </div>
+
+          <div>
             <div className={ui.formLabel}>Farmacêutico Responsável</div>
             <div>
               {detalhe.farmaceuticoNome

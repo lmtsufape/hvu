@@ -28,6 +28,18 @@ public record AbrirSolicitacaoContingenciaRequest(
         String observacoesMedico,
 
         @NotEmpty(message = "Informe ao menos um item para a solicitação em contingência.")
-        List<@Valid ItemSolicitacaoCreateRequest> itens
+        List<@Valid ItemSolicitacaoCreateRequest> itens,
+
+        @Size(max = 120, message = "Setor deve ter no máximo 120 caracteres.")
+        String setor
 ) {
+    public AbrirSolicitacaoContingenciaRequest(
+            Long animalId,
+            CategoriaSolicitacao categoria,
+            String motivoContingencia,
+            String justificativaContingencia,
+            String observacoesMedico,
+            List<ItemSolicitacaoCreateRequest> itens) {
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, null);
+    }
 }

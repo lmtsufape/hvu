@@ -31,6 +31,31 @@ export const MOTIVOS_CONTINGENCIA = [
   "Atendimento fora do horário regular",
 ];
 
+export const SETORES_HVU = [
+  "Ambulatório",
+  "Anestesiologia",
+  "Centro Cirúrgico",
+  "Clínica Médica de Pequenos Animais",
+  "Clínica Médica de Grandes Animais",
+  "Clínica de Animais Silvestres",
+  "Diagnóstico por Imagem",
+  "Emergência",
+  "Internação",
+  "Laboratório Clínico",
+  "Reabilitação",
+];
+
+export const OUTRO_SETOR_VALUE = "__OUTRO__";
+
+export function resolverSetorFinal(setorSelecionado, setorOutro = "") {
+  if (setorSelecionado === OUTRO_SETOR_VALUE) {
+    const custom = String(setorOutro || "").trim();
+    return custom || null;
+  }
+  const val = String(setorSelecionado || "").trim();
+  return val || null;
+}
+
 export const TIPOS_DEVOLUCAO = [
   { value: "SOBRA_KIT_CIRURGICO", label: "Devolução de Kit Cirúrgico (pós-procedimento)" },
   { value: "DEVOLUCAO_MATERIAIS", label: "Devolução de Medicamentos / Materiais não utilizados" },
@@ -179,6 +204,7 @@ export function validateConferenciaDevolucaoForm(linhas = []) {
 
 export function buildAbrirSolicitacaoGeralPayload({
   animalId,
+  setor,
   itens = [],
   observacoesMedico,
   justificativaForaExpediente,
@@ -186,6 +212,7 @@ export function buildAbrirSolicitacaoGeralPayload({
 }) {
   return {
     animalId: animalId ? Number(animalId) : null,
+    setor: String(setor || "").trim() || null,
     itens: itens.map((item) => ({
       produtoId: Number(item.produtoId),
       quantidadeSolicitada: Number(item.quantidadeSolicitada),

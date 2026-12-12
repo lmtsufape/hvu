@@ -35,6 +35,7 @@ import {
   downloadCsvFile,
 } from "../utils/relatorioUtils";
 import {
+  SETORES_HVU,
   STATUS_SOLICITACAO_META,
   CATEGORIA_SOLICITACAO_META,
   DESTINACAO_ITEM_META,
@@ -70,6 +71,7 @@ function RelatoriosSfarManager() {
   const [dataFim, setDataFim] = useState(periodoInicial.dataFim);
   const [categoria, setCategoria] = useState("");
   const [status, setStatus] = useState("");
+  const [setor, setSetor] = useState("");
   const [medicoId, setMedicoId] = useState("");
   const [produtoId, setProdutoId] = useState("");
   const [tipoMovimentacao, setTipoMovimentacao] = useState("");
@@ -110,6 +112,7 @@ function RelatoriosSfarManager() {
           categoria: categoria || undefined,
           status: status || undefined,
           medicoId: medicoId || undefined,
+          setor: setor || undefined,
           somenteContingencia,
         }),
         buscarRelatorioMovimentacoes({
@@ -123,6 +126,7 @@ function RelatoriosSfarManager() {
           dataFim,
           destinacao: destinacao || undefined,
           medicoId: medicoId || undefined,
+          setor: setor || undefined,
         }),
         buscarLivroControlados({
           dataInicio,
@@ -145,6 +149,7 @@ function RelatoriosSfarManager() {
     dataFim,
     categoria,
     status,
+    setor,
     medicoId,
     produtoId,
     tipoMovimentacao,
@@ -162,6 +167,7 @@ function RelatoriosSfarManager() {
     setDataFim(padrao.dataFim);
     setCategoria("");
     setStatus("");
+    setSetor("");
     setMedicoId("");
     setProdutoId("");
     setTipoMovimentacao("");
@@ -179,12 +185,13 @@ function RelatoriosSfarManager() {
         r.contingencia ? "Sim" : "Não",
         r.medicoNome,
         r.medicoCrmv || "",
+        r.setor || "",
         r.animalNome || "",
         r.quantidadeItens,
       ]);
       downloadCsvFile(
         `sfar-relatorio-solicitacoes-${dataInicio}-a-${dataFim}.csv`,
-        ["Protocolo", "Data", "Categoria", "Status", "Contingência", "Médico", "CRMV", "Paciente", "Itens"],
+        ["Protocolo", "Data", "Categoria", "Status", "Contingência", "Médico", "CRMV", "Setor", "Paciente", "Itens"],
         rows
       );
     } else if (aba === "movimentacoes") {
@@ -210,6 +217,7 @@ function RelatoriosSfarManager() {
         formatDateTimeBr(d.dataRegistro),
         d.numeroProtocolo,
         d.medicoNome,
+        d.setor || "",
         d.produtoNome,
         d.numeroLote,
         DESTINACAO_ITEM_META[d.destinacao]?.label || d.destinacao,
@@ -220,7 +228,7 @@ function RelatoriosSfarManager() {
       ]);
       downloadCsvFile(
         `sfar-devolucoes-${dataInicio}-a-${dataFim}.csv`,
-        ["Data", "Protocolo", "Médico", "Produto", "Lote", "Destinação", "Qtd", "Receituário", "Prazo", "Farmacêutico"],
+        ["Data", "Protocolo", "Médico", "Setor", "Produto", "Lote", "Destinação", "Qtd", "Receituário", "Prazo", "Farmacêutico"],
         rows
       );
     } else {
@@ -287,7 +295,7 @@ function RelatoriosSfarManager() {
       y += 7;
       linhasTexto = (relSolicitacoes?.solicitacoes || []).map(
         (r) =>
-          `${r.numeroProtocolo} | ${formatDateTimeBr(r.dataCriacao)} | ${CATEGORIA_SOLICITACAO_META[r.categoria]?.label || r.categoria} | ${STATUS_SOLICITACAO_META[r.status]?.label || r.status} | Méd.: ${r.medicoNome}${r.contingencia ? " [CONTINGÊNCIA]" : ""}`
+          `${r.numeroProtocolo} | ${formatDateTimeBr(r.dataCriacao)} | ${CATEGORIA_SOLICITACAO_META[r.categoria]?.label || r.categoria} | ${STATUS_SOLICITACAO_META[r.status]?.label || r.status} | Méd.: ${r.medicoNome}${r.setor ? ` | Setor: ${r.setor}` : ""}${r.contingencia ? " [CONTINGÊNCIA]" : ""}`
       );
     } else if (aba === "movimentacoes") {
       linhasTexto = relMovimentacoes.map(
@@ -356,11 +364,13 @@ function RelatoriosSfarManager() {
     },
     {
       key: "medicoNome",
-      label: "Médico",
+      label: "Médico / Setor",
       render: (r) => (
         <div>
           <div>{r.medicoNome}</div>
-          {r.medicoCrmv && <div style={{ fontSize: 12, color: "#6B7280" }}>{r.medicoCrmv}</div>}
+          <div style={{ fontSize: 12, color: "#6B7280" }}>
+            {[r.medicoCrmv, r.setor].filter(Boolean).join(" · ") || "—"}
+          </div>
         </div>
       ),
     },
@@ -416,7 +426,16 @@ function RelatoriosSfarManager() {
   const devColumns = [
     { key: "dataRegistro", label: "Data", render: (d) => formatDateTimeBr(d.dataRegistro) },
     { key: "numeroProtocolo", label: "Protocolo" },
-    { key: "medicoNome", label: "Médico" },
+    {
+      key: "medicoNome",
+      label: "Médico / Setor",
+      render: (d) => (
+        <div>
+          <div>{d.medicoNome}</div>
+          {d.setor && <div style={{ fontSize: 12, color: "#6B7280" }}>{d.setor}</div>}
+        </div>
+      ),
+    },
     {
       key: "produtoNome",
       label: "Produto / Lote",
@@ -540,6 +559,22 @@ function RelatoriosSfarManager() {
             </option>
           ))}
         </select>
+
+        {(aba === "solicitacoes" || aba === "devolucoes") && (
+          <select
+            className={ui.selectInput}
+            aria-label="Filtrar por setor"
+            value={setor}
+            onChange={(e) => setSetor(e.target.value)}
+          >
+            <option value="">Todos os setores</option>
+            {SETORES_HVU.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        )}
 
         {aba === "solicitacoes" && (
           <>

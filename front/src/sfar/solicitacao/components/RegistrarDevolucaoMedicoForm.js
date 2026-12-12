@@ -201,6 +201,7 @@ function RegistrarDevolucaoMedicoForm({ initialSolicitacaoId = null }) {
                     <option key={s.id} value={s.id}>
                       {s.numeroProtocolo} · {CATEGORIA_SOLICITACAO_META[s.categoria]?.label || s.categoria} ·{" "}
                       {STATUS_SOLICITACAO_META[s.status]?.label || s.status}
+                      {s.setor ? ` · Setor: ${s.setor}` : ""}
                       {s.animalNome ? ` · Paciente: ${s.animalNome}` : ""}
                     </option>
                   ))}

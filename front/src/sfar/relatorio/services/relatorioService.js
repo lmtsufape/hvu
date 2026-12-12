@@ -7,6 +7,7 @@ export async function buscarRelatorioSolicitacoes(filtros = {}) {
   if (filtros.categoria) params.categoria = filtros.categoria;
   if (filtros.status) params.status = filtros.status;
   if (filtros.medicoId) params.medicoId = filtros.medicoId;
+  if (filtros.setor) params.setor = filtros.setor;
   if (filtros.somenteContingencia) params.somenteContingencia = true;
   const response = await api.get("/sfar/relatorios/solicitacoes", { params });
   return response.data;
@@ -28,6 +29,7 @@ export async function buscarRelatorioDevolucoes(filtros = {}) {
   if (filtros.dataFim) params.dataFim = filtros.dataFim;
   if (filtros.destinacao) params.destinacao = filtros.destinacao;
   if (filtros.medicoId) params.medicoId = filtros.medicoId;
+  if (filtros.setor) params.setor = filtros.setor;
   const response = await api.get("/sfar/relatorios/devolucoes", { params });
   return response.data;
 }

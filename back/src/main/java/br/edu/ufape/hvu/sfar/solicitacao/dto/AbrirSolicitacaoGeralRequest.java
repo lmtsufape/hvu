@@ -22,6 +22,17 @@ public record AbrirSolicitacaoGeralRequest(
         String justificativaForaExpediente,
 
         @Size(max = 500, message = "Justificativa técnica deve ter no máximo 500 caracteres.")
-        String justificativaReservaPessoal
+        String justificativaReservaPessoal,
+
+        @Size(max = 120, message = "Setor deve ter no máximo 120 caracteres.")
+        String setor
 ) {
+    public AbrirSolicitacaoGeralRequest(
+            Long animalId,
+            List<ItemSolicitacaoCreateRequest> itens,
+            String observacoesMedico,
+            String justificativaForaExpediente,
+            String justificativaReservaPessoal) {
+        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, null);
+    }
 }

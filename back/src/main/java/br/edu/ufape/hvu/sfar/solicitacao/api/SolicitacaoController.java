@@ -95,12 +95,13 @@ public class SolicitacaoController {
             @RequestParam(required = false) String termo,
             @RequestParam(required = false) CategoriaSolicitacao categoria,
             @RequestParam(required = false) StatusSolicitacao status,
+            @RequestParam(required = false) String setor,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             @RequestParam(required = false, defaultValue = "false") boolean somenteContingencia,
             @RequestParam(required = false, defaultValue = "false") boolean somenteDevolucoes) {
         return solicitacaoService.listarMinhas(
-                getAuthenticatedUserId(), termo, categoria, status, dataInicio, dataFim,
+                getAuthenticatedUserId(), termo, categoria, status, setor, dataInicio, dataFim,
                 somenteContingencia, somenteDevolucoes);
     }
 
@@ -188,12 +189,13 @@ public class SolicitacaoController {
             @RequestParam(required = false) Long medicoId,
             @RequestParam(required = false) CategoriaSolicitacao categoria,
             @RequestParam(required = false) StatusSolicitacao status,
+            @RequestParam(required = false) String setor,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             @RequestParam(required = false, defaultValue = "false") boolean somenteContingencia,
             @RequestParam(required = false, defaultValue = "false") boolean somenteDevolucoes) {
         return solicitacaoService.listarTodas(
-                termo, medicoId, categoria, status, dataInicio, dataFim, somenteContingencia, somenteDevolucoes);
+                termo, medicoId, categoria, status, setor, dataInicio, dataFim, somenteContingencia, somenteDevolucoes);
     }
 
     @GetMapping("/{id}")

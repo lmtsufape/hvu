@@ -247,11 +247,11 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 
 ---
 
-## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V42` aplicadas; próximas `V43+`)
+## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V43` aplicadas; próximas `V44+`)
 
 > **Regra obrigatória:** O Hibernate opera com `ddl-auto: validate`. **A cada criação ou alteração em qualquer `@Entity` / model, uma nova migration Flyway incremental (`V{n+1}__descricao_snake_case.sql`) DEVE ser criada na mesma entrega.** Nunca altere uma migration já aplicada em ambiente compartilhado/produção.
 
-### Migrations SFAR Aplicadas (`V35`–`V42` — Imutáveis)
+### Migrations SFAR Aplicadas (`V35`–`V43` — Imutáveis)
 - **`V35__criar_tabela_produto.sql`:** cria tabela `produto` (`id`, `codigo` UNIQUE, `nome`, `descricao`, `categoria VARCHAR(255)`, `unidade_medida VARCHAR(255)`, `valor_unitario DOUBLE PRECISION CHECK >= 0`, `documento_registro`).
 - **`V36__adicionar_ativo_em_produto.sql`:** adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `produto`.
 - **`V37__criar_tabela_fornecedor.sql`:** cria tabela `fornecedor` (`id`, `nome`, `cnpj VARCHAR(14)` UNIQUE, `contato`, `email`, `ativo BOOLEAN NOT NULL DEFAULT TRUE`).
@@ -260,7 +260,8 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 - **`V40__criar_modulo_sfar_solicitacoes.sql`:** cria `sfar_protocolo_contador`, `sfar_solicitacao`, `sfar_item_solicitacao`, `sfar_dispensacao_item`, `sfar_historico_solicitacao` e 6 índices compostos.
 - **`V41__criar_modulo_sfar_especiais_e_devolucoes.sql`:** adiciona colunas de contingência, kits e devolução em `sfar_solicitacao` e cria `sfar_reserva_kit_item`, `sfar_modelo_kit`, `sfar_modelo_kit_item`, `sfar_devolucao_item_medico`, `sfar_conferencia_devolucao_item` e 6 índices compostos.
 - **`V42__criar_modulo_sfar_notificacoes.sql`:** cria `sfar_notificacao` e 2 índices compostos (`idx_sfar_notif_dest_lida_data`, `idx_sfar_notif_dedup`).
-- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V43__...`, sempre sincronizado com os models.
+- **`V43__adicionar_setor_em_sfar_solicitacao.sql`:** adiciona coluna `setor VARCHAR(120)` + índice `idx_sfar_sol_setor` em `sfar_solicitacao` (sem alterar a entidade legada `Medico`).
+- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V44__...`, sempre sincronizado com os models.
 
 ---
 
@@ -463,7 +464,7 @@ Em vez de jogar 6–7 cards da farmácia diretamente na tela inicial do médico 
 
 | # | Inconsistência / Lacuna | Decisão Consolidada |
 |---|---|---|
-| **I1** | Uso de `"Servidor"` em 8+ telas e `"Setor"` em Devolução (`173:183`) e Relatórios (`441:187`). | Trocar `"Servidor"` por **`Médico`**. Para `"Setor"`, usar a **`Especialidade`** do médico (já existente no banco) ou omitir se não aplicável — sem criar entidade extra fora do UML. |
+| **I1** | Uso de `"Servidor"` em 8+ telas e `"Setor"` em Devolução (`173:183`) e Relatórios (`441:187`). | Trocar `"Servidor"` por **`Médico`**. Para `"Setor"` (distinto de `Especialidade`), armazenar `setor VARCHAR(120)` diretamente em **`sfar_solicitacao`** (`V43`), mantendo a entidade legada `Medico` intocada e expondo seletor/filtros em todas as telas e relatórios SFAR. |
 | **I2** | Aviso *"Requer solicitação com 24 horas de antecedência"* copiado por engano na `Solicitação geral` (`75:340`). | Manter 24h **somente** em `Kits Cirúrgicos` (Art. 17 §2º); em `Solicitação Geral`, exibir apenas *"Retirada em até 4 dias úteis"* (Art. 15). |
 | **I3** | Notificações/Histórico exibiam *"Regularização em até 24 horas"*. | Padronizar para **48 horas úteis** conforme Art. 11, III da Resolução e Relatório `441:187`. |
 | **I4** | Seção 4 ("Recebimento e Uso Exclusivo da Farmácia") colada nos formulários de abertura do médico (`75:340`, `75:248`, `98:2`). | **Remover** dos formulários de criação; manter exclusivamente no fluxo de **Detalhe da Solicitação**. |

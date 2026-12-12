@@ -43,6 +43,7 @@ public record SolicitacaoDetalheResponse(
         long medicoId,
         String medicoNome,
         String medicoCrmv,
+        String setor,
         String farmaceuticoNome,
         String farmaceuticoCrf,
         AnimalResumoSfar animal,
