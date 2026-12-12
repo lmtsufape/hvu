@@ -21,6 +21,9 @@ import br.edu.ufape.hvu.sfar.shared.integration.MedicoLookupPort;
 import br.edu.ufape.hvu.sfar.shared.integration.MedicoResumoSfar;
 import br.edu.ufape.hvu.sfar.shared.seed.SfarSeeder;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.ItemSolicitacao;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.ModeloKit;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.ModeloKitItem;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.ModeloKitRepository;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.Solicitacao;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.SolicitacaoRepository;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +38,7 @@ public class SolicitacaoSfarSeeder implements SfarSeeder {
     private static final Logger log = LoggerFactory.getLogger(SolicitacaoSfarSeeder.class);
 
     private final SolicitacaoRepository solicitacaoRepository;
+    private final ModeloKitRepository modeloKitRepository;
     private final ProdutoRepository produtoRepository;
     private final FarmaceuticoRepository farmaceuticoRepository;
     private final MedicoLookupPort medicoLookupPort;
@@ -121,6 +125,20 @@ public class SolicitacaoSfarSeeder implements SfarSeeder {
             concluida.confirmarRecebimento(medico, "Conferido", agora.minusDays(2).plusHours(3));
             solicitacaoRepository.save(concluida);
             log.info("Seeder SFAR: solicitação SFAR-SEED-0003 (CONCLUIDA) criada.");
+        }
+
+        if (!modeloKitRepository.existsByNomeIgnoreCase("Kit Cirúrgico Básico — Castração")) {
+            ModeloKit kitBasico = new ModeloKit();
+            kitBasico.setNome("Kit Cirúrgico Básico — Castração");
+            kitBasico.setDescricao("Conjunto padronizado de insumos e medicações para procedimento eletivo.");
+            kitBasico.setAtivo(true);
+            kitBasico.setCriadoEm(agora);
+            kitBasico.substituirItens(List.of(
+                    ModeloKitItem.criar(prod1Opt.get(), 2, "Pós-operatório"),
+                    ModeloKitItem.criar(prod2Opt.get(), 10, "Paramentação e acesso")
+            ));
+            modeloKitRepository.save(kitBasico);
+            log.info("Seeder SFAR: modelo de kit cirúrgico básico criado.");
         }
     }
 }

@@ -7,13 +7,19 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import br.edu.ufape.hvu.model.Animal;
 import br.edu.ufape.hvu.sfar.shared.integration.AnimalResumoSfar;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.ConferenciaDevolucaoItem;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.DevolucaoItemMedico;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DispensacaoItem;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.HistoricoSolicitacao;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.ItemSolicitacao;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.ReservaKitItem;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.Solicitacao;
+import br.edu.ufape.hvu.sfar.solicitacao.dto.ConferenciaDevolucaoItemResponse;
+import br.edu.ufape.hvu.sfar.solicitacao.dto.DevolucaoItemMedicoResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.DispensacaoItemResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.HistoricoSolicitacaoItemResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ItemSolicitacaoDetalheResponse;
+import br.edu.ufape.hvu.sfar.solicitacao.dto.ReservaKitItemResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.SolicitacaoDetalheResponse;
 
 @Component
@@ -26,6 +32,9 @@ public class SolicitacaoMapper {
             Solicitacao sol,
             List<ItemSolicitacao> itens,
             List<DispensacaoItem> dispensacoes,
+            List<ReservaKitItem> reservas,
+            List<DevolucaoItemMedico> devolucoesInformadas,
+            List<ConferenciaDevolucaoItem> conferencias,
             List<HistoricoSolicitacao> historico,
             boolean visaoFarmaceutico,
             Map<Long, Integer> saldoDisponivelPorProduto,
@@ -33,6 +42,8 @@ public class SolicitacaoMapper {
 
         Map<Long, List<DispensacaoItem>> dispPorItem = dispensacoes.stream()
                 .collect(Collectors.groupingBy(d -> d.getItemSolicitacao().getId()));
+        Map<Long, List<ReservaKitItem>> reservasPorItem = reservas.stream()
+                .collect(Collectors.groupingBy(r -> r.getItemSolicitacao().getId()));
 
         List<ItemSolicitacaoDetalheResponse> itensDto = itens.stream()
                 .map(item -> {
@@ -42,6 +53,15 @@ public class SolicitacaoMapper {
                             .stream()
                             .map(this::toDispensacaoResponse)
                             .toList();
+
+                    List<ReservaKitItem> itemReservas = reservasPorItem.getOrDefault(item.getId(), Collections.emptyList());
+                    int qtdReservadaAtiva = itemReservas.stream()
+                            .filter(ReservaKitItem::isAtiva)
+                            .mapToInt(ReservaKitItem::getQuantidadeReservada)
+                            .sum();
+                    List<ReservaKitItemResponse> reservasDto = visaoFarmaceutico
+                            ? itemReservas.stream().map(this::toReservaResponse).toList()
+                            : Collections.emptyList();
 
                     Integer saldoEstoque = visaoFarmaceutico
                             ? saldoDisponivelPorProduto.getOrDefault(produtoId, 0)
@@ -63,13 +83,53 @@ public class SolicitacaoMapper {
                             item.getQuantidadeSolicitada(),
                             item.getQuantidadeDispensada(),
                             item.getQuantidadeRestante(),
+                            item.getQuantidadeDevolvida(),
+                            item.getQuantidadeDescartada(),
+                            qtdReservadaAtiva,
                             item.getObservacao(),
                             saldoEstoque,
                             mediaHistorica != null ? Math.round(mediaHistorica * 10.0) / 10.0 : null,
                             acimaMedia,
-                            disps
+                            disps,
+                            reservasDto
                     );
                 })
+                .toList();
+
+        List<DevolucaoItemMedicoResponse> devolucoesDto = devolucoesInformadas.stream()
+                .map(d -> new DevolucaoItemMedicoResponse(
+                        d.getId(),
+                        d.getItemSolicitacao().getId(),
+                        d.getItemSolicitacao().getProduto().getCodigo(),
+                        d.getItemSolicitacao().getProduto().getNome(),
+                        d.getLote().getId(),
+                        d.getLote().getNumeroLote(),
+                        d.getLote().getDataValidade(),
+                        d.getQuantidadeInformada(),
+                        d.getObservacao(),
+                        d.isConferido()
+                ))
+                .toList();
+
+        List<ConferenciaDevolucaoItemResponse> conferenciasDto = conferencias.stream()
+                .map(c -> new ConferenciaDevolucaoItemResponse(
+                        c.getId(),
+                        c.getItemSolicitacao().getId(),
+                        c.getItemSolicitacao().getProduto().getCodigo(),
+                        c.getItemSolicitacao().getProduto().getNome(),
+                        c.getLote().getId(),
+                        c.getLote().getNumeroLote(),
+                        c.getLote().getDataValidade(),
+                        c.getDestinacao(),
+                        c.getQuantidade(),
+                        c.getNumeroReceituario(),
+                        c.getJustificativa(),
+                        c.isReintegradoAoEstoque(),
+                        c.isRegularizadoNoPrazo(),
+                        c.getObservacao(),
+                        c.getFarmaceutico().getNome(),
+                        c.getDataRegistro()
+                ))
                 .toList();
 
         List<HistoricoSolicitacaoItemResponse> historicoDto = historico.stream()
@@ -94,13 +154,25 @@ public class SolicitacaoMapper {
                 sol.getCategoria(),
                 sol.getStatus(),
                 sol.isContingencia(),
+                sol.getMotivoContingencia(),
                 sol.getJustificativaContingencia(),
                 sol.getPrazoRegularizacaoContingencia(),
+                sol.isContingenciaRegularizada(),
+                sol.getContingenciaRegularizadaEm(),
+                sol.getObservacaoRegularizacao(),
                 sol.getDataCriacao(),
                 sol.getDataProcedimento(),
                 sol.getPrazoMontagem(),
+                sol.isUrgenciaKit(),
+                sol.getJustificativaUrgenciaKit(),
+                sol.isUrgenciaKitAutorizada(),
                 sol.getDataLimiteRetirada(),
                 sol.getDataLimiteDevolucaoKit(),
+                sol.getJustificativaDevolucaoExcepcional(),
+                sol.getDataDevolucaoMedico(),
+                sol.getTipoDevolucao(),
+                sol.getMotivoDevolucao(),
+                sol.getObservacoesDevolucao(),
                 sol.getProrrogacoesRetirada(),
                 podeProrrogar,
                 sol.getJustificativaProrrogacao(),
@@ -120,6 +192,8 @@ public class SolicitacaoMapper {
                 sol.getObservacoesFarmaceutico(),
                 sol.getMotivoCancelamento(),
                 itensDto,
+                devolucoesDto,
+                conferenciasDto,
                 historicoDto
         );
     }
@@ -143,6 +217,20 @@ public class SolicitacaoMapper {
                 disp.getNumeroReceituario(),
                 disp.getFarmaceutico().getNome(),
                 disp.isEstornada()
+        );
+    }
+
+    private ReservaKitItemResponse toReservaResponse(ReservaKitItem r) {
+        return new ReservaKitItemResponse(
+                r.getId(),
+                r.getLote().getId(),
+                r.getLote().getNumeroLote(),
+                r.getLote().getDataValidade(),
+                r.getQuantidadeReservada(),
+                r.isAtiva(),
+                r.getDataReserva(),
+                r.getLiberadaEm(),
+                r.getFarmaceutico().getNome()
         );
     }
 

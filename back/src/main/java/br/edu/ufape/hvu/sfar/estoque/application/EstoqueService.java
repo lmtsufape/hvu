@@ -314,6 +314,127 @@ public class EstoqueService {
         return salvo;
     }
 
+    @Transactional
+    public Lote reservarParaKit(
+            Long loteId,
+            int quantidade,
+            Usuario responsavel,
+            String motivo,
+            String observacao,
+            Long referenciaSolicitacaoId) {
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        LocalDate hoje = LocalDate.now();
+        int saldoAnterior = lote.debitarParaConsumo(quantidade, hoje);
+        Lote salvo = loteRepository.save(lote);
+
+        MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
+                salvo,
+                responsavel,
+                TipoMovimentacao.RESERVA_KIT,
+                quantidade,
+                saldoAnterior,
+                salvo.getQuantidadeAtual(),
+                motivo,
+                observacao,
+                referenciaSolicitacaoId,
+                LocalDateTime.now());
+        movimentacaoRepository.save(mov);
+        return salvo;
+    }
+
+    @Transactional
+    public Lote liberarReservaKit(
+            Long loteId,
+            int quantidade,
+            Usuario responsavel,
+            String motivo,
+            String observacao,
+            Long referenciaSolicitacaoId) {
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        LocalDate hoje = LocalDate.now();
+        int saldoAnterior = lote.estornarConsumo(quantidade, hoje);
+        Lote salvo = loteRepository.save(lote);
+
+        MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
+                salvo,
+                responsavel,
+                TipoMovimentacao.LIBERACAO_RESERVA,
+                quantidade,
+                saldoAnterior,
+                salvo.getQuantidadeAtual(),
+                motivo,
+                observacao,
+                referenciaSolicitacaoId,
+                LocalDateTime.now());
+        movimentacaoRepository.save(mov);
+        return salvo;
+    }
+
+    @Transactional
+    public Lote registrarConversaoReservaEmDispensacao(
+            Long loteId,
+            int quantidade,
+            Usuario responsavel,
+            String motivo,
+            String observacao,
+            Long referenciaSolicitacaoId) {
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        int saldoAtual = lote.getQuantidadeAtual();
+        MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
+                lote,
+                responsavel,
+                TipoMovimentacao.SAIDA_DISPENSACAO,
+                quantidade,
+                saldoAtual,
+                saldoAtual,
+                motivo,
+                observacao,
+                referenciaSolicitacaoId,
+                LocalDateTime.now());
+        movimentacaoRepository.save(mov);
+        return lote;
+    }
+
+    @Transactional
+    public Lote reintegrarDevolucao(
+            Long loteId,
+            int quantidade,
+            Usuario responsavel,
+            String motivo,
+            String observacao,
+            Long referenciaSolicitacaoId) {
+        return estornarDispensacao(loteId, quantidade, responsavel, motivo, observacao, referenciaSolicitacaoId);
+    }
+
+    @Transactional
+    public Lote registrarAuditoriaDescarteDevolucao(
+            Long loteId,
+            int quantidade,
+            Usuario responsavel,
+            String motivo,
+            String observacao,
+            Long referenciaSolicitacaoId) {
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        int saldoAtual = lote.getQuantidadeAtual();
+        MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
+                lote,
+                responsavel,
+                TipoMovimentacao.SAIDA_DESCARTE,
+                quantidade,
+                saldoAtual,
+                saldoAtual,
+                motivo,
+                observacao,
+                referenciaSolicitacaoId,
+                LocalDateTime.now());
+        movimentacaoRepository.save(mov);
+        return lote;
+    }
+
     @Transactional(readOnly = true)
     public Map<Long, Integer> consultarSaldoDisponivelPorProdutos() {
         return mapearSaldoDisponivel(LocalDate.now());

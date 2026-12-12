@@ -6,6 +6,8 @@ public record IndicadoresSolicitacaoResponse(
         long disponiveisRetirada,
         long atendidasParcialmente,
         long concluidas,
-        long comAlertaReserva
+        long comAlertaReserva,
+        long kitsAguardandoDevolucao,
+        long contingenciasPendentes
 ) {
 }
