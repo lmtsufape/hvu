@@ -198,8 +198,12 @@ public class EstoqueService {
         LocalDate hoje = LocalDate.now();
         lote.alterarSituacao(request.situacao(), hoje);
         Lote salvo = loteRepository.save(lote);
+        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        if (request.situacao() != SituacaoLote.DISPONIVEL) {
+            verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
+        }
 
-        return mapper.toLoteEstoqueResumo(salvo, mapearSaldoDisponivel(hoje), mapearUltimaMovimentacao());
+        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
     }
 
     @Transactional
@@ -454,9 +458,11 @@ public class EstoqueService {
         LocalDate hoje = LocalDate.now();
         List<Lote> expirados = loteRepository.findLotesExpiradosNaoMarcados(hoje);
         int atualizados = 0;
+        java.util.Set<Produto> produtosAfetados = new java.util.LinkedHashSet<>();
         for (Lote lote : expirados) {
             if (lote.marcarVencidoSeExpirado(hoje)) {
                 loteRepository.save(lote);
+                produtosAfetados.add(lote.getProduto());
                 notificacaoService.notificarFarmaceuticos(
                         "Lote vencido: " + lote.getNumeroLote(),
                         "O lote " + lote.getNumeroLote() + " (" + lote.getProduto().getNome()
@@ -464,8 +470,14 @@ public class EstoqueService {
                                 + lote.getQuantidadeAtual() + " unidade(s).",
                         TipoReferenciaNotificacao.LOTE_VENCIMENTO,
                         lote.getId(),
-                        true);
+                        false);
                 atualizados++;
+            }
+        }
+        if (!produtosAfetados.isEmpty()) {
+            Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+            for (Produto prod : produtosAfetados) {
+                verificarENotificarEstoqueBaixo(prod, saldos);
             }
         }
         if (atualizados > 0) {
@@ -503,7 +515,7 @@ public class EstoqueService {
             return;
         }
         int saldoAtual = saldosDisponiveis.getOrDefault(produto.getId(), 0);
-        if (saldoAtual <= produto.getEstoqueMinimo()) {
+        if (saldoAtual < produto.getEstoqueMinimo()) {
             notificacaoService.notificarFarmaceuticos(
                     "Estoque baixo: " + produto.getNome(),
                     "O produto " + produto.getCodigo() + " — " + produto.getNome()

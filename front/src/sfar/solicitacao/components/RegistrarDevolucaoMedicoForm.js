@@ -188,7 +188,7 @@ function RegistrarDevolucaoMedicoForm({ initialSolicitacaoId = null }) {
               1. Dados da Devolução
             </h2>
             <div className={ui.formGrid}>
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>
                   Solicitação / Kit Vinculado <span className={ui.requiredMark}>*</span>
                 </label>
@@ -237,10 +237,10 @@ function RegistrarDevolucaoMedicoForm({ initialSolicitacaoId = null }) {
                 />
               </div>
 
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>Observações</label>
                 <textarea
-                  className={ui.formTextarea}
+                  className={`${ui.formControl} ${ui.formTextarea}`}
                   rows={2}
                   placeholder="Informações sobre integridade de embalagens, descarte ou uso..."
                   value={observacoesDevolucao}

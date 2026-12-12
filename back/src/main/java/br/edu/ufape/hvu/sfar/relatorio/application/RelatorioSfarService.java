@@ -306,12 +306,18 @@ public class RelatorioSfarService {
                     JOIN FETCH m.usuario u
                     WHERE p.controleEspecial = true
                       AND p.id = COALESCE(:produtoId, p.id)
-                      AND m.tipoMovimentacao IN (
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_NOTA,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_AVULSA,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_DOACAO,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_PERMUTA,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.AJUSTE_INVENTARIO
+                      AND (
+                          m.tipoMovimentacao IN (
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_NOTA,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_AVULSA,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_DOACAO,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_PERMUTA,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.AJUSTE_INVENTARIO
+                          )
+                          OR (
+                              m.tipoMovimentacao = br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_DESCARTE
+                              AND m.referenciaId IS NULL
+                          )
                       )
                       AND (CAST(:inicio AS timestamp) IS NULL OR m.dataHora >= :inicio)
                       AND (CAST(:fim AS timestamp) IS NULL OR m.dataHora <= :fim)
@@ -325,6 +331,8 @@ public class RelatorioSfarService {
                 if (m.getTipoMovimentacao() == TipoMovimentacao.ENTRADA_NOTA
                         || m.getTipoMovimentacao() == TipoMovimentacao.ENTRADA_AVULSA) {
                     totalEntradas += m.getQuantidade();
+                } else if (m.getTipoMovimentacao() == TipoMovimentacao.SAIDA_DESCARTE) {
+                    totalDescartes += m.getQuantidade();
                 }
                 registros.add(new RelatorioControladosResponse.ExtratoControladoItem(
                         m.getDataHora(),

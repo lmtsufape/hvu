@@ -19,6 +19,10 @@ public class SolicitacaoScheduler {
     @Scheduled(cron = "${sfar.scheduler.retiradas-vencidas-cron:0 15 6 * * *}")
     public void executarRotinaDiariaRetiradasVencidas() {
         int canceladas = solicitacaoService.processarVencidasNaoRetiradas();
-        log.debug("Rotina agendada SFAR (retiradas vencidas) finalizada. Canceladas: {}", canceladas);
+        int kitsAtrasados = solicitacaoService.processarAlertasKitsAtrasados();
+        int contingenciasVencidas = solicitacaoService.processarAlertasContingenciasVencidas();
+        log.debug(
+                "Rotina agendada SFAR (solicitações) finalizada. Canceladas: {}, Kits atrasados alertados: {}, Contingências vencidas alertadas: {}",
+                canceladas, kitsAtrasados, contingenciasVencidas);
     }
 }

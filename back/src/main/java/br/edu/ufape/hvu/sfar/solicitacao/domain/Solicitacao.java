@@ -382,8 +382,9 @@ public class Solicitacao {
             LocalDateTime agora) {
         boolean elegivelKit = this.categoria == CategoriaSolicitacao.KIT_CIRURGICO
                 && this.status == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT;
-        boolean elegivelEntregue = this.entregueEm != null
-                && (this.status == StatusSolicitacao.CONCLUIDA || this.status == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT);
+        boolean elegivelEntregue = this.categoria != CategoriaSolicitacao.KIT_CIRURGICO
+                && this.entregueEm != null
+                && this.status == StatusSolicitacao.CONCLUIDA;
         if (!elegivelKit && !elegivelEntregue) {
             throw new SfarDomainException("Esta solicitação não está elegível para registro de devolução.");
         }
@@ -515,6 +516,14 @@ public class Solicitacao {
     }
 
     public void confirmarEntrega(Farmaceutico responsavel, String observacaoEntrega, LocalDateTime agora) {
+        confirmarEntrega(responsavel, observacaoEntrega, agora, null);
+    }
+
+    public void confirmarEntrega(
+            Farmaceutico responsavel,
+            String observacaoEntrega,
+            LocalDateTime agora,
+            LocalDateTime limiteDevolucaoKitCalculado) {
         if (!this.status.isAguardandoRetirada()) {
             throw new SfarDomainException("Somente solicitações disponíveis para retirada podem ter entrega confirmada.");
         }
@@ -529,7 +538,7 @@ public class Solicitacao {
                 : "Entrega registrada pela farmácia ao médico solicitante.";
         if (this.confirmadoRecebimentoEm != null) {
             StatusSolicitacao anterior = this.status;
-            StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora);
+            StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
             this.status = destino;
             registrarEvento(responsavel, anterior, destino, descricao, agora);
         } else {
@@ -538,6 +547,14 @@ public class Solicitacao {
     }
 
     public void confirmarRecebimento(Medico solicitante, String observacaoRecebimento, LocalDateTime agora) {
+        confirmarRecebimento(solicitante, observacaoRecebimento, agora, null);
+    }
+
+    public void confirmarRecebimento(
+            Medico solicitante,
+            String observacaoRecebimento,
+            LocalDateTime agora,
+            LocalDateTime limiteDevolucaoKitCalculado) {
         if (!this.status.isAguardandoRetirada()) {
             throw new SfarDomainException("Somente solicitações disponíveis para retirada podem ter recebimento confirmado.");
         }
@@ -549,7 +566,7 @@ public class Solicitacao {
             this.entregueEm = agora;
         }
         StatusSolicitacao anterior = this.status;
-        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora);
+        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
         this.status = destino;
         String obs = normalizar(observacaoRecebimento);
         String sufixo = destino == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
@@ -561,13 +578,19 @@ public class Solicitacao {
         registrarEvento(solicitante, anterior, destino, descricao, agora);
     }
 
-    private StatusSolicitacao resolverStatusAposEntregaERecebimento(LocalDateTime agora) {
+    private StatusSolicitacao resolverStatusAposEntregaERecebimento(
+            LocalDateTime agora,
+            LocalDateTime limiteDevolucaoKitCalculado) {
         if (this.categoria == CategoriaSolicitacao.KIT_CIRURGICO) {
             if (this.dataLimiteDevolucaoKit == null) {
-                LocalDateTime referencia = (this.dataProcedimento != null && this.dataProcedimento.isAfter(agora))
-                        ? this.dataProcedimento
-                        : agora;
-                this.dataLimiteDevolucaoKit = referencia.toLocalDate().atTime(16, 30);
+                if (limiteDevolucaoKitCalculado != null) {
+                    this.dataLimiteDevolucaoKit = limiteDevolucaoKitCalculado;
+                } else {
+                    LocalDateTime referencia = (this.dataProcedimento != null && this.dataProcedimento.isAfter(agora))
+                            ? this.dataProcedimento
+                            : agora;
+                    this.dataLimiteDevolucaoKit = referencia.toLocalDate().atTime(16, 30);
+                }
             }
             return StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT;
         }

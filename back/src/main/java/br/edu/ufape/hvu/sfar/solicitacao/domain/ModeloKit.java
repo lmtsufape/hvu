@@ -2,7 +2,9 @@ package br.edu.ufape.hvu.sfar.solicitacao.domain;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,10 +46,28 @@ public class ModeloKit {
     private List<ModeloKitItem> itens = new ArrayList<>();
 
     public void substituirItens(List<ModeloKitItem> novosItens) {
-        this.itens.clear();
-        for (ModeloKitItem item : novosItens) {
-            item.setModeloKit(this);
-            this.itens.add(item);
+        Map<Long, ModeloKitItem> novosPorProduto = new LinkedHashMap<>();
+        for (ModeloKitItem novo : novosItens) {
+            novosPorProduto.put(novo.getProduto().getId(), novo);
+        }
+
+        this.itens.removeIf(existente -> !novosPorProduto.containsKey(existente.getProduto().getId()));
+
+        Map<Long, ModeloKitItem> existentesPorProduto = new LinkedHashMap<>();
+        for (ModeloKitItem existente : this.itens) {
+            existentesPorProduto.put(existente.getProduto().getId(), existente);
+        }
+
+        for (ModeloKitItem novo : novosItens) {
+            Long produtoId = novo.getProduto().getId();
+            ModeloKitItem existente = existentesPorProduto.get(produtoId);
+            if (existente != null) {
+                existente.setQuantidadePadrao(novo.getQuantidadePadrao());
+                existente.setObservacao(novo.getObservacao());
+            } else {
+                novo.setModeloKit(this);
+                this.itens.add(novo);
+            }
         }
     }
 }

@@ -13,7 +13,10 @@ export function resolverDestinoNotificacao(notif, role) {
   const isFarmaceutico = role === "farmaceutico";
   if (!notif) return isFarmaceutico ? "/sfar/farmaceutico/notificacoes" : "/sfar/medico/notificacoes";
 
-  if (notif.tipoReferencia === "ESTOQUE_BAIXO" || notif.tipoReferencia === "LOTE_VENCIMENTO") {
+  if (
+    isFarmaceutico &&
+    (notif.tipoReferencia === "ESTOQUE_BAIXO" || notif.tipoReferencia === "LOTE_VENCIMENTO")
+  ) {
     return "/sfar/farmaceutico/estoque";
   }
   if (notif.referenciaId) {
@@ -31,6 +34,7 @@ function NotificacaoDropdown({ role = "farmaceutico" }) {
   const [naoLidas, setNaoLidas] = useState(0);
   const [recentes, setRecentes] = useState([]);
   const [carregando, setCarregando] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const atualizarContador = useCallback(async () => {
     try {
@@ -76,25 +80,35 @@ function NotificacaoDropdown({ role = "farmaceutico" }) {
   }, [open]);
 
   const handleAbrirNotificacao = async (notif) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     setOpen(false);
-    if (!notif.lida) {
-      try {
-        await marcarNotificacaoComoLida(notif.id);
-        setNaoLidas((prev) => Math.max(0, prev - 1));
-      } catch {
-        // Silencioso
+    try {
+      if (!notif.lida) {
+        try {
+          await marcarNotificacaoComoLida(notif.id);
+          setNaoLidas((prev) => Math.max(0, prev - 1));
+        } catch {
+          // Silencioso
+        }
       }
+      router.push(resolverDestinoNotificacao(notif, role));
+    } finally {
+      setIsSubmitting(false);
     }
-    router.push(resolverDestinoNotificacao(notif, role));
   };
 
   const handleLerTodas = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       await marcarTodasNotificacoesComoLidas();
       setNaoLidas(0);
       setRecentes((prev) => prev.map((n) => ({ ...n, lida: true })));
     } catch {
       // Silencioso
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

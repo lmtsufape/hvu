@@ -129,7 +129,8 @@ public class NotaFiscalPdfStorage {
         if (nomeOriginal == null || nomeOriginal.isBlank()) {
             return "nota-fiscal.pdf";
         }
-        String apenasNome = Paths.get(nomeOriginal.replace("\\", "/")).getFileName().toString().trim();
+        Path fileNamePath = Paths.get(nomeOriginal.replace("\\", "/")).getFileName();
+        String apenasNome = fileNamePath != null ? fileNamePath.toString().trim() : "nota-fiscal.pdf";
         apenasNome = apenasNome.replaceAll("[\\r\\n\"\\\\/:*?<>|]", "_");
         if (apenasNome.length() > 200) {
             apenasNome = apenasNome.substring(apenasNome.length() - 200);

@@ -812,6 +812,9 @@ function RelatoriosSfarManager() {
           <DataTable
             columns={ctrlColumns}
             data={relControlados?.registros || []}
+            rowKey={(item, idx) =>
+              `${item.tipoEvento || "EV"}-${item.dataHora || ""}-${item.produtoCodigo || ""}-${item.numeroLote || ""}-${idx}`
+            }
             loading={loading}
             emptyTitle="Nenhum movimento de medicamento controlado no período"
             emptyDescription="O livro auditável consolida entradas, dispensações com receituário, devoluções e descartes de medicamentos de controle especial."

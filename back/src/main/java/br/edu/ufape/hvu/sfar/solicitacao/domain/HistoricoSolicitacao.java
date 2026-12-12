@@ -60,7 +60,8 @@ public class HistoricoSolicitacao {
         hist.usuario = usuario;
         hist.statusAnterior = statusAnterior;
         hist.statusNovo = statusNovo;
-        hist.descricao = descricao;
+        String texto = descricao != null ? descricao.trim() : "";
+        hist.descricao = texto.length() > 600 ? texto.substring(0, 597) + "..." : texto;
         hist.dataHora = dataHora != null ? dataHora : LocalDateTime.now();
         return hist;
     }

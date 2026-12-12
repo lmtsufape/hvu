@@ -401,7 +401,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         </div>
       )}
 
-      {expediente && !expediente.dentroDoExpediente && !isContingencia && (
+      {expediente && !expediente.dentroExpediente && !isContingencia && (
         <div
           style={{
             display: "flex",
@@ -528,7 +528,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                   onChange={(e) => setHoraProcedimento(e.target.value)}
                 />
               </div>
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.checkboxRow}>
                   <input
                     type="checkbox"
@@ -542,12 +542,12 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                 </label>
               </div>
               {(urgenciaKit || exigeUrgenciaKit) && (
-                <div className={ui.formGroupFull}>
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                   <label className={ui.formLabel}>
                     Justificativa de Urgência Cirúrgica <span className={ui.requiredMark}>*</span>
                   </label>
                   <textarea
-                    className={ui.formTextarea}
+                    className={`${ui.formControl} ${ui.formTextarea}`}
                     rows={2}
                     placeholder="Descreva a justificativa clínica da urgência para autorização da farmácia..."
                     value={justificativaUrgenciaKit}
@@ -559,7 +559,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                 </div>
               )}
               {errors.dataProcedimento && (
-                <div className={ui.formGroupFull}>
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                   <span className={ui.formErrorText}>{errors.dataProcedimento}</span>
                 </div>
               )}
@@ -582,7 +582,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
               1. Motivo e Justificativa da Contingência
             </h2>
             <div className={ui.formGrid}>
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>
                   Motivo da Contingência <span className={ui.requiredMark}>*</span>
                 </label>
@@ -601,12 +601,12 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                   <span className={ui.formErrorText}>{errors.motivoContingencia}</span>
                 )}
               </div>
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>
                   Justificativa Detalhada <span className={ui.requiredMark}>*</span>
                 </label>
                 <textarea
-                  className={ui.formTextarea}
+                  className={`${ui.formControl} ${ui.formTextarea}`}
                   rows={3}
                   placeholder="Descreva a situação de urgência assistencial ou indisponibilidade que motivou a contingência..."
                   value={justificativaContingencia}
@@ -836,7 +836,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                       <td className={ui.alignRight}>
                         <button
                           type="button"
-                          className={ui.iconBtnDanger}
+                          className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
                           title="Remover item"
                           onClick={() => handleRemoverItem(item.produtoId)}
                         >
@@ -862,10 +862,10 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
           }}
         >
           <div className={ui.formGrid}>
-            <div className={ui.formGroupFull}>
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
               <label className={ui.formLabel}>Observações do Médico</label>
               <textarea
-                className={ui.formTextarea}
+                className={`${ui.formControl} ${ui.formTextarea}`}
                 rows={3}
                 placeholder="Informações complementares para a equipe da farmácia..."
                 value={observacoesMedico}
@@ -873,8 +873,8 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
               />
             </div>
 
-            {isControlados && expediente && !expediente.dentroDoExpediente && (
-              <div className={ui.formGroupFull}>
+            {isControlados && expediente && !expediente.dentroExpediente && (
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>Justificativa para Solicitação Fora do Expediente (opcional)</label>
                 <input
                   type="text"
@@ -886,7 +886,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
             )}
 
             {isControlados && (
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>Justificativa Técnica de Demanda Extraordinária (opcional)</label>
                 <input
                   type="text"

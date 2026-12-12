@@ -36,7 +36,24 @@ public class NotificacaoService {
             String mensagem,
             TipoReferenciaNotificacao tipo,
             Long referenciaId) {
+        notificarUsuario(destinatario, titulo, mensagem, tipo, referenciaId, false);
+    }
+
+    @Transactional
+    public void notificarUsuario(
+            Usuario destinatario,
+            String titulo,
+            String mensagem,
+            TipoReferenciaNotificacao tipo,
+            Long referenciaId,
+            boolean deduplicarNaoLida) {
         if (destinatario == null) {
+            return;
+        }
+        if (deduplicarNaoLida
+                && referenciaId != null
+                && notificacaoRepository.existsByDestinatarioIdAndTipoReferenciaAndReferenciaIdAndLidaFalse(
+                        destinatario.getId(), tipo, referenciaId)) {
             return;
         }
         notificacaoRepository.save(Notificacao.criar(

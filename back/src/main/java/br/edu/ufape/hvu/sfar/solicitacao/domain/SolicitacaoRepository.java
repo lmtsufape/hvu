@@ -117,12 +117,43 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
     @Query("""
             SELECT s
             FROM Solicitacao s
+            JOIN FETCH s.medico
+            WHERE s.contingencia = true
+              AND s.contingenciaRegularizada = false
+              AND s.status NOT IN (
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.CANCELADA,
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.VENCIDA_NAO_RETIRADA
+              )
+              AND s.prazoRegularizacaoContingencia IS NOT NULL
+              AND s.prazoRegularizacaoContingencia < :agora
+            ORDER BY s.prazoRegularizacaoContingencia ASC
+            """)
+    List<Solicitacao> findContingenciasVencidasGlobal(@Param("agora") LocalDateTime agora);
+
+    @Query("""
+            SELECT s
+            FROM Solicitacao s
+            JOIN FETCH s.medico
+            WHERE s.categoria = br.edu.ufape.hvu.sfar.solicitacao.domain.CategoriaSolicitacao.KIT_CIRURGICO
+              AND s.status = br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
+              AND s.dataLimiteDevolucaoKit IS NOT NULL
+              AND s.dataLimiteDevolucaoKit < :agora
+            ORDER BY s.dataLimiteDevolucaoKit ASC
+            """)
+    List<Solicitacao> findKitsAtrasadosGlobal(@Param("agora") LocalDateTime agora);
+
+    @Query("""
+            SELECT s
+            FROM Solicitacao s
             LEFT JOIN FETCH s.animal
             WHERE s.medico.id = :medicoId
               AND s.entregueEm IS NOT NULL
-              AND s.status IN (
-                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT,
-                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.CONCLUIDA
+              AND (
+                  s.status = br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
+                  OR (
+                      s.status = br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.CONCLUIDA
+                      AND s.categoria <> br.edu.ufape.hvu.sfar.solicitacao.domain.CategoriaSolicitacao.KIT_CIRURGICO
+                  )
               )
             ORDER BY s.dataCriacao DESC, s.id DESC
             """)

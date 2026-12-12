@@ -109,6 +109,7 @@ export function EmptyState({ icon = "boxes", title, description, action }) {
 export function DataTable({
   columns,
   data,
+  loading = false,
   rowKey = (item) => item.id,
   emptyTitle = "Nenhum registro encontrado",
   emptyDescription = "",
@@ -118,7 +119,13 @@ export function DataTable({
 }) {
   return (
     <div className={styles.tableCard}>
-      {data.length === 0 ? (
+      {loading ? (
+        <EmptyState
+          icon="clock"
+          title="Carregando registros..."
+          description="Aguarde enquanto os dados são carregados."
+        />
+      ) : data.length === 0 ? (
         <EmptyState
           icon={emptyIcon}
           title={emptyTitle}
@@ -142,8 +149,8 @@ export function DataTable({
                 </tr>
               </thead>
               <tbody>
-                {data.map((row) => (
-                  <tr key={rowKey(row)}>
+                {data.map((row, idx) => (
+                  <tr key={rowKey(row, idx)}>
                     {columns.map((col) => (
                       <td
                         key={col.key}

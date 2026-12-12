@@ -210,7 +210,11 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
       });
       setDetalhe(atualizada);
       setRecebimentoModal({ open: false, observacao: "" });
-      toast.success("Recebimento confirmado. Solicitação concluída.");
+      toast.success(
+        atualizada?.status === "AGUARDANDO_DEVOLUCAO_KIT"
+          ? "Recebimento confirmado. Kit aguardando devolução pós-procedimento."
+          : "Recebimento confirmado. Solicitação concluída."
+      );
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível confirmar o recebimento."));
     } finally {
@@ -1407,7 +1411,12 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                 <p style={{ marginTop: 0 }}>
                   Ao confirmar o recebimento, a solicitação{" "}
                   <strong>{detalhe.numeroProtocolo}</strong> será marcada como{" "}
-                  <strong>Concluída</strong>.
+                  <strong>
+                    {detalhe.categoria === "KIT_CIRURGICO"
+                      ? "Aguardando Devolução de Kit"
+                      : "Concluída"}
+                  </strong>
+                  .
                 </p>
                 <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="receb-obs">

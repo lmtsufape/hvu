@@ -63,7 +63,8 @@ public class Notificacao {
             LocalDateTime agora) {
         Notificacao notif = new Notificacao();
         notif.destinatario = destinatario;
-        notif.titulo = titulo != null ? titulo.trim() : "Notificação SFAR";
+        String tituloNorm = titulo != null ? titulo.trim() : "Notificação SFAR";
+        notif.titulo = tituloNorm.length() > 180 ? tituloNorm.substring(0, 177) + "..." : tituloNorm;
         notif.mensagem = mensagem != null ? mensagem.trim() : "";
         notif.tipoReferencia = tipoReferencia != null ? tipoReferencia : TipoReferenciaNotificacao.SOLICITACAO;
         notif.referenciaId = referenciaId;
