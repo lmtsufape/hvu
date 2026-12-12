@@ -29,6 +29,8 @@ const ABAS_CATEGORIA = [
   { key: "GERAL", label: "Geral", icon: "clipboardList" },
   { key: "MEDICAMENTOS_CONTROLADOS", label: "Controlados", icon: "shield" },
   { key: "KIT_CIRURGICO", label: "Kits Cirúrgicos", icon: "kitMedical" },
+  { key: "CONTINGENCIA", label: "Contingência", icon: "warning" },
+  { key: "DEVOLUCOES", label: "Devoluções", icon: "rotateLeft" },
 ];
 
 function SolicitacoesListManager({ role = "medico" }) {
@@ -45,6 +47,8 @@ function SolicitacoesListManager({ role = "medico" }) {
     atendidasParcialmente: 0,
     concluidas: 0,
     comAlertaReserva: 0,
+    kitsAguardandoDevolucao: 0,
+    contingenciasPendentes: 0,
   });
 
   const [termo, setTermo] = useState("");
@@ -68,12 +72,16 @@ function SolicitacoesListManager({ role = "medico" }) {
   const carregar = useCallback(async () => {
     setLoading(true);
     try {
+      const isAbaContingencia = categoria === "CONTINGENCIA";
+      const isAbaDevolucoes = categoria === "DEVOLUCOES";
       const filtros = {
         termo,
-        categoria: categoria || undefined,
+        categoria: !isAbaContingencia && !isAbaDevolucoes && categoria ? categoria : undefined,
         status: status || undefined,
         dataInicio: dataInicio || undefined,
         dataFim: dataFim || undefined,
+        somenteContingencia: isAbaContingencia || undefined,
+        somenteDevolucoes: isAbaDevolucoes || undefined,
       };
       const data = isFarmaceutico
         ? await listarTodasSolicitacoes({ ...filtros, medicoId: medicoId || undefined })
@@ -277,12 +285,12 @@ function SolicitacoesListManager({ role = "medico" }) {
             onClick={() => setStatus("DISPONIVEL_PARA_RETIRADA")}
           />
           <KpiCard
-            label="Alerta de Consumo"
-            value={indicadores.comAlertaReserva}
-            hint="Abertas acima da média histórica"
-            icon="warning"
+            label="Kits / Devoluções"
+            value={indicadores.kitsAguardandoDevolucao || 0}
+            hint={`${indicadores.contingenciasPendentes || 0} contingência(s) pendente(s)`}
+            icon="rotateLeft"
             tone="purple"
-            onClick={() => setStatus("ABERTA")}
+            onClick={() => setCategoria("DEVOLUCOES")}
           />
         </div>
       )}

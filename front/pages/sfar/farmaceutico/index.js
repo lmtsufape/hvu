@@ -73,10 +73,18 @@ function DashboardFarmaceuticoContent() {
   const operacoesAtivas = [
     {
       title: "Fila de Solicitações",
-      description: "Analise solicitações médicas, dispense por validade, registre receituário, prorrogue prazos e confirme entregas.",
+      description: "Analise solicitações gerais, controlados, contingências, kits cirúrgicos e conferências de devolução.",
       icon: "clipboardList",
       tone: "purple",
       href: "/sfar/farmaceutico/solicitacoes",
+      status: "Ativo",
+    },
+    {
+      title: "Modelos de Kit Cirúrgico",
+      description: "Gerencie conjuntos padronizados de kits básicos para seleção rápida pelos médicos.",
+      icon: "kitMedical",
+      tone: "purple",
+      href: "/sfar/farmaceutico/modelos-kit",
       status: "Ativo",
     },
     {

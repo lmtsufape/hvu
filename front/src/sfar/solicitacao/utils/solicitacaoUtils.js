@@ -4,7 +4,7 @@ export const STATUS_SOLICITACAO_META = {
   DISPONIVEL_PARA_RETIRADA: { label: "Disponível para Retirada", tone: "success", icon: "boxOpen" },
   ATENDIDA_PARCIALMENTE: { label: "Atendida Parcialmente", tone: "warning", icon: "circleHalf" },
   AGUARDANDO_DEVOLUCAO_KIT: { label: "Aguardando Devolução do Kit", tone: "purple", icon: "rotateLeft" },
-  CONFERENCIA_KIT: { label: "Em Conferência (Kit)", tone: "info", icon: "clipboardCheck" },
+  CONFERENCIA_KIT: { label: "Em Conferência (Devolução)", tone: "info", icon: "clipboardCheck" },
   CONCLUIDA: { label: "Concluída", tone: "success", icon: "circleCheck" },
   CANCELADA: { label: "Cancelada", tone: "danger", icon: "ban" },
   VENCIDA_NAO_RETIRADA: { label: "Vencida (Não Retirada)", tone: "neutral", icon: "calendarXmark" },
@@ -15,6 +15,27 @@ export const CATEGORIA_SOLICITACAO_META = {
   MEDICAMENTOS_CONTROLADOS: { label: "Controlados", tone: "purple", icon: "shield" },
   KIT_CIRURGICO: { label: "Kit Cirúrgico", tone: "warning", icon: "kitMedical" },
 };
+
+export const DESTINACAO_ITEM_META = {
+  BAIXA_USO: { label: "Baixa por Uso no Procedimento", tone: "info", exigeJustificativa: false },
+  RETORNO_ESTOQUE: { label: "Retorno / Reintegração ao Estoque", tone: "success", exigeJustificativa: false },
+  DESCARTE_AVARIA: { label: "Descarte por Avaria / Contaminação", tone: "danger", exigeJustificativa: true },
+  DESCARTE_VALIDADE: { label: "Descarte por Validade", tone: "warning", exigeJustificativa: true },
+  EXTRAVIO_PERDA: { label: "Extravio ou Perda", tone: "danger", exigeJustificativa: true },
+};
+
+export const MOTIVOS_CONTINGENCIA = [
+  "Urgência assistencial",
+  "Emergência cirúrgica",
+  "Indisponibilidade temporária do sistema",
+  "Atendimento fora do horário regular",
+];
+
+export const TIPOS_DEVOLUCAO = [
+  { value: "SOBRA_KIT_CIRURGICO", label: "Devolução de Kit Cirúrgico (pós-procedimento)" },
+  { value: "DEVOLUCAO_MATERIAIS", label: "Devolução de Medicamentos / Materiais não utilizados" },
+  { value: "AVARIA_OU_VALIDADE", label: "Devolução por Avaria ou Validade" },
+];
 
 export function formatDateBr(isoDate) {
   if (!isoDate || typeof isoDate !== "string") return "—";
@@ -28,6 +49,15 @@ export function formatDateTimeBr(isoDateTime) {
   const match = isoDateTime.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
   if (!match) return isoDateTime;
   return `${match[3]}/${match[2]}/${match[1]} às ${match[4]}:${match[5]}`;
+}
+
+export function getDataLocalInput(diasOffset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + diasOffset);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 export function validateNovaSolicitacaoForm(itens = []) {
@@ -56,6 +86,95 @@ export function validateNovaSolicitacaoForm(itens = []) {
     }
   }
   return errors;
+}
+
+export function validateContingenciaForm({ motivoContingencia, justificativaContingencia, itens = [] }) {
+  const errors = validateNovaSolicitacaoForm(itens);
+  if (!String(motivoContingencia || "").trim()) {
+    errors.motivoContingencia = "Selecione ou informe o motivo da contingência.";
+  }
+  if (!String(justificativaContingencia || "").trim()) {
+    errors.justificativaContingencia = "A justificativa detalhada é obrigatória.";
+  }
+  return errors;
+}
+
+export function validateKitCirurgicoForm({
+  dataProcedimento,
+  horaProcedimento,
+  urgenciaKit,
+  justificativaUrgenciaKit,
+  itens = [],
+  agora = new Date(),
+}) {
+  const errors = validateNovaSolicitacaoForm(itens);
+  if (!dataProcedimento || !horaProcedimento) {
+    errors.dataProcedimento = "Informe a data e o horário do procedimento cirúrgico.";
+    return { errors, exigeUrgencia: false, dataProcedimentoIso: null };
+  }
+
+  const dataProcedimentoIso = `${dataProcedimento}T${horaProcedimento}:00`;
+  const [ano, mes, dia] = dataProcedimento.split("-").map(Number);
+  const [hora, min] = horaProcedimento.split(":").map(Number);
+  const alvo = new Date(ano, mes - 1, dia, hora, min, 0);
+  const diffHoras = (alvo.getTime() - agora.getTime()) / (1000 * 60 * 60);
+
+  if (diffHoras <= 0) {
+    errors.dataProcedimento = "A data e o horário do procedimento não podem estar no passado.";
+    return { errors, exigeUrgencia: false, dataProcedimentoIso };
+  }
+
+  const exigeUrgencia = diffHoras < 24;
+  if ((exigeUrgencia || urgenciaKit) && !String(justificativaUrgenciaKit || "").trim()) {
+    errors.justificativaUrgenciaKit =
+      "Informe a justificativa de urgência para solicitação de kit com menos de 24 horas de antecedência.";
+  }
+
+  return { errors, exigeUrgencia, dataProcedimentoIso };
+}
+
+export function validateConferenciaDevolucaoForm(linhas = []) {
+  const erros = [];
+  const itens = [];
+  if (!Array.isArray(linhas) || linhas.length === 0) {
+    return { erros: ["Adicione ao menos uma linha de conferência."], itens: [] };
+  }
+
+  for (const linha of linhas) {
+    const qtd = Number(linha.quantidade);
+    if (!Number.isInteger(qtd) || qtd <= 0) {
+      erros.push(`Informe quantidade inteira maior que zero para ${linha.produtoNome}.`);
+      continue;
+    }
+    const meta = DESTINACAO_ITEM_META[linha.destinacao];
+    if (!meta) {
+      erros.push(`Selecione a destinação para ${linha.produtoNome}.`);
+      continue;
+    }
+    if (meta.exigeJustificativa && !String(linha.justificativa || "").trim()) {
+      erros.push(`Informe a justificativa para ${linha.produtoNome} (${meta.label}).`);
+      continue;
+    }
+    if (
+      linha.destinacao === "BAIXA_USO" &&
+      linha.exigeReceituario &&
+      !String(linha.numeroReceituario || "").trim()
+    ) {
+      erros.push(`Informe o número do receituário para baixa de uso de ${linha.produtoNome}.`);
+      continue;
+    }
+    itens.push({
+      itemSolicitacaoId: Number(linha.itemSolicitacaoId),
+      loteId: Number(linha.loteId),
+      destinacao: linha.destinacao,
+      quantidade: qtd,
+      numeroReceituario: String(linha.numeroReceituario || "").trim() || null,
+      justificativa: String(linha.justificativa || "").trim() || null,
+      observacao: String(linha.observacao || "").trim() || null,
+    });
+  }
+
+  return { erros, itens };
 }
 
 export function buildAbrirSolicitacaoGeralPayload({
