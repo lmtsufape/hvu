@@ -29,6 +29,8 @@ import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.notificacao.application.NotificacaoService;
+import br.edu.ufape.hvu.sfar.notificacao.domain.TipoReferenciaNotificacao;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
 import br.edu.ufape.hvu.sfar.shared.domain.ExpedienteSfarPolicy;
@@ -107,6 +109,7 @@ public class SolicitacaoService {
     private final ExpedienteSfarPolicy expedientePolicy;
     private final PrazoUtilCalculator prazoUtilCalculator;
     private final SolicitacaoMapper mapper;
+    private final NotificacaoService notificacaoService;
 
     public ExpedienteStatusResponse obterStatusExpediente() {
         LocalDateTime agora = LocalDateTime.now();
@@ -321,6 +324,12 @@ public class SolicitacaoService {
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarFarmaceuticos(
+                "Nova solicitação geral: " + salva.getNumeroProtocolo(),
+                "O(a) médico(a) " + medico.getNome() + " abriu a solicitação " + salva.getNumeroProtocolo() + ".",
+                TipoReferenciaNotificacao.SOLICITACAO,
+                salva.getId(),
+                false);
         return montarDetalhe(salva, false);
     }
 
@@ -344,6 +353,13 @@ public class SolicitacaoService {
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarFarmaceuticos(
+                "Nova requisição de controlados: " + salva.getNumeroProtocolo(),
+                "O(a) médico(a) " + medico.getNome() + " solicitou medicamentos controlados ("
+                        + salva.getNumeroProtocolo() + ").",
+                TipoReferenciaNotificacao.SOLICITACAO,
+                salva.getId(),
+                false);
         return montarDetalhe(salva, false);
     }
 
@@ -388,6 +404,13 @@ public class SolicitacaoService {
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarFarmaceuticos(
+                "Solicitação em contingência: " + salva.getNumeroProtocolo(),
+                "Atendimento prioritário em contingência aberto por " + medico.getNome()
+                        + " (" + request.motivoContingencia().trim() + ").",
+                TipoReferenciaNotificacao.CONTINGENCIA,
+                salva.getId(),
+                false);
         return montarDetalhe(salva, false);
     }
 
@@ -461,6 +484,12 @@ public class SolicitacaoService {
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarFarmaceuticos(
+                (urgencia ? "Kit cirúrgico urgente: " : "Novo kit cirúrgico: ") + salva.getNumeroProtocolo(),
+                "O(a) médico(a) " + medico.getNome() + " solicitou o kit " + salva.getNumeroProtocolo() + ".",
+                TipoReferenciaNotificacao.SOLICITACAO,
+                salva.getId(),
+                false);
         return montarDetalhe(salva, false);
     }
 
@@ -681,6 +710,13 @@ public class SolicitacaoService {
                 limiteRetirada,
                 agora);
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarUsuario(
+                salva.getMedico(),
+                "Solicitação liberada para retirada: " + salva.getNumeroProtocolo(),
+                "Os materiais da solicitação " + salva.getNumeroProtocolo()
+                        + " foram dispensados pela farmácia e estão disponíveis para retirada.",
+                TipoReferenciaNotificacao.SOLICITACAO,
+                salva.getId());
         return montarDetalhe(salva, true);
     }
 
@@ -696,6 +732,13 @@ public class SolicitacaoService {
         LocalDateTime novoLimite = prazoUtilCalculator.prorrogarPrazoRetirada(sol.getDataLimiteRetirada(), agora);
         sol.prorrogarRetirada(farmaceutico, novoLimite, request.justificativa(), agora);
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarUsuario(
+                salva.getMedico(),
+                "Prazo de retirada prorrogado: " + salva.getNumeroProtocolo(),
+                "A farmácia prorrogou o prazo de retirada da solicitação " + salva.getNumeroProtocolo()
+                        + " por mais 4 dias úteis.",
+                TipoReferenciaNotificacao.SOLICITACAO,
+                salva.getId());
         return montarDetalhe(salva, true);
     }
 
@@ -717,6 +760,13 @@ public class SolicitacaoService {
                 .atTime(ExpedienteSfarPolicy.FIM_TARDE);
         sol.prorrogarDevolucaoKit(farmaceutico, novoLimite, request.justificativa(), agora);
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarUsuario(
+                salva.getMedico(),
+                "Prazo de devolução do kit estendido: " + salva.getNumeroProtocolo(),
+                "A farmácia concedeu prazo excepcional (+3 dias úteis) para devolução do kit "
+                        + salva.getNumeroProtocolo() + ".",
+                TipoReferenciaNotificacao.DEVOLUCAO_KIT,
+                salva.getId());
         return montarDetalhe(salva, true);
     }
 
@@ -814,6 +864,13 @@ public class SolicitacaoService {
                 request.observacoesDevolucao(),
                 agora);
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarFarmaceuticos(
+                "Devolução aguardando conferência: " + salva.getNumeroProtocolo(),
+                "O(a) médico(a) " + medico.getNome() + " registrou devolução para a solicitação "
+                        + salva.getNumeroProtocolo() + ".",
+                TipoReferenciaNotificacao.DEVOLUCAO_KIT,
+                salva.getId(),
+                false);
         return montarDetalhe(salva, false);
     }
 
@@ -913,6 +970,12 @@ public class SolicitacaoService {
 
         sol.concluirConferenciaDevolucao(farmaceutico, request.observacoesFarmaceutico(), regularizadoNoPrazo, agora);
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarUsuario(
+                salva.getMedico(),
+                "Conferência de devolução concluída: " + salva.getNumeroProtocolo(),
+                "A farmácia concluiu a conferência da devolução do protocolo " + salva.getNumeroProtocolo() + ".",
+                TipoReferenciaNotificacao.DEVOLUCAO_KIT,
+                salva.getId());
         return montarDetalhe(salva, true);
     }
 
@@ -965,6 +1028,12 @@ public class SolicitacaoService {
 
         sol.cancelarPeloFarmaceutico(farmaceutico, request.motivo(), houveEstorno || liberouReserva, LocalDateTime.now());
         Solicitacao salva = solicitacaoRepository.save(sol);
+        notificacaoService.notificarUsuario(
+                salva.getMedico(),
+                "Solicitação cancelada pela farmácia: " + salva.getNumeroProtocolo(),
+                "Sua solicitação " + salva.getNumeroProtocolo() + " foi cancelada. Motivo: " + request.motivo().trim(),
+                TipoReferenciaNotificacao.SOLICITACAO,
+                salva.getId());
         return montarDetalhe(salva, true);
     }
 
@@ -987,6 +1056,13 @@ public class SolicitacaoService {
                     "Prazo limite de retirada vencido.");
             sol.marcarVencidaNaoRetirada(responsavel, agora);
             solicitacaoRepository.save(sol);
+            notificacaoService.notificarUsuario(
+                    sol.getMedico(),
+                    "Solicitação cancelada por prazo expirado: " + sol.getNumeroProtocolo(),
+                    "O prazo de retirada da solicitação " + sol.getNumeroProtocolo()
+                            + " expirou e os itens retornaram ao estoque.",
+                    TipoReferenciaNotificacao.SOLICITACAO,
+                    sol.getId());
             processadas++;
         }
         if (processadas > 0) {
