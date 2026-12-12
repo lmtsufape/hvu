@@ -30,6 +30,7 @@ import br.edu.ufape.hvu.sfar.estoque.dto.AlterarSituacaoLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.BaixaEspecialLoteRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.notificacao.application.NotificacaoService;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
@@ -45,6 +46,8 @@ class EstoqueServiceTest {
     private ProdutoRepository produtoRepository;
     @Mock
     private FarmaceuticoRepository farmaceuticoRepository;
+    @Mock
+    private NotificacaoService notificacaoService;
 
     private EstoqueService service;
     private Farmaceutico farmaceutico;
@@ -57,7 +60,8 @@ class EstoqueServiceTest {
                 movimentacaoRepository,
                 produtoRepository,
                 farmaceuticoRepository,
-                new EstoqueMapper()
+                new EstoqueMapper(),
+                notificacaoService
         );
 
         farmaceutico = new Farmaceutico();
