@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,12 +43,15 @@ import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoqueRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.NotaEntradaRepository;
+import br.edu.ufape.hvu.sfar.estoque.domain.TipoBaixaEspecial;
+import br.edu.ufape.hvu.sfar.estoque.dto.BaixaEspecialLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.RegistrarEntradaAvulsaRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
 import br.edu.ufape.hvu.sfar.notificacao.domain.NotificacaoRepository;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
+import br.edu.ufape.hvu.sfar.solicitacao.application.SolicitacaoService;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.ConferenciaDevolucaoItemRepository;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DevolucaoItemMedicoRepository;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DispensacaoItemRepository;
@@ -88,6 +92,7 @@ class NotificacaoERelatorioIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private EstoqueService estoqueService;
+    @Autowired private SolicitacaoService solicitacaoService;
     @Autowired private NotificacaoRepository notificacaoRepository;
     @Autowired private FarmaceuticoRepository farmaceuticoRepository;
     @Autowired private MedicoRepository medicoRepository;
@@ -206,7 +211,7 @@ class NotificacaoERelatorioIntegrationTest {
         AbrirSolicitacaoControladoRequest reqCtrl = new AbrirSolicitacaoControladoRequest(
                 animal.getId(),
                 List.of(new ItemSolicitacaoCreateRequest(produtoControlado.getId(), 4, "Analgesia")),
-                "Uso hospitalar", null, null);
+                "Uso hospitalar", null, null, "Centro Cirúrgico");
         MvcResult ctrlRes = mockMvc.perform(post("/api/v1/sfar/solicitacoes/controlados")
                         .with(medicoJwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -256,10 +261,11 @@ class NotificacaoERelatorioIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.naoLidas").value(0));
 
-        // 4. Abre também 1 solicitação em contingência para validar KPIs e série semanal
+        // 4. Abre também 1 solicitação em contingência em outro setor para validar KPIs, série e filtro por setor
         AbrirSolicitacaoContingenciaRequest contReq = new AbrirSolicitacaoContingenciaRequest(
                 animal.getId(), null, "Urgência assistencial", "Choque", null,
-                List.of(new ItemSolicitacaoCreateRequest(produtoControlado.getId(), 1, null)));
+                List.of(new ItemSolicitacaoCreateRequest(produtoControlado.getId(), 1, null)),
+                "Emergência");
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
                         .with(medicoJwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -279,18 +285,50 @@ class NotificacaoERelatorioIntegrationTest {
                 .andExpect(jsonPath("$.topItensSolicitados[0].totalSolicitado").value(5))
                 .andExpect(jsonPath("$.topItensSolicitados[0].totalDispensado").value(4));
 
+        // Filtro por setor nos relatórios e na fila de solicitações
+        mockMvc.perform(get("/api/v1/sfar/relatorios/solicitacoes")
+                        .param("setor", "Centro Cirúrgico")
+                        .with(farmaJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSolicitacoes").value(1))
+                .andExpect(jsonPath("$.solicitacoes[0].setor").value("Centro Cirúrgico"));
+
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes")
+                        .param("setor", "Emergência")
+                        .with(farmaJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].setor").value("Emergência"));
+
         // 6. Relatório de Movimentações
         mockMvc.perform(get("/api/v1/sfar/relatorios/movimentacoes").with(farmaJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
-        // 7. Livro / Extrato Auditável de Medicamentos Controlados (1 entrada + 1 dispensação com receituário)
+        // 7. Descarte direto (baixa especial) de controlado + Livro / Extrato Auditável (SFAR-90)
+        estoqueService.registrarBaixaEspecial(
+                loteControlado.getId(),
+                new BaixaEspecialLoteRequest(TipoBaixaEspecial.DESCARTE, 1, "Ampola trincada no cofre", null),
+                FARMA_USER_ID);
+
         mockMvc.perform(get("/api/v1/sfar/relatorios/controlados").with(farmaJwt()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalRegistros").value(2))
+                .andExpect(jsonPath("$.totalRegistros").value(3))
                 .andExpect(jsonPath("$.totalEntradas").value(10))
                 .andExpect(jsonPath("$.totalDispensacoes").value(4))
+                .andExpect(jsonPath("$.totalDescartesOuPerdas").value(1))
                 .andExpect(jsonPath("$.registros[?(@.numeroReceituario == 'REC-MORF-2026-01')]").isNotEmpty());
+
+        // 8. Rotina agendada de contingência vencida gera notificação deduplicada para médico e farmacêutico
+        var contingencia = solicitacaoRepository.findAll().stream()
+                .filter(s -> s.isContingencia()).findFirst().orElseThrow();
+        contingencia.setPrazoRegularizacaoContingencia(LocalDateTime.now().minusHours(2));
+        solicitacaoRepository.save(contingencia);
+        assertThat(solicitacaoService.processarAlertasContingenciasVencidas()).isEqualTo(1);
+        solicitacaoService.processarAlertasContingenciasVencidas();
+        mockMvc.perform(get("/api/v1/sfar/notificacoes/nao-lidas/contador").with(medicoJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.naoLidas").value(1));
     }
 
     @ParameterizedTest

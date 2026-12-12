@@ -65,7 +65,8 @@ public class DispensacaoItem {
         String receituarioNormalizado = (numeroReceituario == null || numeroReceituario.isBlank())
                 ? null
                 : numeroReceituario.trim();
-        if (item.getProduto().isExigeReceituario() && receituarioNormalizado == null) {
+        if ((item.getProduto().isExigeReceituario() || item.getProduto().isControleEspecial())
+                && receituarioNormalizado == null) {
             throw new SfarDomainException(
                     "O número do receituário é obrigatório para dispensar " + item.getProduto().getNome() + ".");
         }

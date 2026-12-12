@@ -11,5 +11,7 @@ public interface MedicoLookupPort {
 
     Optional<Medico> buscarEntidadePorUserId(String userId);
 
+    Optional<Medico> buscarEntidadePorId(long medicoId);
+
     List<MedicoResumoSfar> listarTodos();
 }

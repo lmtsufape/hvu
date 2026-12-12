@@ -14,6 +14,7 @@ public record SolicitacaoDevolvivelResponse(
         LocalDateTime dataCriacao,
         LocalDateTime dataProcedimento,
         LocalDateTime dataLimiteDevolucaoKit,
+        String setor,
         String animalNome,
         String animalProntuario,
         List<ItemDispensadoDevolucaoResponse> itensDispensados

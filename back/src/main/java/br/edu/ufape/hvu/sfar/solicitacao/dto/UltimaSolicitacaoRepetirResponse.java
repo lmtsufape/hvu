@@ -8,6 +8,7 @@ public record UltimaSolicitacaoRepetirResponse(
         Long animalId,
         String animalNome,
         String animalProntuario,
+        String setor,
         String observacoesMedico,
         List<ItemRepetirResponse> itens
 ) {

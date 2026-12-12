@@ -18,6 +18,7 @@ import {
   buscarIndicadoresSolicitacoes,
 } from "../services/solicitacaoService";
 import {
+  SETORES_HVU,
   STATUS_SOLICITACAO_META,
   CATEGORIA_SOLICITACAO_META,
   formatDateTimeBr,
@@ -54,6 +55,7 @@ function SolicitacoesListManager({ role = "medico" }) {
   const [termo, setTermo] = useState("");
   const [categoria, setCategoria] = useState("");
   const [status, setStatus] = useState("");
+  const [setor, setSetor] = useState("");
   const [medicoId, setMedicoId] = useState("");
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
@@ -78,6 +80,7 @@ function SolicitacoesListManager({ role = "medico" }) {
         termo,
         categoria: !isAbaContingencia && !isAbaDevolucoes && categoria ? categoria : undefined,
         status: status || undefined,
+        setor: setor || undefined,
         dataInicio: dataInicio || undefined,
         dataFim: dataFim || undefined,
         somenteContingencia: isAbaContingencia || undefined,
@@ -94,7 +97,7 @@ function SolicitacoesListManager({ role = "medico" }) {
     } finally {
       setLoading(false);
     }
-  }, [isFarmaceutico, termo, categoria, status, medicoId, dataInicio, dataFim]);
+  }, [isFarmaceutico, termo, categoria, status, setor, medicoId, dataInicio, dataFim]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -159,6 +162,7 @@ function SolicitacoesListManager({ role = "medico" }) {
               {catMeta.label}
             </StatusBadge>
             <span style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
+              {row.setor ? `Setor: ${row.setor} · ` : ""}
               {row.animalNome
                 ? `${row.animalNome}${row.animalProntuario ? ` (${row.animalProntuario})` : ""}`
                 : "Sem paciente vinculado"}
@@ -233,7 +237,7 @@ function SolicitacoesListManager({ role = "medico" }) {
     },
   ];
 
-  const temFiltro = Boolean(termo || categoria || status || medicoId || dataInicio || dataFim);
+  const temFiltro = Boolean(termo || categoria || status || setor || medicoId || dataInicio || dataFim);
 
   return (
     <>
@@ -246,7 +250,15 @@ function SolicitacoesListManager({ role = "medico" }) {
             : "Acompanhe o andamento, prazos de retirada, confirmações de recebimento e timeline."
         }
         actions={
-          !isFarmaceutico && (
+          isFarmaceutico ? (
+            <SfarButton
+              variant="primary"
+              icon="warning"
+              onClick={() => router.push("/sfar/farmaceutico/contingencia")}
+            >
+              Nova Contingência
+            </SfarButton>
+          ) : (
             <SfarButton
               variant="primary"
               icon="plus"
@@ -334,8 +346,8 @@ function SolicitacoesListManager({ role = "medico" }) {
             className={ui.searchInput}
             placeholder={
               isFarmaceutico
-                ? "Buscar por protocolo, médico, CRMV ou paciente..."
-                : "Buscar por protocolo ou paciente..."
+                ? "Buscar por protocolo, médico, setor ou paciente..."
+                : "Buscar por protocolo, setor ou paciente..."
             }
             value={termo}
             onChange={(e) => setTermo(e.target.value)}
@@ -352,6 +364,20 @@ function SolicitacoesListManager({ role = "medico" }) {
           {Object.entries(STATUS_SOLICITACAO_META).map(([key, meta]) => (
             <option key={key} value={key}>
               {meta.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className={ui.selectInput}
+          aria-label="Filtrar por setor"
+          value={setor}
+          onChange={(e) => setSetor(e.target.value)}
+        >
+          <option value="">Todos os setores</option>
+          {SETORES_HVU.map((s) => (
+            <option key={s} value={s}>
+              {s}
             </option>
           ))}
         </select>
@@ -398,6 +424,7 @@ function SolicitacoesListManager({ role = "medico" }) {
               setTermo("");
               setCategoria("");
               setStatus("");
+              setSetor("");
               setMedicoId("");
               setDataInicio("");
               setDataFim("");

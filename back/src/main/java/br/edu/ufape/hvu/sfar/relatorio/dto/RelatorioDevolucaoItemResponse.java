@@ -9,6 +9,7 @@ public record RelatorioDevolucaoItemResponse(
         long solicitacaoId,
         String numeroProtocolo,
         String medicoNome,
+        String setor,
         String produtoCodigo,
         String produtoNome,
         String numeroLote,

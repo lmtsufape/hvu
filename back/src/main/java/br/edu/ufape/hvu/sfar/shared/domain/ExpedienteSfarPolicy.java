@@ -9,6 +9,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -46,6 +47,7 @@ public class ExpedienteSfarPolicy {
         this("");
     }
 
+    @Autowired
     public ExpedienteSfarPolicy(
             @Value("${sfar.calendario.feriados:}") String feriadosConfigurados) {
         this.feriadosExtras = parseFeriados(feriadosConfigurados);
@@ -90,7 +92,7 @@ public class ExpedienteSfarPolicy {
     }
 
     public boolean estaNaJanelaMontagemKit(LocalDateTime dataHora) {
-        if (!isDiaUtil(dataHora.toLocalDate())) {
+        if (!estaNoExpediente(dataHora)) {
             return false;
         }
         LocalTime hora = dataHora.toLocalTime();

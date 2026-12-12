@@ -138,17 +138,22 @@ function ModelosKitManager() {
   };
 
   const handleToggleAtivo = async (modelo) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       await alterarStatusModeloKit(modelo.id, !modelo.ativo);
       toast.success(modelo.ativo ? "Modelo inativado." : "Modelo reativado.");
       await carregar();
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível alterar o status do modelo."));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleConfirmarExclusao = async () => {
-    if (!confirmExcluir) return;
+    if (!confirmExcluir || isSubmitting) return;
+    setIsSubmitting(true);
     try {
       await excluirModeloKit(confirmExcluir.id);
       toast.success("Modelo excluído com sucesso.");
@@ -156,6 +161,8 @@ function ModelosKitManager() {
       await carregar();
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível excluir o modelo."));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -206,14 +213,16 @@ function ModelosKitManager() {
             type="button"
             className={ui.iconBtn}
             title={row.ativo ? "Inativar" : "Ativar"}
+            disabled={isSubmitting}
             onClick={() => handleToggleAtivo(row)}
           >
             <SfarIcon name={row.ativo ? "ban" : "check"} size={14} />
           </button>
           <button
             type="button"
-            className={ui.iconBtnDanger}
+            className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
             title="Excluir modelo"
+            disabled={isSubmitting}
             onClick={() => setConfirmExcluir(row)}
           >
             <SfarIcon name="trash" size={14} />
@@ -246,7 +255,7 @@ function ModelosKitManager() {
 
       {modalOpen && (
         <div className={ui.modalBackdrop}>
-          <div className={ui.modalDialogLg}>
+          <div className={`${ui.modalDialog} ${ui.modalDialogLg}`}>
             <div className={ui.modalHeader}>
               <div className={ui.modalTitleWrap}>
                 <SfarIcon name="kitMedical" size={18} />
@@ -265,7 +274,7 @@ function ModelosKitManager() {
             <form onSubmit={handleSalvar}>
               <div className={ui.modalBody}>
                 <div className={ui.formGrid}>
-                  <div className={ui.formGroupFull}>
+                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                     <label className={ui.formLabel}>
                       Nome do Modelo <span className={ui.requiredMark}>*</span>
                     </label>
@@ -277,16 +286,16 @@ function ModelosKitManager() {
                       onChange={(e) => setNome(e.target.value)}
                     />
                   </div>
-                  <div className={ui.formGroupFull}>
+                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                     <label className={ui.formLabel}>Descrição</label>
                     <textarea
-                      className={ui.formTextarea}
+                      className={`${ui.formControl} ${ui.formTextarea}`}
                       rows={2}
                       value={descricao}
                       onChange={(e) => setDescricao(e.target.value)}
                     />
                   </div>
-                  <div className={ui.formGroupFull}>
+                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                     <label className={ui.formLabel}>Adicionar Produto ao Modelo</label>
                     <div style={{ display: "flex", gap: 8 }}>
                       <select
@@ -361,7 +370,7 @@ function ModelosKitManager() {
                             <td className={ui.alignRight}>
                               <button
                                 type="button"
-                                className={ui.iconBtnDanger}
+                                className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
                                 onClick={() =>
                                   setItens((prev) => prev.filter((x) => x.produtoId !== item.produtoId))
                                 }
@@ -392,10 +401,11 @@ function ModelosKitManager() {
       <ConfirmModal
         open={Boolean(confirmExcluir)}
         title="Excluir modelo de kit"
-        message={`Deseja excluir definitivamente o modelo "${confirmExcluir?.nome || ""}"?`}
+        description={`Deseja excluir definitivamente o modelo "${confirmExcluir?.nome || ""}"?`}
         confirmLabel="Excluir"
         danger
-        onCancel={() => setConfirmExcluir(null)}
+        isSubmitting={isSubmitting}
+        onClose={() => setConfirmExcluir(null)}
         onConfirm={handleConfirmarExclusao}
       />
     </>

@@ -80,6 +80,14 @@ function DashboardFarmaceuticoContent() {
       status: "Ativo",
     },
     {
+      title: "Registrar Contingência",
+      description: "Abra uma solicitação emergencial vinculada ao médico responsável com prazo de regularização de 48h úteis.",
+      icon: "warning",
+      tone: "warning",
+      href: "/sfar/farmaceutico/contingencia",
+      status: "Ativo",
+    },
+    {
       title: "Modelos de Kit Cirúrgico",
       description: "Gerencie conjuntos padronizados de kits básicos para seleção rápida pelos médicos.",
       icon: "kitMedical",

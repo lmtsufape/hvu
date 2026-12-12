@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
@@ -43,11 +44,13 @@ public class RelatorioSfarService {
             CategoriaSolicitacao categoria,
             StatusSolicitacao status,
             Long medicoId,
+            String setor,
             Boolean somenteContingencia) {
         validarPeriodo(dataInicio, dataFim);
         LocalDateTime inicio = dataInicio != null ? dataInicio.atStartOfDay() : null;
         LocalDateTime fim = dataFim != null ? dataFim.atTime(23, 59, 59) : null;
         boolean filtroCont = Boolean.TRUE.equals(somenteContingencia);
+        String setorNorm = (setor == null || setor.isBlank()) ? "" : setor.trim().toLowerCase(Locale.ROOT);
 
         List<RelatorioSolicitacoesResponse.SolicitacaoRelatorioRow> rows = entityManager.createQuery("""
                 SELECT new br.edu.ufape.hvu.sfar.relatorio.dto.RelatorioSolicitacoesResponse$SolicitacaoRelatorioRow(
@@ -61,6 +64,7 @@ public class RelatorioSfarService {
                     s.prazoRegularizacaoContingencia,
                     m.nome,
                     m.crmv,
+                    s.setor,
                     a.nome,
                     a.codigoProntuario,
                     (SELECT COUNT(i.id) FROM ItemSolicitacao i WHERE i.solicitacao.id = s.id)
@@ -71,6 +75,7 @@ public class RelatorioSfarService {
                 WHERE m.id = COALESCE(:medicoId, m.id)
                   AND s.categoria = COALESCE(:categoria, s.categoria)
                   AND s.status = COALESCE(:status, s.status)
+                  AND (:setorNorm = '' OR LOWER(COALESCE(s.setor, '')) = :setorNorm)
                   AND (:filtroCont = false OR s.contingencia = true)
                   AND (CAST(:inicio AS timestamp) IS NULL OR s.dataCriacao >= :inicio)
                   AND (CAST(:fim AS timestamp) IS NULL OR s.dataCriacao <= :fim)
@@ -79,6 +84,7 @@ public class RelatorioSfarService {
                 .setParameter("medicoId", medicoId)
                 .setParameter("categoria", categoria)
                 .setParameter("status", status)
+                .setParameter("setorNorm", setorNorm)
                 .setParameter("filtroCont", filtroCont)
                 .setParameter("inicio", inicio)
                 .setParameter("fim", fim)
@@ -129,6 +135,7 @@ public class RelatorioSfarService {
                 WHERE s.medico.id = COALESCE(:medicoId, s.medico.id)
                   AND s.categoria = COALESCE(:categoria, s.categoria)
                   AND s.status = COALESCE(:status, s.status)
+                  AND (:setorNorm = '' OR LOWER(COALESCE(s.setor, '')) = :setorNorm)
                   AND (:filtroCont = false OR s.contingencia = true)
                   AND (CAST(:inicio AS timestamp) IS NULL OR s.dataCriacao >= :inicio)
                   AND (CAST(:fim AS timestamp) IS NULL OR s.dataCriacao <= :fim)
@@ -138,6 +145,7 @@ public class RelatorioSfarService {
                 .setParameter("medicoId", medicoId)
                 .setParameter("categoria", categoria)
                 .setParameter("status", status)
+                .setParameter("setorNorm", setorNorm)
                 .setParameter("filtroCont", filtroCont)
                 .setParameter("inicio", inicio)
                 .setParameter("fim", fim)
@@ -236,10 +244,12 @@ public class RelatorioSfarService {
             LocalDate dataInicio,
             LocalDate dataFim,
             DestinacaoItem destinacao,
-            Long medicoId) {
+            Long medicoId,
+            String setor) {
         validarPeriodo(dataInicio, dataFim);
         LocalDateTime inicio = dataInicio != null ? dataInicio.atStartOfDay() : null;
         LocalDateTime fim = dataFim != null ? dataFim.atTime(23, 59, 59) : null;
+        String setorNorm = (setor == null || setor.isBlank()) ? "" : setor.trim().toLowerCase(Locale.ROOT);
 
         return entityManager.createQuery("""
                 SELECT new br.edu.ufape.hvu.sfar.relatorio.dto.RelatorioDevolucaoItemResponse(
@@ -248,6 +258,7 @@ public class RelatorioSfarService {
                     s.id,
                     s.numeroProtocolo,
                     m.nome,
+                    s.setor,
                     p.codigo,
                     p.nome,
                     l.numeroLote,
@@ -268,12 +279,14 @@ public class RelatorioSfarService {
                 JOIN c.farmaceutico f
                 WHERE m.id = COALESCE(:medicoId, m.id)
                   AND c.destinacao = COALESCE(:destinacao, c.destinacao)
+                  AND (:setorNorm = '' OR LOWER(COALESCE(s.setor, '')) = :setorNorm)
                   AND (CAST(:inicio AS timestamp) IS NULL OR c.dataRegistro >= :inicio)
                   AND (CAST(:fim AS timestamp) IS NULL OR c.dataRegistro <= :fim)
                 ORDER BY c.dataRegistro DESC, c.id DESC
                 """, RelatorioDevolucaoItemResponse.class)
                 .setParameter("medicoId", medicoId)
                 .setParameter("destinacao", destinacao)
+                .setParameter("setorNorm", setorNorm)
                 .setParameter("inicio", inicio)
                 .setParameter("fim", fim)
                 .setMaxResults(500)
@@ -306,12 +319,18 @@ public class RelatorioSfarService {
                     JOIN FETCH m.usuario u
                     WHERE p.controleEspecial = true
                       AND p.id = COALESCE(:produtoId, p.id)
-                      AND m.tipoMovimentacao IN (
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_NOTA,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_AVULSA,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_DOACAO,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_PERMUTA,
-                          br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.AJUSTE_INVENTARIO
+                      AND (
+                          m.tipoMovimentacao IN (
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_NOTA,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.ENTRADA_AVULSA,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_DOACAO,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_PERMUTA,
+                              br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.AJUSTE_INVENTARIO
+                          )
+                          OR (
+                              m.tipoMovimentacao = br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao.SAIDA_DESCARTE
+                              AND m.referenciaId IS NULL
+                          )
                       )
                       AND (CAST(:inicio AS timestamp) IS NULL OR m.dataHora >= :inicio)
                       AND (CAST(:fim AS timestamp) IS NULL OR m.dataHora <= :fim)
@@ -325,6 +344,8 @@ public class RelatorioSfarService {
                 if (m.getTipoMovimentacao() == TipoMovimentacao.ENTRADA_NOTA
                         || m.getTipoMovimentacao() == TipoMovimentacao.ENTRADA_AVULSA) {
                     totalEntradas += m.getQuantidade();
+                } else if (m.getTipoMovimentacao() == TipoMovimentacao.SAIDA_DESCARTE) {
+                    totalDescartes += m.getQuantidade();
                 }
                 registros.add(new RelatorioControladosResponse.ExtratoControladoItem(
                         m.getDataHora(),

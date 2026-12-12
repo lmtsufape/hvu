@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  OUTRO_SETOR_VALUE,
+  resolverSetorFinal,
   formatDateBr,
   formatDateTimeBr,
   validateNovaSolicitacaoForm,
@@ -34,9 +36,10 @@ test("validateNovaSolicitacaoForm valida carrinho vazio, duplicado e válido", (
   );
 });
 
-test("buildAbrirSolicitacaoGeralPayload normaliza campos opcionais e numéricos", () => {
+test("buildAbrirSolicitacaoGeralPayload normaliza campos opcionais, setor e numéricos", () => {
   const payload = buildAbrirSolicitacaoGeralPayload({
     animalId: "12",
+    setor: "  Centro Cirúrgico  ",
     itens: [{ produtoId: "3", quantidadeSolicitada: "5", observacao: "  uso clinico  " }],
     observacoesMedico: "  Urgente  ",
     justificativaForaExpediente: "   ",
@@ -45,11 +48,16 @@ test("buildAbrirSolicitacaoGeralPayload normaliza campos opcionais e numéricos"
 
   assert.deepEqual(payload, {
     animalId: 12,
+    setor: "Centro Cirúrgico",
     itens: [{ produtoId: 3, quantidadeSolicitada: 5, observacao: "uso clinico" }],
     observacoesMedico: "Urgente",
     justificativaForaExpediente: null,
     justificativaReservaPessoal: null,
   });
+
+  assert.equal(resolverSetorFinal("Ambulatório", ""), "Ambulatório");
+  assert.equal(resolverSetorFinal(OUTRO_SETOR_VALUE, "  UTI Felina  "), "UTI Felina");
+  assert.equal(resolverSetorFinal(OUTRO_SETOR_VALUE, "   "), null);
 });
 
 test("validateDispensacaoForm exige lote, respeita restante e exige receituário para controlados", () => {

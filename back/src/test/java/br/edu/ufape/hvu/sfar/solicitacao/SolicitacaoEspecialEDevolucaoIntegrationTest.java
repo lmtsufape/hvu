@@ -3,6 +3,7 @@ package br.edu.ufape.hvu.sfar.solicitacao;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,6 +49,7 @@ import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.CategoriaSolicitacao;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.ConferenciaDevolucaoItemRepository;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DestinacaoItem;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DevolucaoItemMedicoRepository;
@@ -121,6 +123,7 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
     private Lote loteComum;
     private Lote loteControlado;
     private Animal animal;
+    private Medico medico;
 
     @BeforeEach
     void preparar() {
@@ -150,7 +153,7 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         farma.setUserId(FARMA_USER_ID);
         farmaceuticoRepository.save(farma);
 
-        Medico medico = new Medico();
+        medico = new Medico();
         medico.setNome("Dr. Henrique Cirurgião");
         medico.setEmail("henrique.esp@hvu.edu.br");
         medico.setCpf("222.333.444-55");
@@ -158,7 +161,7 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         medico.setCrmv("CRMV-PE 2001");
         medico.setUserId(MEDICO_USER_ID);
         medico.setDeleted(false);
-        medicoRepository.save(medico);
+        medico = medicoRepository.save(medico);
 
         animal = new Animal();
         animal.setNome("Luna");
@@ -314,12 +317,47 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                         new SalvarModeloKitRequest.ItemModeloKitRequest(produtoComum.getId(), 4, "Fios"),
                         new SalvarModeloKitRequest.ItemModeloKitRequest(produtoControlado.getId(), 2, "Anestésico")
                 ));
-        mockMvc.perform(post("/api/v1/sfar/modelos-kit")
+        MvcResult modeloCriadoRes = mockMvc.perform(post("/api/v1/sfar/modelos-kit")
                         .with(farmaJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(modeloReq)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.itens.length()").value(2));
+                .andExpect(jsonPath("$.itens.length()").value(2))
+                .andReturn();
+        long modeloId = objectMapper.readTree(modeloCriadoRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Editar modelo mantendo produto existente não deve violar uq_sfar_modelo_kit_produto
+        SalvarModeloKitRequest modeloAtualizadoReq = new SalvarModeloKitRequest(
+                "Kit Ovariohisterectomia",
+                "Kit básico atualizado",
+                true,
+                List.of(
+                        new SalvarModeloKitRequest.ItemModeloKitRequest(produtoComum.getId(), 5, "Fios reforçados"),
+                        new SalvarModeloKitRequest.ItemModeloKitRequest(produtoControlado.getId(), 2, "Anestésico")
+                ));
+        mockMvc.perform(patch("/api/v1/sfar/modelos-kit/{id}", modeloId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(modeloAtualizadoReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[0].quantidadePadrao").value(5));
+
+        // Médico não pode consultar modelo inativo mesmo com apenasAtivos=false
+        mockMvc.perform(patch("/api/v1/sfar/modelos-kit/{id}/ativo", modeloId)
+                        .param("ativo", "false")
+                        .with(farmaJwt()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/sfar/modelos-kit")
+                        .param("apenasAtivos", "false")
+                        .with(medicoJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/sfar/modelos-kit/{id}", modeloId).with(medicoJwt()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/v1/sfar/modelos-kit/{id}/ativo", modeloId)
+                        .param("ativo", "true")
+                        .with(farmaJwt()))
+                .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/sfar/modelos-kit").with(medicoJwt()))
                 .andExpect(status().isOk())
@@ -502,6 +540,25 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         assertThat(movimentacaoRepository.findAll().stream()
                 .anyMatch(m -> m.getTipoMovimentacao() == TipoMovimentacao.SAIDA_DESCARTE)).isTrue();
 
+        // Segunda devolução do mesmo kit já concluído deve ser rejeitada (evita inflação de estoque)
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/registrar-devolucao", kitId)
+                        .with(medicoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(devReq)))
+                .andExpect(status().isBadRequest());
+        assertThat(loteRepository.findById(loteComum.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(18);
+
+        // Contingência rejeita categoria KIT_CIRURGICO (deve usar fluxo de kit urgente)
+        AbrirSolicitacaoContingenciaRequest contKitInvalida = new AbrirSolicitacaoContingenciaRequest(
+                animal.getId(), CategoriaSolicitacao.KIT_CIRURGICO,
+                "Urgência assistencial", "Tentativa de bypass", null,
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 1, null)));
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
+                        .with(medicoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(contKitInvalida)))
+                .andExpect(status().isBadRequest());
+
         // Suspensão de kit foi levantada -> novo kit permitido!
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/kit-cirurgico")
                         .with(medicoJwt())
@@ -527,5 +584,56 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(modeloValido)))
                 .andExpect(status().isForbidden());
+        AbrirSolicitacaoContingenciaRequest cont403 = new AbrirSolicitacaoContingenciaRequest(
+                animal.getId(), null, "Urgência assistencial", "Teste 403", null,
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 1, null)),
+                "Emergência", medico.getId());
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
+                        .with(roleJwt(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(cont403)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes/medicos/{id}/restricoes", medico.getId())
+                        .with(roleJwt(role)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void farmaceuticoPodeAbrirContingenciaVinculandoMedicoResponsavel() throws Exception {
+        // Sem medicoId -> 400 Bad Request
+        AbrirSolicitacaoContingenciaRequest semMedico = new AbrirSolicitacaoContingenciaRequest(
+                animal.getId(), null, "Urgência assistencial", "Formulário físico emergencial", null,
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 2, null)),
+                "Emergência", null);
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(semMedico)))
+                .andExpect(status().isBadRequest());
+
+        // Consulta de restrições do médico pelo farmacêutico
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes/medicos/{id}/restricoes", medico.getId())
+                        .with(farmaJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspensoContingencia").value(false));
+
+        // Com medicoId válido -> 201 Created vinculada ao médico + farmaceutico + setor
+        AbrirSolicitacaoContingenciaRequest comMedico = new AbrirSolicitacaoContingenciaRequest(
+                animal.getId(), null, "Indisponibilidade temporária do sistema",
+                "Lançamento emergencial pela farmácia a pedido do médico em atendimento",
+                "Formulário físico assinado",
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 2, null)),
+                "Emergência", medico.getId());
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(comMedico)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contingencia").value(true))
+                .andExpect(jsonPath("$.contingenciaRegularizada").value(false))
+                .andExpect(jsonPath("$.medicoId").value(medico.getId()))
+                .andExpect(jsonPath("$.setor").value("Emergência"))
+                .andExpect(jsonPath("$.farmaceuticoCrf").value("CRF-PE 88100"))
+                .andExpect(jsonPath("$.prazoRegularizacaoContingencia").isNotEmpty());
     }
 }

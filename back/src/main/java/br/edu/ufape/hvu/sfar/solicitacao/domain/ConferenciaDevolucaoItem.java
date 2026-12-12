@@ -95,7 +95,9 @@ public class ConferenciaDevolucaoItem {
                     "A justificativa é obrigatória para destinação " + destinacao + " (" + item.getProduto().getNome() + ").");
         }
         String recNorm = normalizar(numeroReceituario);
-        if (destinacao == DestinacaoItem.BAIXA_USO && item.getProduto().isExigeReceituario() && recNorm == null) {
+        if (destinacao == DestinacaoItem.BAIXA_USO
+                && (item.getProduto().isExigeReceituario() || item.getProduto().isControleEspecial())
+                && recNorm == null) {
             throw new SfarDomainException(
                     "Informe o número do receituário para baixa de uso do item controlado " + item.getProduto().getNome() + ".");
         }

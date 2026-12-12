@@ -190,7 +190,7 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
       <PageHeader
         icon="clipboardCheck"
         title={`Conferência de Devolução · ${detalhe.numeroProtocolo}`}
-        subtitle={`Médico: ${detalhe.medicoNome} (${detalhe.medicoCrmv || "—"}) · Prazo devolução: ${formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}`}
+        subtitle={`Médico: ${detalhe.medicoNome} (${detalhe.medicoCrmv || "—"})${detalhe.setor ? ` · Setor: ${detalhe.setor}` : ""} · Prazo devolução: ${formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}`}
         actions={
           <>
             {(detalhe.conferenciasDevolucao || []).length > 0 && (
@@ -361,7 +361,7 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
                             {linhas.length > 1 && (
                               <button
                                 type="button"
-                                className={ui.iconBtnDanger}
+                                className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
                                 title="Remover linha"
                                 onClick={() => handleRemoverLinha(linha.uid)}
                               >
@@ -377,10 +377,10 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
               </table>
             </div>
 
-            <div className={ui.formGroupFull} style={{ marginTop: 16 }}>
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`} style={{ marginTop: 16 }}>
               <label className={ui.formLabel}>Observações Finais do Farmacêutico</label>
               <textarea
-                className={ui.formTextarea}
+                className={`${ui.formControl} ${ui.formTextarea}`}
                 rows={2}
                 placeholder="Parecer técnico de conferência da devolução..."
                 value={observacoesFarmaceutico}

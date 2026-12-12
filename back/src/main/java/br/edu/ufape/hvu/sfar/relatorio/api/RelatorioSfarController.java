@@ -34,9 +34,10 @@ public class RelatorioSfarController {
             @RequestParam(required = false) CategoriaSolicitacao categoria,
             @RequestParam(required = false) StatusSolicitacao status,
             @RequestParam(required = false) Long medicoId,
+            @RequestParam(required = false) String setor,
             @RequestParam(required = false) Boolean somenteContingencia) {
         return relatorioService.gerarRelatorioSolicitacoes(
-                dataInicio, dataFim, categoria, status, medicoId, somenteContingencia);
+                dataInicio, dataFim, categoria, status, medicoId, setor, somenteContingencia);
     }
 
     @GetMapping("/movimentacoes")
@@ -53,8 +54,9 @@ public class RelatorioSfarController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             @RequestParam(required = false) DestinacaoItem destinacao,
-            @RequestParam(required = false) Long medicoId) {
-        return relatorioService.gerarRelatorioDevolucoes(dataInicio, dataFim, destinacao, medicoId);
+            @RequestParam(required = false) Long medicoId,
+            @RequestParam(required = false) String setor) {
+        return relatorioService.gerarRelatorioDevolucoes(dataInicio, dataFim, destinacao, medicoId, setor);
     }
 
     @GetMapping("/controlados")

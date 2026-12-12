@@ -18,6 +18,7 @@ public record SolicitacaoResumoResponse(
         long medicoId,
         String medicoNome,
         String medicoCrmv,
+        String setor,
         String animalNome,
         String animalProntuario,
         long quantidadeItens

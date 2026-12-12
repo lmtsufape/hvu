@@ -12,7 +12,9 @@ import { listarOpcoesProdutos } from "../../produto/services/produtoService";
 import {
   obterStatusExpediente,
   pesquisarAnimaisSfar,
+  listarMedicosSfar,
   consultarRestricoesMedico,
+  consultarRestricoesPorMedico,
   listarModelosKit,
   buscarUltimaSolicitacaoParaRepetir,
   abrirSolicitacaoControlados,
@@ -21,6 +23,9 @@ import {
 } from "../services/solicitacaoService";
 import {
   MOTIVOS_CONTINGENCIA,
+  SETORES_HVU,
+  OUTRO_SETOR_VALUE,
+  resolverSetorFinal,
   formatDateTimeBr,
   getDataLocalInput,
   validateNovaSolicitacaoForm,
@@ -55,15 +60,18 @@ const MODO_META = {
   },
 };
 
-function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
+function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", usuario }) {
   const router = useRouter();
   const meta = MODO_META[modo] || MODO_META.controlados;
+  const isFarmaceutico = role === "farmaceutico";
   const isControlados = modo === "controlados";
   const isContingencia = modo === "contingencia";
   const isKit = modo === "kit";
 
   const [expediente, setExpediente] = useState(null);
   const [restricoes, setRestricoes] = useState(null);
+  const [medicosOpcoes, setMedicosOpcoes] = useState([]);
+  const [medicoSelecionadoId, setMedicoSelecionadoId] = useState("");
   const [produtosOpcoes, setProdutosOpcoes] = useState([]);
   const [modelosKit, setModelosKit] = useState([]);
   const [buscaProduto, setBuscaProduto] = useState("");
@@ -73,6 +81,8 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
   const [buscandoAnimais, setBuscandoAnimais] = useState(false);
 
+  const [setorSelecionado, setSetorSelecionado] = useState(isKit ? "Centro Cirúrgico" : "");
+  const [setorOutro, setSetorOutro] = useState("");
   const [itens, setItens] = useState([]);
   const [observacoesMedico, setObservacoesMedico] = useState("");
   const [justificativaForaExpediente, setJustificativaForaExpediente] = useState("");
@@ -96,11 +106,12 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
     let active = true;
     async function init() {
       try {
-        const [expData, prodData, restrData, modelosData] = await Promise.all([
+        const [expData, prodData, restrData, modelosData, medicosData] = await Promise.all([
           obterStatusExpediente().catch(() => null),
           listarOpcoesProdutos().catch(() => []),
-          consultarRestricoesMedico().catch(() => null),
+          isFarmaceutico ? Promise.resolve(null) : consultarRestricoesMedico().catch(() => null),
           isKit ? listarModelosKit(true).catch(() => []) : Promise.resolve([]),
+          isFarmaceutico ? listarMedicosSfar().catch(() => []) : Promise.resolve([]),
         ]);
         if (!active) return;
         setExpediente(expData);
@@ -108,6 +119,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         const lista = Array.isArray(prodData) ? prodData : [];
         setProdutosOpcoes(isControlados ? lista.filter((p) => p.controleEspecial) : lista);
         setModelosKit(Array.isArray(modelosData) ? modelosData : []);
+        setMedicosOpcoes(Array.isArray(medicosData) ? medicosData : []);
       } catch {
         // Silencioso
       }
@@ -116,7 +128,26 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
     return () => {
       active = false;
     };
-  }, [isControlados, isKit]);
+  }, [isControlados, isKit, isFarmaceutico]);
+
+  useEffect(() => {
+    if (!isFarmaceutico || !isContingencia) return;
+    if (!medicoSelecionadoId) {
+      setRestricoes(null);
+      return;
+    }
+    let active = true;
+    consultarRestricoesPorMedico(medicoSelecionadoId)
+      .then((data) => {
+        if (active) setRestricoes(data);
+      })
+      .catch(() => {
+        if (active) setRestricoes(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isFarmaceutico, isContingencia, medicoSelecionadoId]);
 
   const bloqueadoPorSuspensao = Boolean(
     (isContingencia && restricoes?.suspensoContingencia) ||
@@ -230,6 +261,15 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
           codigoProntuario: ultima.animalProntuario,
         });
       }
+      if (ultima.setor) {
+        if (SETORES_HVU.includes(ultima.setor)) {
+          setSetorSelecionado(ultima.setor);
+          setSetorOutro("");
+        } else {
+          setSetorSelecionado(OUTRO_SETOR_VALUE);
+          setSetorOutro(ultima.setor);
+        }
+      }
       if (ultima.observacoesMedico) {
         setObservacoesMedico(ultima.observacoesMedico);
       }
@@ -245,15 +285,19 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
     e.preventDefault();
     if (isSubmitting || bloqueadoPorSuspensao) return;
 
+    const setorFinal = resolverSetorFinal(setorSelecionado, setorOutro);
+
     let created = null;
     if (isControlados) {
       const validationErrors = validateNovaSolicitacaoForm(itens);
+      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
       try {
         const payload = buildAbrirSolicitacaoGeralPayload({
           animalId: animalSelecionado?.id,
+          setor: setorFinal,
           itens,
           observacoesMedico,
           justificativaForaExpediente,
@@ -271,6 +315,10 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         justificativaContingencia,
         itens,
       });
+      if (isFarmaceutico && !medicoSelecionadoId) {
+        validationErrors.medicoId = "Selecione o médico veterinário responsável.";
+      }
+      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
@@ -278,6 +326,8 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         created = await abrirSolicitacaoContingencia({
           animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
           categoria: null,
+          setor: setorFinal,
+          medicoId: isFarmaceutico ? Number(medicoSelecionadoId) : null,
           motivoContingencia: motivoContingencia.trim(),
           justificativaContingencia: justificativaContingencia.trim(),
           observacoesMedico: observacoesMedico.trim() || null,
@@ -300,12 +350,14 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         justificativaUrgenciaKit,
         itens,
       });
+      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
       try {
         created = await abrirKitCirurgico({
           animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
+          setor: setorFinal,
           dataProcedimento: dataProcedimentoIso,
           urgenciaKit: Boolean(urgenciaKit || exigeUrgencia),
           justificativaUrgenciaKit: (urgenciaKit || exigeUrgencia) ? justificativaUrgenciaKit.trim() : null,
@@ -325,7 +377,11 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
 
     if (created) {
       toast.success(`Solicitação ${created.numeroProtocolo} registrada com sucesso.`);
-      router.push(`/sfar/medico/solicitacoes/${created.id}`);
+      router.push(
+        isFarmaceutico
+          ? `/sfar/farmaceutico/solicitacoes/${created.id}`
+          : `/sfar/medico/solicitacoes/${created.id}`
+      );
     }
     setIsSubmitting(false);
   };
@@ -351,9 +407,9 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
             <SfarButton
               variant="secondary"
               icon="arrowLeft"
-              onClick={() => router.push("/sfar/medico")}
+              onClick={() => router.push(isFarmaceutico ? "/sfar/farmaceutico/solicitacoes" : "/sfar/medico")}
             >
-              Voltar ao Painel
+              {isFarmaceutico ? "Voltar às Solicitações" : "Voltar ao Painel"}
             </SfarButton>
           </>
         }
@@ -383,7 +439,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
             </strong>
             <div style={{ marginTop: 4 }}>
               {isContingencia
-                ? `Regularize as solicitações em contingência com prazo vencido (${(restricoes?.protocolosContingenciaAtrasados || []).join(", ")}) na tela de Minhas Solicitações para liberar novamente o recurso.`
+                ? `Regularize as solicitações em contingência com prazo vencido (${(restricoes?.protocolosContingenciaAtrasados || []).join(", ")}) na tela de ${isFarmaceutico ? "Solicitações" : "Minhas Solicitações"} para liberar novamente o recurso.`
                 : `Regularize a devolução dos kits em atraso (${(restricoes?.protocolosKitAtrasados || []).join(", ")}) para liberar novas solicitações de kit cirúrgico.`}
             </div>
             <div style={{ marginTop: 10 }}>
@@ -391,17 +447,27 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                 variant="secondary"
                 icon={isContingencia ? "clockRotateLeft" : "rotateLeft"}
                 onClick={() =>
-                  router.push(isContingencia ? "/sfar/medico/solicitacoes" : "/sfar/medico/devolucao")
+                  router.push(
+                    isContingencia
+                      ? isFarmaceutico
+                        ? "/sfar/farmaceutico/solicitacoes"
+                        : "/sfar/medico/solicitacoes"
+                      : "/sfar/medico/devolucao"
+                  )
                 }
               >
-                {isContingencia ? "Ir para Minhas Solicitações" : "Registrar Devolução Agora"}
+                {isContingencia
+                  ? isFarmaceutico
+                    ? "Ir para Solicitações"
+                    : "Ir para Minhas Solicitações"
+                  : "Registrar Devolução Agora"}
               </SfarButton>
             </div>
           </div>
         </div>
       )}
 
-      {expediente && !expediente.dentroDoExpediente && !isContingencia && (
+      {expediente && !expediente.dentroExpediente && !isContingencia && (
         <div
           style={{
             display: "flex",
@@ -450,6 +516,106 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
       </div>
 
       <form onSubmit={handleSubmit}>
+        {/* Médico Responsável (quando registrada pelo farmacêutico) */}
+        {isFarmaceutico && isContingencia && (
+          <section
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid #E5E7EB",
+              borderRadius: 14,
+              padding: 20,
+              marginBottom: 18,
+            }}
+          >
+            <h2 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 12px 0", color: "#111827" }}>
+              Médico Veterinário Responsável <span className={ui.requiredMark}>*</span>
+            </h2>
+            <div className={ui.formGrid}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+                <label className={ui.formLabel} htmlFor="sfar-contingencia-medico">
+                  Selecione o Médico Solicitante <span className={ui.requiredMark}>*</span>
+                </label>
+                <select
+                  id="sfar-contingencia-medico"
+                  className={ui.formControl}
+                  value={medicoSelecionadoId}
+                  onChange={(e) => {
+                    setMedicoSelecionadoId(e.target.value);
+                    setErrors((prev) => ({ ...prev, medicoId: undefined }));
+                  }}
+                >
+                  <option value="">Selecione o médico responsável...</option>
+                  {medicosOpcoes.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nome} {m.crmv ? `· CRMV ${m.crmv}` : ""}
+                    </option>
+                  ))}
+                </select>
+                {errors.medicoId && <span className={ui.formErrorText}>{errors.medicoId}</span>}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Setor Solicitante */}
+        <section
+          style={{
+            background: "#FFFFFF",
+            border: "1px solid #E5E7EB",
+            borderRadius: 14,
+            padding: 20,
+            marginBottom: 18,
+          }}
+        >
+          <h2 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 12px 0", color: "#111827" }}>
+            Setor Solicitante <span className={ui.requiredMark}>*</span>
+          </h2>
+          <div className={ui.formGrid}>
+            <div className={ui.formGroup}>
+              <label className={ui.formLabel} htmlFor="sfar-especial-setor">
+                Setor do HVU <span className={ui.requiredMark}>*</span>
+              </label>
+              <select
+                id="sfar-especial-setor"
+                className={ui.formControl}
+                value={setorSelecionado}
+                onChange={(e) => {
+                  setSetorSelecionado(e.target.value);
+                  setErrors((prev) => ({ ...prev, setor: undefined }));
+                }}
+              >
+                <option value="">Selecione o setor...</option>
+                {SETORES_HVU.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+                <option value={OUTRO_SETOR_VALUE}>Outro setor...</option>
+              </select>
+              {errors.setor && <span className={ui.formErrorText}>{errors.setor}</span>}
+            </div>
+            {setorSelecionado === OUTRO_SETOR_VALUE && (
+              <div className={ui.formGroup}>
+                <label className={ui.formLabel} htmlFor="sfar-especial-setor-outro">
+                  Especificar Setor <span className={ui.requiredMark}>*</span>
+                </label>
+                <input
+                  id="sfar-especial-setor-outro"
+                  type="text"
+                  maxLength={120}
+                  className={ui.formControl}
+                  placeholder="Informe o nome do setor..."
+                  value={setorOutro}
+                  onChange={(e) => {
+                    setSetorOutro(e.target.value);
+                    setErrors((prev) => ({ ...prev, setor: undefined }));
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* 1. Modelos básicos de Kit (somente modo kit) */}
         {isKit && modelosKit.length > 0 && (
           <section
@@ -528,7 +694,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                   onChange={(e) => setHoraProcedimento(e.target.value)}
                 />
               </div>
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.checkboxRow}>
                   <input
                     type="checkbox"
@@ -542,12 +708,12 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                 </label>
               </div>
               {(urgenciaKit || exigeUrgenciaKit) && (
-                <div className={ui.formGroupFull}>
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                   <label className={ui.formLabel}>
                     Justificativa de Urgência Cirúrgica <span className={ui.requiredMark}>*</span>
                   </label>
                   <textarea
-                    className={ui.formTextarea}
+                    className={`${ui.formControl} ${ui.formTextarea}`}
                     rows={2}
                     placeholder="Descreva a justificativa clínica da urgência para autorização da farmácia..."
                     value={justificativaUrgenciaKit}
@@ -559,7 +725,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                 </div>
               )}
               {errors.dataProcedimento && (
-                <div className={ui.formGroupFull}>
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                   <span className={ui.formErrorText}>{errors.dataProcedimento}</span>
                 </div>
               )}
@@ -582,7 +748,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
               1. Motivo e Justificativa da Contingência
             </h2>
             <div className={ui.formGrid}>
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>
                   Motivo da Contingência <span className={ui.requiredMark}>*</span>
                 </label>
@@ -601,12 +767,12 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                   <span className={ui.formErrorText}>{errors.motivoContingencia}</span>
                 )}
               </div>
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>
                   Justificativa Detalhada <span className={ui.requiredMark}>*</span>
                 </label>
                 <textarea
-                  className={ui.formTextarea}
+                  className={`${ui.formControl} ${ui.formTextarea}`}
                   rows={3}
                   placeholder="Descreva a situação de urgência assistencial ou indisponibilidade que motivou a contingência..."
                   value={justificativaContingencia}
@@ -836,7 +1002,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                       <td className={ui.alignRight}>
                         <button
                           type="button"
-                          className={ui.iconBtnDanger}
+                          className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
                           title="Remover item"
                           onClick={() => handleRemoverItem(item.produtoId)}
                         >
@@ -862,10 +1028,10 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
           }}
         >
           <div className={ui.formGrid}>
-            <div className={ui.formGroupFull}>
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
               <label className={ui.formLabel}>Observações do Médico</label>
               <textarea
-                className={ui.formTextarea}
+                className={`${ui.formControl} ${ui.formTextarea}`}
                 rows={3}
                 placeholder="Informações complementares para a equipe da farmácia..."
                 value={observacoesMedico}
@@ -873,8 +1039,8 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
               />
             </div>
 
-            {isControlados && expediente && !expediente.dentroDoExpediente && (
-              <div className={ui.formGroupFull}>
+            {isControlados && expediente && !expediente.dentroExpediente && (
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>Justificativa para Solicitação Fora do Expediente (opcional)</label>
                 <input
                   type="text"
@@ -886,7 +1052,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
             )}
 
             {isControlados && (
-              <div className={ui.formGroupFull}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel}>Justificativa Técnica de Demanda Extraordinária (opcional)</label>
                 <input
                   type="text"

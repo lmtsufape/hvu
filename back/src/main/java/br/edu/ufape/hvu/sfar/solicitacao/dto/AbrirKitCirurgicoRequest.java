@@ -26,6 +26,18 @@ public record AbrirKitCirurgicoRequest(
         String observacoesMedico,
 
         @NotEmpty(message = "Informe ao menos um item para o kit cirúrgico.")
-        List<@Valid ItemSolicitacaoCreateRequest> itens
+        List<@Valid ItemSolicitacaoCreateRequest> itens,
+
+        @Size(max = 120, message = "Setor deve ter no máximo 120 caracteres.")
+        String setor
 ) {
+    public AbrirKitCirurgicoRequest(
+            Long animalId,
+            LocalDateTime dataProcedimento,
+            boolean urgenciaKit,
+            String justificativaUrgenciaKit,
+            String observacoesMedico,
+            List<ItemSolicitacaoCreateRequest> itens) {
+        this(animalId, dataProcedimento, urgenciaKit, justificativaUrgenciaKit, observacoesMedico, itens, null);
+    }
 }

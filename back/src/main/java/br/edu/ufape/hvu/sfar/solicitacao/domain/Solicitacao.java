@@ -155,6 +155,9 @@ public class Solicitacao {
     @Column(name = "observacoes_devolucao", columnDefinition = "TEXT")
     private String observacoesDevolucao;
 
+    @Column(name = "setor", length = 120)
+    private String setor;
+
     @OneToMany(mappedBy = "solicitacao", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<ItemSolicitacao> itens = new ArrayList<>();
@@ -162,6 +165,10 @@ public class Solicitacao {
     @OneToMany(mappedBy = "solicitacao", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dataHora ASC, id ASC")
     private List<HistoricoSolicitacao> historico = new ArrayList<>();
+
+    public void definirSetor(String setor) {
+        this.setor = normalizar(setor);
+    }
 
     public static Solicitacao abrirGeral(
             String numeroProtocolo,
@@ -234,6 +241,34 @@ public class Solicitacao {
             String observacoesMedico,
             boolean foraExpediente,
             LocalDateTime agora) {
+        return abrirContingencia(
+                numeroProtocolo,
+                medico,
+                animal,
+                categoria,
+                motivoContingencia,
+                justificativaContingencia,
+                prazoRegularizacao,
+                observacoesMedico,
+                foraExpediente,
+                agora,
+                medico,
+                null);
+    }
+
+    public static Solicitacao abrirContingencia(
+            String numeroProtocolo,
+            Medico medico,
+            Animal animal,
+            CategoriaSolicitacao categoria,
+            String motivoContingencia,
+            String justificativaContingencia,
+            LocalDateTime prazoRegularizacao,
+            String observacoesMedico,
+            boolean foraExpediente,
+            LocalDateTime agora,
+            Usuario autorRegistro,
+            Farmaceutico farmaceuticoResponsavel) {
         if (motivoContingencia == null || motivoContingencia.isBlank()) {
             throw new SfarDomainException("Informe o motivo da solicitação em contingência.");
         }
@@ -243,6 +278,7 @@ public class Solicitacao {
         Solicitacao sol = new Solicitacao();
         sol.numeroProtocolo = numeroProtocolo;
         sol.medico = medico;
+        sol.farmaceutico = farmaceuticoResponsavel;
         sol.animal = animal;
         sol.categoria = categoria != null ? categoria : CategoriaSolicitacao.GERAL;
         sol.status = StatusSolicitacao.ABERTA;
@@ -254,11 +290,16 @@ public class Solicitacao {
         sol.dataCriacao = agora;
         sol.foraExpediente = foraExpediente;
         sol.observacoesMedico = normalizar(observacoesMedico);
+        String descricao = farmaceuticoResponsavel != null
+                ? "Solicitação em contingência registrada pela farmácia para Dr(a). " + medico.getNome()
+                        + " (" + motivoContingencia.trim() + "). Prazo de regularização: 48 horas úteis."
+                : "Solicitação em contingência aberta (" + motivoContingencia.trim()
+                        + "). Prazo de regularização: 48 horas úteis.";
         sol.registrarEvento(
-                medico,
+                autorRegistro != null ? autorRegistro : medico,
                 null,
                 StatusSolicitacao.ABERTA,
-                "Solicitação em contingência aberta (" + motivoContingencia.trim() + "). Prazo de regularização: 48 horas úteis.",
+                descricao,
                 agora);
         return sol;
     }
@@ -382,8 +423,9 @@ public class Solicitacao {
             LocalDateTime agora) {
         boolean elegivelKit = this.categoria == CategoriaSolicitacao.KIT_CIRURGICO
                 && this.status == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT;
-        boolean elegivelEntregue = this.entregueEm != null
-                && (this.status == StatusSolicitacao.CONCLUIDA || this.status == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT);
+        boolean elegivelEntregue = this.categoria != CategoriaSolicitacao.KIT_CIRURGICO
+                && this.entregueEm != null
+                && this.status == StatusSolicitacao.CONCLUIDA;
         if (!elegivelKit && !elegivelEntregue) {
             throw new SfarDomainException("Esta solicitação não está elegível para registro de devolução.");
         }
@@ -515,6 +557,14 @@ public class Solicitacao {
     }
 
     public void confirmarEntrega(Farmaceutico responsavel, String observacaoEntrega, LocalDateTime agora) {
+        confirmarEntrega(responsavel, observacaoEntrega, agora, null);
+    }
+
+    public void confirmarEntrega(
+            Farmaceutico responsavel,
+            String observacaoEntrega,
+            LocalDateTime agora,
+            LocalDateTime limiteDevolucaoKitCalculado) {
         if (!this.status.isAguardandoRetirada()) {
             throw new SfarDomainException("Somente solicitações disponíveis para retirada podem ter entrega confirmada.");
         }
@@ -529,7 +579,7 @@ public class Solicitacao {
                 : "Entrega registrada pela farmácia ao médico solicitante.";
         if (this.confirmadoRecebimentoEm != null) {
             StatusSolicitacao anterior = this.status;
-            StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora);
+            StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
             this.status = destino;
             registrarEvento(responsavel, anterior, destino, descricao, agora);
         } else {
@@ -538,6 +588,14 @@ public class Solicitacao {
     }
 
     public void confirmarRecebimento(Medico solicitante, String observacaoRecebimento, LocalDateTime agora) {
+        confirmarRecebimento(solicitante, observacaoRecebimento, agora, null);
+    }
+
+    public void confirmarRecebimento(
+            Medico solicitante,
+            String observacaoRecebimento,
+            LocalDateTime agora,
+            LocalDateTime limiteDevolucaoKitCalculado) {
         if (!this.status.isAguardandoRetirada()) {
             throw new SfarDomainException("Somente solicitações disponíveis para retirada podem ter recebimento confirmado.");
         }
@@ -549,7 +607,7 @@ public class Solicitacao {
             this.entregueEm = agora;
         }
         StatusSolicitacao anterior = this.status;
-        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora);
+        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
         this.status = destino;
         String obs = normalizar(observacaoRecebimento);
         String sufixo = destino == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
@@ -561,13 +619,19 @@ public class Solicitacao {
         registrarEvento(solicitante, anterior, destino, descricao, agora);
     }
 
-    private StatusSolicitacao resolverStatusAposEntregaERecebimento(LocalDateTime agora) {
+    private StatusSolicitacao resolverStatusAposEntregaERecebimento(
+            LocalDateTime agora,
+            LocalDateTime limiteDevolucaoKitCalculado) {
         if (this.categoria == CategoriaSolicitacao.KIT_CIRURGICO) {
             if (this.dataLimiteDevolucaoKit == null) {
-                LocalDateTime referencia = (this.dataProcedimento != null && this.dataProcedimento.isAfter(agora))
-                        ? this.dataProcedimento
-                        : agora;
-                this.dataLimiteDevolucaoKit = referencia.toLocalDate().atTime(16, 30);
+                if (limiteDevolucaoKitCalculado != null) {
+                    this.dataLimiteDevolucaoKit = limiteDevolucaoKitCalculado;
+                } else {
+                    LocalDateTime referencia = (this.dataProcedimento != null && this.dataProcedimento.isAfter(agora))
+                            ? this.dataProcedimento
+                            : agora;
+                    this.dataLimiteDevolucaoKit = referencia.toLocalDate().atTime(16, 30);
+                }
             }
             return StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT;
         }

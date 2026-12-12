@@ -27,6 +27,11 @@ export async function consultarRestricoesMedico() {
   return response.data;
 }
 
+export async function consultarRestricoesPorMedico(medicoId) {
+  const response = await api.get(`/sfar/solicitacoes/medicos/${medicoId}/restricoes`);
+  return response.data;
+}
+
 export async function listarSolicitacoesDevolviveisMedico() {
   const response = await api.get("/sfar/solicitacoes/minhas/devolviveis");
   return response.data;
@@ -37,6 +42,7 @@ export async function listarMinhasSolicitacoes(filtros = {}) {
   if (filtros.termo && filtros.termo.trim()) params.termo = filtros.termo.trim();
   if (filtros.categoria) params.categoria = filtros.categoria;
   if (filtros.status) params.status = filtros.status;
+  if (filtros.setor) params.setor = filtros.setor;
   if (filtros.dataInicio) params.dataInicio = filtros.dataInicio;
   if (filtros.dataFim) params.dataFim = filtros.dataFim;
   if (filtros.somenteContingencia) params.somenteContingencia = true;
@@ -103,6 +109,7 @@ export async function listarTodasSolicitacoes(filtros = {}) {
   if (filtros.medicoId) params.medicoId = filtros.medicoId;
   if (filtros.categoria) params.categoria = filtros.categoria;
   if (filtros.status) params.status = filtros.status;
+  if (filtros.setor) params.setor = filtros.setor;
   if (filtros.dataInicio) params.dataInicio = filtros.dataInicio;
   if (filtros.dataFim) params.dataFim = filtros.dataFim;
   if (filtros.somenteContingencia) params.somenteContingencia = true;

@@ -33,6 +33,12 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
     }
 
     @Override
+    public Optional<Medico> buscarEntidadePorId(long medicoId) {
+        return medicoRepository.findById(medicoId)
+                .filter(m -> !Boolean.TRUE.equals(m.getDeleted()));
+    }
+
+    @Override
     public List<MedicoResumoSfar> listarTodos() {
         return medicoRepository.findAll().stream()
                 .filter(m -> !Boolean.TRUE.equals(m.getDeleted()))

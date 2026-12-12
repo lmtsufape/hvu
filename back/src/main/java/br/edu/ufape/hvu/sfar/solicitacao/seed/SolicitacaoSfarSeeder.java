@@ -79,6 +79,7 @@ public class SolicitacaoSfarSeeder implements SfarSeeder {
                     false,
                     null,
                     agora.minusHours(3));
+            aberta.definirSetor("Ambulatório");
             aberta.adicionarItem(ItemSolicitacao.criar(prod1Opt.get(), 4, "Uso clínico"));
             aberta.adicionarItem(ItemSolicitacao.criar(prod2Opt.get(), 10, null));
             solicitacaoRepository.save(aberta);
@@ -96,6 +97,7 @@ public class SolicitacaoSfarSeeder implements SfarSeeder {
                     false,
                     null,
                     agora.minusDays(1));
+            emAnalise.definirSetor("Clínica Médica de Pequenos Animais");
             emAnalise.adicionarItem(ItemSolicitacao.criar(prod2Opt.get(), 15, null));
             emAnalise.iniciarAnalise(farma, "Verificando disponibilidade em estoque.", agora.minusHours(2));
             solicitacaoRepository.save(emAnalise);
@@ -113,6 +115,7 @@ public class SolicitacaoSfarSeeder implements SfarSeeder {
                     false,
                     null,
                     agora.minusDays(3));
+            concluida.definirSetor("Centro Cirúrgico");
             ItemSolicitacao item = ItemSolicitacao.criar(prod1Opt.get(), 2, null);
             item.setQuantidadeDispensada(2);
             concluida.adicionarItem(item);

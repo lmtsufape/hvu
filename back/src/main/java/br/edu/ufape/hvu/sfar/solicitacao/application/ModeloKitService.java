@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.exception.DuplicateAccountException;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
@@ -38,8 +39,16 @@ public class ModeloKitService {
 
     @Transactional(readOnly = true)
     public ModeloKitResponse buscarPorId(Long id) {
+        return buscarPorId(id, false);
+    }
+
+    @Transactional(readOnly = true)
+    public ModeloKitResponse buscarPorId(Long id, boolean exigirAtivo) {
         ModeloKit modelo = modeloKitRepository.findByIdWithItens(id)
                 .orElseThrow(() -> new IdNotFoundException(id, "Modelo de Kit"));
+        if (exigirAtivo && !modelo.isAtivo()) {
+            throw new ForbiddenOperationException("Modelo de kit inativo não está disponível para consulta.");
+        }
         return toResponse(modelo);
     }
 

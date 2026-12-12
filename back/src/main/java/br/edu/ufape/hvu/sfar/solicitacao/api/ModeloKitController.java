@@ -4,6 +4,8 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -30,13 +32,20 @@ public class ModeloKitController {
     @PreAuthorize("hasAnyRole('MEDICO', 'FARMACEUTICO')")
     public List<ModeloKitResponse> listar(
             @RequestParam(required = false, defaultValue = "true") boolean apenasAtivos) {
-        return modeloKitService.listar(apenasAtivos);
+        boolean efetivoApenasAtivos = isFarmaceutico() ? apenasAtivos : true;
+        return modeloKitService.listar(efetivoApenasAtivos);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('MEDICO', 'FARMACEUTICO')")
     public ModeloKitResponse buscarPorId(@PathVariable Long id) {
-        return modeloKitService.buscarPorId(id);
+        return modeloKitService.buscarPorId(id, !isFarmaceutico());
+    }
+
+    private boolean isFarmaceutico() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_FARMACEUTICO".equals(a.getAuthority()));
     }
 
     @PostMapping
