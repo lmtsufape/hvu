@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.model.Usuario;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoque;
@@ -253,6 +254,69 @@ public class EstoqueService {
         movimentacaoRepository.save(mov);
 
         return mapper.toLoteEstoqueResumo(salvo, mapearSaldoDisponivel(hoje), mapearUltimaMovimentacao());
+    }
+
+    @Transactional
+    public Lote debitarParaDispensacao(
+            Long loteId,
+            int quantidade,
+            Usuario responsavel,
+            String motivo,
+            String observacao,
+            Long referenciaSolicitacaoId) {
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        LocalDate hoje = LocalDate.now();
+        int saldoAnterior = lote.debitarParaConsumo(quantidade, hoje);
+        Lote salvo = loteRepository.save(lote);
+
+        MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
+                salvo,
+                responsavel,
+                TipoMovimentacao.SAIDA_DISPENSACAO,
+                quantidade,
+                saldoAnterior,
+                salvo.getQuantidadeAtual(),
+                motivo,
+                observacao,
+                referenciaSolicitacaoId,
+                LocalDateTime.now());
+        movimentacaoRepository.save(mov);
+        return salvo;
+    }
+
+    @Transactional
+    public Lote estornarDispensacao(
+            Long loteId,
+            int quantidade,
+            Usuario responsavel,
+            String motivo,
+            String observacao,
+            Long referenciaSolicitacaoId) {
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        LocalDate hoje = LocalDate.now();
+        int saldoAnterior = lote.estornarConsumo(quantidade, hoje);
+        Lote salvo = loteRepository.save(lote);
+
+        MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
+                salvo,
+                responsavel,
+                TipoMovimentacao.ENTRADA_DEVOLUCAO,
+                quantidade,
+                saldoAnterior,
+                salvo.getQuantidadeAtual(),
+                motivo,
+                observacao,
+                referenciaSolicitacaoId,
+                LocalDateTime.now());
+        movimentacaoRepository.save(mov);
+        return salvo;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> consultarSaldoDisponivelPorProdutos() {
+        return mapearSaldoDisponivel(LocalDate.now());
     }
 
     @Transactional

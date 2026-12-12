@@ -138,6 +138,16 @@ public class Lote {
         return debitarParaBaixaEspecial(quantidade, hoje);
     }
 
+    public int estornarConsumo(int quantidade, LocalDate hoje) {
+        if (quantidade <= 0) {
+            throw new SfarDomainException("A quantidade para estorno deve ser maior que zero.");
+        }
+        int saldoAnterior = this.quantidadeAtual;
+        this.quantidadeAtual += quantidade;
+        sincronizarSituacaoAposAlteracaoSaldo(hoje);
+        return saldoAnterior;
+    }
+
     public int ajustarSaldo(int novoSaldo, LocalDate hoje) {
         if (novoSaldo < 0) {
             throw new SfarDomainException("O novo saldo de inventário não pode ser negativo.");
