@@ -134,10 +134,17 @@ public class SolicitacaoService {
     @Transactional(readOnly = true)
     public RestricoesMedicoResponse consultarRestricoesMedico(String medicoUserId) {
         Medico medico = buscarMedicoLogado(medicoUserId);
+        return consultarRestricoesPorMedicoId(medico.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public RestricoesMedicoResponse consultarRestricoesPorMedicoId(Long medicoId) {
+        medicoLookupPort.buscarEntidadePorId(medicoId)
+                .orElseThrow(() -> new IdNotFoundException(medicoId, "Médico"));
         LocalDateTime agora = LocalDateTime.now();
-        List<String> contAtrasadas = solicitacaoRepository.findContingenciasVencidasPorMedico(medico.getId(), agora)
+        List<String> contAtrasadas = solicitacaoRepository.findContingenciasVencidasPorMedico(medicoId, agora)
                 .stream().map(Solicitacao::getNumeroProtocolo).toList();
-        List<String> kitsAtrasados = solicitacaoRepository.findKitsAtrasadosPorMedico(medico.getId(), agora)
+        List<String> kitsAtrasados = solicitacaoRepository.findKitsAtrasadosPorMedico(medicoId, agora)
                 .stream().map(Solicitacao::getNumeroProtocolo).toList();
         return new RestricoesMedicoResponse(
                 !contAtrasadas.isEmpty(),
@@ -402,14 +409,38 @@ public class SolicitacaoService {
     public SolicitacaoDetalheResponse abrirSolicitacaoContingencia(
             AbrirSolicitacaoContingenciaRequest request,
             String medicoUserId) {
-        Medico medico = buscarMedicoLogado(medicoUserId);
+        return abrirSolicitacaoContingencia(request, medicoUserId, false);
+    }
+
+    @Transactional
+    public SolicitacaoDetalheResponse abrirSolicitacaoContingencia(
+            AbrirSolicitacaoContingenciaRequest request,
+            String userId,
+            boolean abertoPorFarmaceutico) {
+        Medico medico;
+        Farmaceutico farmaceuticoResponsavel = null;
+        Usuario autorRegistro;
+        if (abertoPorFarmaceutico) {
+            if (request.medicoId() == null) {
+                throw new SfarDomainException("Selecione o médico responsável pela solicitação em contingência.");
+            }
+            farmaceuticoResponsavel = buscarFarmaceuticoLogado(userId);
+            medico = medicoLookupPort.buscarEntidadePorId(request.medicoId())
+                    .orElseThrow(() -> new IdNotFoundException(request.medicoId(), "Médico"));
+            autorRegistro = farmaceuticoResponsavel;
+        } else {
+            medico = buscarMedicoLogado(userId);
+            autorRegistro = medico;
+        }
+
         LocalDateTime agora = LocalDateTime.now();
 
         List<Solicitacao> atrasadas = solicitacaoRepository.findContingenciasVencidasPorMedico(medico.getId(), agora);
         if (!atrasadas.isEmpty()) {
             String lista = atrasadas.stream().map(Solicitacao::getNumeroProtocolo).collect(Collectors.joining(", "));
             throw new SfarDomainException(
-                    "O benefício de contingência está suspenso até a regularização das solicitações em atraso: " + lista + ".");
+                    "O benefício de contingência está suspenso para Dr(a). " + medico.getNome()
+                            + " até a regularização das solicitações em atraso: " + lista + ".");
         }
 
         CategoriaSolicitacao categoria = request.categoria();
@@ -440,19 +471,32 @@ public class SolicitacaoService {
                 prazoRegularizacao,
                 request.observacoesMedico(),
                 foraExpediente,
-                agora);
+                agora,
+                autorRegistro,
+                farmaceuticoResponsavel);
         sol.definirSetor(request.setor());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
-        notificacaoService.notificarFarmaceuticos(
-                "Solicitação em contingência: " + salva.getNumeroProtocolo(),
-                "Atendimento prioritário em contingência aberto por " + medico.getNome()
-                        + " (" + request.motivoContingencia().trim() + ").",
-                TipoReferenciaNotificacao.CONTINGENCIA,
-                salva.getId(),
-                false);
-        return montarDetalhe(salva, false);
+        if (abertoPorFarmaceutico) {
+            notificacaoService.notificarUsuario(
+                    medico,
+                    "Contingência registrada pela farmácia: " + salva.getNumeroProtocolo(),
+                    "A farmácia registrou a solicitação em contingência " + salva.getNumeroProtocolo()
+                            + " em seu nome (" + request.motivoContingencia().trim()
+                            + "). Realize a regularização em até 48 horas úteis.",
+                    TipoReferenciaNotificacao.CONTINGENCIA,
+                    salva.getId());
+        } else {
+            notificacaoService.notificarFarmaceuticos(
+                    "Solicitação em contingência: " + salva.getNumeroProtocolo(),
+                    "Atendimento prioritário em contingência aberto por " + medico.getNome()
+                            + " (" + request.motivoContingencia().trim() + ").",
+                    TipoReferenciaNotificacao.CONTINGENCIA,
+                    salva.getId(),
+                    false);
+        }
+        return montarDetalhe(salva, abertoPorFarmaceutico);
     }
 
     @Transactional

@@ -104,6 +104,7 @@ function buildNavGroups(role, usuarioId, pathname) {
         items: [
           { label: "Início", href: "/sfar/farmaceutico", icon: faHouse, exact: true },
           { label: "Solicitações", href: "/sfar/farmaceutico/solicitacoes", icon: faClipboardList },
+          { label: "Nova Contingência", href: "/sfar/farmaceutico/contingencia", icon: faTriangleExclamation },
           { label: "Modelos de Kit", href: "/sfar/farmaceutico/modelos-kit", icon: faKitMedical },
           { label: "Produtos", href: "/sfar/farmaceutico/produtos", icon: faPills },
           { label: "Fornecedores", href: "/sfar/farmaceutico/fornecedores", icon: faTruckField },

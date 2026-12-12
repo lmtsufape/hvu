@@ -12,7 +12,9 @@ import { listarOpcoesProdutos } from "../../produto/services/produtoService";
 import {
   obterStatusExpediente,
   pesquisarAnimaisSfar,
+  listarMedicosSfar,
   consultarRestricoesMedico,
+  consultarRestricoesPorMedico,
   listarModelosKit,
   buscarUltimaSolicitacaoParaRepetir,
   abrirSolicitacaoControlados,
@@ -58,15 +60,18 @@ const MODO_META = {
   },
 };
 
-function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
+function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", usuario }) {
   const router = useRouter();
   const meta = MODO_META[modo] || MODO_META.controlados;
+  const isFarmaceutico = role === "farmaceutico";
   const isControlados = modo === "controlados";
   const isContingencia = modo === "contingencia";
   const isKit = modo === "kit";
 
   const [expediente, setExpediente] = useState(null);
   const [restricoes, setRestricoes] = useState(null);
+  const [medicosOpcoes, setMedicosOpcoes] = useState([]);
+  const [medicoSelecionadoId, setMedicoSelecionadoId] = useState("");
   const [produtosOpcoes, setProdutosOpcoes] = useState([]);
   const [modelosKit, setModelosKit] = useState([]);
   const [buscaProduto, setBuscaProduto] = useState("");
@@ -101,11 +106,12 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
     let active = true;
     async function init() {
       try {
-        const [expData, prodData, restrData, modelosData] = await Promise.all([
+        const [expData, prodData, restrData, modelosData, medicosData] = await Promise.all([
           obterStatusExpediente().catch(() => null),
           listarOpcoesProdutos().catch(() => []),
-          consultarRestricoesMedico().catch(() => null),
+          isFarmaceutico ? Promise.resolve(null) : consultarRestricoesMedico().catch(() => null),
           isKit ? listarModelosKit(true).catch(() => []) : Promise.resolve([]),
+          isFarmaceutico ? listarMedicosSfar().catch(() => []) : Promise.resolve([]),
         ]);
         if (!active) return;
         setExpediente(expData);
@@ -113,6 +119,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         const lista = Array.isArray(prodData) ? prodData : [];
         setProdutosOpcoes(isControlados ? lista.filter((p) => p.controleEspecial) : lista);
         setModelosKit(Array.isArray(modelosData) ? modelosData : []);
+        setMedicosOpcoes(Array.isArray(medicosData) ? medicosData : []);
       } catch {
         // Silencioso
       }
@@ -121,7 +128,26 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
     return () => {
       active = false;
     };
-  }, [isControlados, isKit]);
+  }, [isControlados, isKit, isFarmaceutico]);
+
+  useEffect(() => {
+    if (!isFarmaceutico || !isContingencia) return;
+    if (!medicoSelecionadoId) {
+      setRestricoes(null);
+      return;
+    }
+    let active = true;
+    consultarRestricoesPorMedico(medicoSelecionadoId)
+      .then((data) => {
+        if (active) setRestricoes(data);
+      })
+      .catch(() => {
+        if (active) setRestricoes(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isFarmaceutico, isContingencia, medicoSelecionadoId]);
 
   const bloqueadoPorSuspensao = Boolean(
     (isContingencia && restricoes?.suspensoContingencia) ||
@@ -289,6 +315,9 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
         justificativaContingencia,
         itens,
       });
+      if (isFarmaceutico && !medicoSelecionadoId) {
+        validationErrors.medicoId = "Selecione o médico veterinário responsável.";
+      }
       if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
@@ -298,6 +327,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
           animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
           categoria: null,
           setor: setorFinal,
+          medicoId: isFarmaceutico ? Number(medicoSelecionadoId) : null,
           motivoContingencia: motivoContingencia.trim(),
           justificativaContingencia: justificativaContingencia.trim(),
           observacoesMedico: observacoesMedico.trim() || null,
@@ -347,7 +377,11 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
 
     if (created) {
       toast.success(`Solicitação ${created.numeroProtocolo} registrada com sucesso.`);
-      router.push(`/sfar/medico/solicitacoes/${created.id}`);
+      router.push(
+        isFarmaceutico
+          ? `/sfar/farmaceutico/solicitacoes/${created.id}`
+          : `/sfar/medico/solicitacoes/${created.id}`
+      );
     }
     setIsSubmitting(false);
   };
@@ -373,9 +407,9 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
             <SfarButton
               variant="secondary"
               icon="arrowLeft"
-              onClick={() => router.push("/sfar/medico")}
+              onClick={() => router.push(isFarmaceutico ? "/sfar/farmaceutico/solicitacoes" : "/sfar/medico")}
             >
-              Voltar ao Painel
+              {isFarmaceutico ? "Voltar às Solicitações" : "Voltar ao Painel"}
             </SfarButton>
           </>
         }
@@ -405,7 +439,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
             </strong>
             <div style={{ marginTop: 4 }}>
               {isContingencia
-                ? `Regularize as solicitações em contingência com prazo vencido (${(restricoes?.protocolosContingenciaAtrasados || []).join(", ")}) na tela de Minhas Solicitações para liberar novamente o recurso.`
+                ? `Regularize as solicitações em contingência com prazo vencido (${(restricoes?.protocolosContingenciaAtrasados || []).join(", ")}) na tela de ${isFarmaceutico ? "Solicitações" : "Minhas Solicitações"} para liberar novamente o recurso.`
                 : `Regularize a devolução dos kits em atraso (${(restricoes?.protocolosKitAtrasados || []).join(", ")}) para liberar novas solicitações de kit cirúrgico.`}
             </div>
             <div style={{ marginTop: 10 }}>
@@ -413,10 +447,20 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
                 variant="secondary"
                 icon={isContingencia ? "clockRotateLeft" : "rotateLeft"}
                 onClick={() =>
-                  router.push(isContingencia ? "/sfar/medico/solicitacoes" : "/sfar/medico/devolucao")
+                  router.push(
+                    isContingencia
+                      ? isFarmaceutico
+                        ? "/sfar/farmaceutico/solicitacoes"
+                        : "/sfar/medico/solicitacoes"
+                      : "/sfar/medico/devolucao"
+                  )
                 }
               >
-                {isContingencia ? "Ir para Minhas Solicitações" : "Registrar Devolução Agora"}
+                {isContingencia
+                  ? isFarmaceutico
+                    ? "Ir para Solicitações"
+                    : "Ir para Minhas Solicitações"
+                  : "Registrar Devolução Agora"}
               </SfarButton>
             </div>
           </div>
@@ -472,6 +516,47 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", usuario }) {
       </div>
 
       <form onSubmit={handleSubmit}>
+        {/* Médico Responsável (quando registrada pelo farmacêutico) */}
+        {isFarmaceutico && isContingencia && (
+          <section
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid #E5E7EB",
+              borderRadius: 14,
+              padding: 20,
+              marginBottom: 18,
+            }}
+          >
+            <h2 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 12px 0", color: "#111827" }}>
+              Médico Veterinário Responsável <span className={ui.requiredMark}>*</span>
+            </h2>
+            <div className={ui.formGrid}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+                <label className={ui.formLabel} htmlFor="sfar-contingencia-medico">
+                  Selecione o Médico Solicitante <span className={ui.requiredMark}>*</span>
+                </label>
+                <select
+                  id="sfar-contingencia-medico"
+                  className={ui.formControl}
+                  value={medicoSelecionadoId}
+                  onChange={(e) => {
+                    setMedicoSelecionadoId(e.target.value);
+                    setErrors((prev) => ({ ...prev, medicoId: undefined }));
+                  }}
+                >
+                  <option value="">Selecione o médico responsável...</option>
+                  {medicosOpcoes.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nome} {m.crmv ? `· CRMV ${m.crmv}` : ""}
+                    </option>
+                  ))}
+                </select>
+                {errors.medicoId && <span className={ui.formErrorText}>{errors.medicoId}</span>}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Setor Solicitante */}
         <section
           style={{

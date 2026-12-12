@@ -250,7 +250,15 @@ function SolicitacoesListManager({ role = "medico" }) {
             : "Acompanhe o andamento, prazos de retirada, confirmações de recebimento e timeline."
         }
         actions={
-          !isFarmaceutico && (
+          isFarmaceutico ? (
+            <SfarButton
+              variant="primary"
+              icon="warning"
+              onClick={() => router.push("/sfar/farmaceutico/contingencia")}
+            >
+              Nova Contingência
+            </SfarButton>
+          ) : (
             <SfarButton
               variant="primary"
               icon="plus"

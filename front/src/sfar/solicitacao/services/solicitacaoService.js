@@ -27,6 +27,11 @@ export async function consultarRestricoesMedico() {
   return response.data;
 }
 
+export async function consultarRestricoesPorMedico(medicoId) {
+  const response = await api.get(`/sfar/solicitacoes/medicos/${medicoId}/restricoes`);
+  return response.data;
+}
+
 export async function listarSolicitacoesDevolviveisMedico() {
   const response = await api.get("/sfar/solicitacoes/minhas/devolviveis");
   return response.data;

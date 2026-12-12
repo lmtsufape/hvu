@@ -123,6 +123,7 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
     private Lote loteComum;
     private Lote loteControlado;
     private Animal animal;
+    private Medico medico;
 
     @BeforeEach
     void preparar() {
@@ -152,7 +153,7 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         farma.setUserId(FARMA_USER_ID);
         farmaceuticoRepository.save(farma);
 
-        Medico medico = new Medico();
+        medico = new Medico();
         medico.setNome("Dr. Henrique Cirurgião");
         medico.setEmail("henrique.esp@hvu.edu.br");
         medico.setCpf("222.333.444-55");
@@ -160,7 +161,7 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         medico.setCrmv("CRMV-PE 2001");
         medico.setUserId(MEDICO_USER_ID);
         medico.setDeleted(false);
-        medicoRepository.save(medico);
+        medico = medicoRepository.save(medico);
 
         animal = new Animal();
         animal.setNome("Luna");
@@ -583,5 +584,56 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(modeloValido)))
                 .andExpect(status().isForbidden());
+        AbrirSolicitacaoContingenciaRequest cont403 = new AbrirSolicitacaoContingenciaRequest(
+                animal.getId(), null, "Urgência assistencial", "Teste 403", null,
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 1, null)),
+                "Emergência", medico.getId());
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
+                        .with(roleJwt(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(cont403)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes/medicos/{id}/restricoes", medico.getId())
+                        .with(roleJwt(role)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void farmaceuticoPodeAbrirContingenciaVinculandoMedicoResponsavel() throws Exception {
+        // Sem medicoId -> 400 Bad Request
+        AbrirSolicitacaoContingenciaRequest semMedico = new AbrirSolicitacaoContingenciaRequest(
+                animal.getId(), null, "Urgência assistencial", "Formulário físico emergencial", null,
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 2, null)),
+                "Emergência", null);
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(semMedico)))
+                .andExpect(status().isBadRequest());
+
+        // Consulta de restrições do médico pelo farmacêutico
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes/medicos/{id}/restricoes", medico.getId())
+                        .with(farmaJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspensoContingencia").value(false));
+
+        // Com medicoId válido -> 201 Created vinculada ao médico + farmaceutico + setor
+        AbrirSolicitacaoContingenciaRequest comMedico = new AbrirSolicitacaoContingenciaRequest(
+                animal.getId(), null, "Indisponibilidade temporária do sistema",
+                "Lançamento emergencial pela farmácia a pedido do médico em atendimento",
+                "Formulário físico assinado",
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 2, null)),
+                "Emergência", medico.getId());
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(comMedico)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contingencia").value(true))
+                .andExpect(jsonPath("$.contingenciaRegularizada").value(false))
+                .andExpect(jsonPath("$.medicoId").value(medico.getId()))
+                .andExpect(jsonPath("$.setor").value("Emergência"))
+                .andExpect(jsonPath("$.farmaceuticoCrf").value("CRF-PE 88100"))
+                .andExpect(jsonPath("$.prazoRegularizacaoContingencia").isNotEmpty());
     }
 }

@@ -241,6 +241,34 @@ public class Solicitacao {
             String observacoesMedico,
             boolean foraExpediente,
             LocalDateTime agora) {
+        return abrirContingencia(
+                numeroProtocolo,
+                medico,
+                animal,
+                categoria,
+                motivoContingencia,
+                justificativaContingencia,
+                prazoRegularizacao,
+                observacoesMedico,
+                foraExpediente,
+                agora,
+                medico,
+                null);
+    }
+
+    public static Solicitacao abrirContingencia(
+            String numeroProtocolo,
+            Medico medico,
+            Animal animal,
+            CategoriaSolicitacao categoria,
+            String motivoContingencia,
+            String justificativaContingencia,
+            LocalDateTime prazoRegularizacao,
+            String observacoesMedico,
+            boolean foraExpediente,
+            LocalDateTime agora,
+            Usuario autorRegistro,
+            Farmaceutico farmaceuticoResponsavel) {
         if (motivoContingencia == null || motivoContingencia.isBlank()) {
             throw new SfarDomainException("Informe o motivo da solicitação em contingência.");
         }
@@ -250,6 +278,7 @@ public class Solicitacao {
         Solicitacao sol = new Solicitacao();
         sol.numeroProtocolo = numeroProtocolo;
         sol.medico = medico;
+        sol.farmaceutico = farmaceuticoResponsavel;
         sol.animal = animal;
         sol.categoria = categoria != null ? categoria : CategoriaSolicitacao.GERAL;
         sol.status = StatusSolicitacao.ABERTA;
@@ -261,11 +290,16 @@ public class Solicitacao {
         sol.dataCriacao = agora;
         sol.foraExpediente = foraExpediente;
         sol.observacoesMedico = normalizar(observacoesMedico);
+        String descricao = farmaceuticoResponsavel != null
+                ? "Solicitação em contingência registrada pela farmácia para Dr(a). " + medico.getNome()
+                        + " (" + motivoContingencia.trim() + "). Prazo de regularização: 48 horas úteis."
+                : "Solicitação em contingência aberta (" + motivoContingencia.trim()
+                        + "). Prazo de regularização: 48 horas úteis.";
         sol.registrarEvento(
-                medico,
+                autorRegistro != null ? autorRegistro : medico,
                 null,
                 StatusSolicitacao.ABERTA,
-                "Solicitação em contingência aberta (" + motivoContingencia.trim() + "). Prazo de regularização: 48 horas úteis.",
+                descricao,
                 agora);
         return sol;
     }

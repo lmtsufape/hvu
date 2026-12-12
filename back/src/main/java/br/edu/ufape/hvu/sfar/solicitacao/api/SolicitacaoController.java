@@ -71,6 +71,12 @@ public class SolicitacaoController {
         return solicitacaoService.listarMedicos();
     }
 
+    @GetMapping("/medicos/{medicoId}/restricoes")
+    @PreAuthorize("hasRole('FARMACEUTICO')")
+    public RestricoesMedicoResponse consultarRestricoesPorMedico(@PathVariable Long medicoId) {
+        return solicitacaoService.consultarRestricoesPorMedicoId(medicoId);
+    }
+
     @GetMapping("/indicadores")
     @PreAuthorize("hasRole('FARMACEUTICO')")
     public IndicadoresSolicitacaoResponse indicadores() {
@@ -135,10 +141,11 @@ public class SolicitacaoController {
     }
 
     @PostMapping("/contingencia")
-    @PreAuthorize("hasRole('MEDICO')")
+    @PreAuthorize("hasAnyRole('MEDICO', 'FARMACEUTICO')")
     public ResponseEntity<SolicitacaoDetalheResponse> abrirSolicitacaoContingencia(
             @Valid @RequestBody AbrirSolicitacaoContingenciaRequest request) {
-        SolicitacaoDetalheResponse criada = solicitacaoService.abrirSolicitacaoContingencia(request, getAuthenticatedUserId());
+        SolicitacaoDetalheResponse criada = solicitacaoService.abrirSolicitacaoContingencia(
+                request, getAuthenticatedUserId(), isFarmaceutico());
         return ResponseEntity.status(HttpStatus.CREATED).body(criada);
     }
 
