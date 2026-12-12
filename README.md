@@ -221,7 +221,8 @@ node --test front/src/sfar/produto/utils/__tests__/produtoUtils.test.js \
             front/src/sfar/fornecedor/utils/__tests__/fornecedorUtils.test.js \
             front/src/sfar/farmaceutico/utils/__tests__/farmaceuticoUtils.test.js \
             front/src/sfar/estoque/utils/__tests__/estoqueUtils.test.js \
-            front/src/sfar/solicitacao/utils/__tests__/solicitacaoUtils.test.js
+            front/src/sfar/solicitacao/utils/__tests__/solicitacaoUtils.test.js \
+            front/src/sfar/relatorio/utils/__tests__/relatorioUtils.test.js
 
 # Build de produção do frontend (Pages Router)
 cd front && npm run build
@@ -231,11 +232,11 @@ cd front && npm run build
 
 ## Módulo Farmácia Hospitalar (SFAR)
 
-O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V41`).
+O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V42`).
 
 ### Organização e Interface
-* **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,fornecedor,produto,estoque,solicitacao}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`), motor de expediente e prazos úteis (`ExpedienteSfarPolicy` / `PrazoUtilCalculator`), modelos padronizados de kit (`ModeloKitService`), reservas sem baixa duplicada (`ReservaKitItem`), conferência de devolução (`ConferenciaDevolucaoItem`), storage seguro de PDFs de nota fiscal (`NotaFiscalPdfStorage`), rotinas agendadas (`SfarSchedulingConfig`, `EstoqueScheduler`, `SolicitacaoScheduler`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
-* **Frontend:** `front/src/sfar/` e `front/pages/sfar/` (`/sfar/farmaceutico`, `/solicitacoes`, `/solicitacoes/[id]`, `/kits/[id]/conferencia`, `/modelos-kit`, `/produtos`, `/fornecedores`, `/notas-entrada`, `/notas-entrada/nova`, `/estoque`, `/acessos`, `/equipe`, `/sfar/medico`, `/nova-solicitacao`, `/controlados`, `/contingencia`, `/novo-kit`, `/devolucao`, `/sfar/medico/solicitacoes`, `/sfar/medico/solicitacoes/[id]`), integrados à sidebar vertical retrátil unificada (`AppSidebar`) com fundo branco, `PdfViewerModal`, emissão de etiqueta e termos eletrônicos em PDF (`jspdf`) e 100% ícones FontAwesome.
+* **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,fornecedor,produto,estoque,solicitacao,notificacao,relatorio}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`), motor de expediente e prazos úteis (`ExpedienteSfarPolicy` / `PrazoUtilCalculator`), modelos padronizados de kit (`ModeloKitService`), reservas sem baixa duplicada (`ReservaKitItem`), conferência de devolução (`ConferenciaDevolucaoItem`), alertas automáticos (`NotificacaoService`), relatórios read-only e livro de controlados (`RelatorioSfarService`), storage seguro de PDFs de nota fiscal (`NotaFiscalPdfStorage`), rotinas agendadas (`SfarSchedulingConfig`, `EstoqueScheduler`, `SolicitacaoScheduler`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
+* **Frontend:** `front/src/sfar/` e `front/pages/sfar/` (`/sfar/farmaceutico`, `/solicitacoes`, `/solicitacoes/[id]`, `/kits/[id]/conferencia`, `/modelos-kit`, `/produtos`, `/fornecedores`, `/notas-entrada`, `/notas-entrada/nova`, `/estoque`, `/acessos`, `/notificacoes`, `/relatorios`, `/equipe`, `/sfar/medico`, `/nova-solicitacao`, `/controlados`, `/contingencia`, `/novo-kit`, `/devolucao`, `/sfar/medico/solicitacoes`, `/sfar/medico/solicitacoes/[id]`, `/sfar/medico/notificacoes`), integrados à sidebar vertical retrátil unificada (`AppSidebar`) com fundo branco, sino de notificações (`NotificacaoDropdown`), gráficos `recharts`, `PdfViewerModal`, exportação PDF/Excel/impressão e 100% ícones FontAwesome.
 
 ### Endpoints e Controle de Acesso
 
@@ -253,6 +254,8 @@ O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD i
 | `POST /api/v1/sfar/solicitacoes/{id}/regularizar-contingencia` | `MEDICO`, `FARMACEUTICO` | Regularização de solicitações em contingência com levantamento automático de suspensão |
 | `GET/POST/PATCH/DELETE /api/v1/sfar/modelos-kit/**` | `FARMACEUTICO` (`GET` também `MEDICO`) | Cadastro e seleção de modelos padronizados de kits cirúrgicos básicos |
 | `GET/POST /api/v1/sfar/solicitacoes{,/{id},/indicadores,/medicos,/{id}/iniciar-analise,/{id}/autorizar-urgencia-kit,/{id}/reservar-kit,/{id}/liberar-reserva,/{id}/dispensar,/{id}/prorrogar-retirada,/{id}/prorrogar-devolucao-kit,/{id}/confirmar-entrega,/{id}/conferir-devolucao,/{id}/cancelar-farmaceutico}` | `FARMACEUTICO` | Fila, análise, reserva/liberação de kits sem baixa duplicada, dispensação FEFO, prorrogação (+4d retirada / +3d devolução), entrega, conferência de devolução com reintegração/descarte e cancelamento com estorno |
+| `GET/PATCH /api/v1/sfar/notificacoes/**` | `MEDICO`, `FARMACEUTICO` | Central e popover de notificações individuais, contagem de não lidas, marcar lida/todas |
+| `GET /api/v1/sfar/relatorios/{solicitacoes,movimentacoes,devolucoes,controlados}` | `FARMACEUTICO` | Relatórios gerenciais por período/filtros, gráficos e livro auditável de controlados |
 
 > Os perfis `SECRETARIO`, `TUTOR`, `PATOLOGISTA` e `ADMIN_LAPA` recebem **HTTP 403** em todos os endpoints `/api/v1/sfar/*`.
 

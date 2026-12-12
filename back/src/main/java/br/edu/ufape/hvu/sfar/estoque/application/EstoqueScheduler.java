@@ -19,6 +19,8 @@ public class EstoqueScheduler {
     @Scheduled(cron = "${sfar.scheduler.lotes-vencidos-cron:0 0 6 * * *}")
     public void executarRotinaDiariaLotesVencidos() {
         int atualizados = estoqueService.marcarLotesVencidos();
-        log.debug("Rotina agendada SFAR (lotes vencidos) finalizada. Lotes atualizados: {}", atualizados);
+        int alertados = estoqueService.gerarAlertasLotesVencendo();
+        log.debug("Rotina agendada SFAR (validade de lotes) finalizada. Vencidos: {}, alertas <=60d: {}",
+                atualizados, alertados);
     }
 }

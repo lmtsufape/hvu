@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBars,
+  faBell,
   faBoxesStacked,
   faBriefcaseMedical,
   faBullhorn,
@@ -109,13 +110,9 @@ function buildNavGroups(role, usuarioId, pathname) {
           { label: "Notas de Entrada", href: "/sfar/farmaceutico/notas-entrada", icon: faFileInvoice },
           { label: "Análise de Estoque", href: "/sfar/farmaceutico/estoque", icon: faBoxesStacked },
           { label: "Acesso Físico", href: "/sfar/farmaceutico/acessos", icon: faShieldHalved },
+          { label: "Notificações", href: "/sfar/farmaceutico/notificacoes", icon: faBell },
+          { label: "Relatórios", href: "/sfar/farmaceutico/relatorios", icon: faChartColumn },
           { label: "Equipe SFAR", href: "/sfar/farmaceutico/equipe", icon: faUserDoctor },
-        ],
-      },
-      {
-        title: "Próximos Módulos",
-        items: [
-          { label: "Relatórios", href: null, icon: faChartColumn, soon: true },
         ],
       },
     ];
@@ -158,6 +155,7 @@ function buildNavGroups(role, usuarioId, pathname) {
                 { label: "Contingência", href: "/sfar/medico/contingencia", icon: faTriangleExclamation },
                 { label: "Devoluções", href: "/sfar/medico/devolucao", icon: faRotateLeft },
                 { label: "Minhas Solicitações", href: "/sfar/medico/solicitacoes", icon: faClockRotateLeft },
+                { label: "Notificações", href: "/sfar/medico/notificacoes", icon: faBell },
               ]
             : []),
         ],

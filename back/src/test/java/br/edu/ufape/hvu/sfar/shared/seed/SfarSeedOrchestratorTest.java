@@ -34,6 +34,9 @@ import br.edu.ufape.hvu.sfar.farmaceutico.seed.FarmaceuticoSfarSeeder;
 import br.edu.ufape.hvu.sfar.fornecedor.domain.Fornecedor;
 import br.edu.ufape.hvu.sfar.fornecedor.domain.FornecedorRepository;
 import br.edu.ufape.hvu.sfar.fornecedor.seed.FornecedorSfarSeeder;
+import br.edu.ufape.hvu.sfar.notificacao.domain.Notificacao;
+import br.edu.ufape.hvu.sfar.notificacao.domain.NotificacaoRepository;
+import br.edu.ufape.hvu.sfar.notificacao.seed.NotificacaoSfarSeeder;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
 import br.edu.ufape.hvu.sfar.produto.seed.ProdutoSfarSeeder;
@@ -73,6 +76,9 @@ class SfarSeedOrchestratorTest {
 
     @Mock
     private ModeloKitRepository modeloKitRepository;
+
+    @Mock
+    private NotificacaoRepository notificacaoRepository;
 
     @Mock
     private MedicoLookupPort medicoLookupPort;
@@ -171,6 +177,16 @@ class SfarSeedOrchestratorTest {
             return m;
         });
 
+        Set<String> notifsSalvas = new HashSet<>();
+        when(notificacaoRepository.existsByDestinatarioIdAndTituloIgnoreCase(anyLong(), anyString()))
+                .thenAnswer(inv -> notifsSalvas.contains(inv.getArgument(0) + "|" + inv.getArgument(1)));
+        when(notificacaoRepository.save(any(Notificacao.class))).thenAnswer(inv -> {
+            Notificacao n = inv.getArgument(0);
+            if (n.getId() == null) n.setId(seq.getAndIncrement());
+            notifsSalvas.add(n.getDestinatario().getId() + "|" + n.getTitulo());
+            return n;
+        });
+
         SfarSeedOrchestrator orchestrator = new SfarSeedOrchestrator(List.of(
                 new FarmaceuticoSfarSeeder(farmaceuticoRepository),
                 new FornecedorSfarSeeder(fornecedorRepository),
@@ -188,7 +204,8 @@ class SfarSeedOrchestratorTest {
                         produtoRepository,
                         farmaceuticoRepository,
                         medicoLookupPort,
-                        new PrazoUtilCalculator(new ExpedienteSfarPolicy()))
+                        new PrazoUtilCalculator(new ExpedienteSfarPolicy())),
+                new NotificacaoSfarSeeder(notificacaoRepository, farmaceuticoRepository)
         ));
 
         DefaultApplicationArguments args = new DefaultApplicationArguments();
@@ -202,6 +219,7 @@ class SfarSeedOrchestratorTest {
         assertThat(lotesSalvos).hasSize(6);
         assertThat(protocolosSalvos).hasSize(3);
         assertThat(modelosSalvos).hasSize(1);
+        assertThat(notifsSalvas).hasSize(2);
 
         verify(farmaceuticoRepository, times(1)).save(any(Farmaceutico.class));
         verify(fornecedorRepository, times(3)).save(any(Fornecedor.class));
@@ -211,5 +229,6 @@ class SfarSeedOrchestratorTest {
         verify(movimentacaoRepository, times(6)).save(any(MovimentacaoEstoque.class));
         verify(solicitacaoRepository, times(3)).save(any(Solicitacao.class));
         verify(modeloKitRepository, times(1)).save(any(ModeloKit.class));
+        verify(notificacaoRepository, times(2)).save(any(Notificacao.class));
     }
 }

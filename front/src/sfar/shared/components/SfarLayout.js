@@ -7,6 +7,7 @@ import Footer from "../../../components/Footer";
 import "../styles/sfarTokens.css";
 import { useSfarAuth } from "../hooks/useSfarAuth";
 import SfarIcon from "./SfarIcon";
+import NotificacaoDropdown from "../../notificacao/components/NotificacaoDropdown";
 import styles from "./SfarLayout.module.css";
 
 function SfarLayout({
@@ -86,7 +87,20 @@ function SfarLayout({
         <AppSidebar forcedRole={navRole} forcedUsuario={auth.usuario} />
       )}
 
-      <main className={styles.mainArea}>{renderContent()}</main>
+      <main className={styles.mainArea}>
+        {showSidebar && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              marginBottom: 12,
+            }}
+          >
+            <NotificacaoDropdown role={navRole} />
+          </div>
+        )}
+        {renderContent()}
+      </main>
 
       <div className={styles.footerWrap}>
         <Footer />

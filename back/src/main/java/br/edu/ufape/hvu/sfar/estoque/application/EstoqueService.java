@@ -31,6 +31,8 @@ import br.edu.ufape.hvu.sfar.estoque.dto.MovimentacaoResumoResponse;
 import br.edu.ufape.hvu.sfar.estoque.dto.RegistrarEntradaAvulsaRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.notificacao.application.NotificacaoService;
+import br.edu.ufape.hvu.sfar.notificacao.domain.TipoReferenciaNotificacao;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
@@ -49,6 +51,7 @@ public class EstoqueService {
     private final ProdutoRepository produtoRepository;
     private final FarmaceuticoRepository farmaceuticoRepository;
     private final EstoqueMapper mapper;
+    private final NotificacaoService notificacaoService;
 
     @Transactional(readOnly = true)
     public List<LoteEstoqueResumoResponse> listarLotes(
@@ -225,7 +228,9 @@ public class EstoqueService {
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
 
-        return mapper.toLoteEstoqueResumo(salvo, mapearSaldoDisponivel(hoje), mapearUltimaMovimentacao());
+        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
+        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
     }
 
     @Transactional
@@ -253,7 +258,9 @@ public class EstoqueService {
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
 
-        return mapper.toLoteEstoqueResumo(salvo, mapearSaldoDisponivel(hoje), mapearUltimaMovimentacao());
+        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
+        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
     }
 
     @Transactional
@@ -282,6 +289,7 @@ public class EstoqueService {
                 referenciaSolicitacaoId,
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), mapearSaldoDisponivel(hoje));
         return salvo;
     }
 
@@ -340,6 +348,7 @@ public class EstoqueService {
                 referenciaSolicitacaoId,
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), mapearSaldoDisponivel(hoje));
         return salvo;
     }
 
@@ -448,6 +457,14 @@ public class EstoqueService {
         for (Lote lote : expirados) {
             if (lote.marcarVencidoSeExpirado(hoje)) {
                 loteRepository.save(lote);
+                notificacaoService.notificarFarmaceuticos(
+                        "Lote vencido: " + lote.getNumeroLote(),
+                        "O lote " + lote.getNumeroLote() + " (" + lote.getProduto().getNome()
+                                + ") expirou em " + lote.getDataValidade() + " com saldo de "
+                                + lote.getQuantidadeAtual() + " unidade(s).",
+                        TipoReferenciaNotificacao.LOTE_VENCIMENTO,
+                        lote.getId(),
+                        true);
                 atualizados++;
             }
         }
@@ -455,6 +472,47 @@ public class EstoqueService {
             log.info("Rotina SFAR: {} lote(s) marcados como VENCIDO.", atualizados);
         }
         return atualizados;
+    }
+
+    @Transactional
+    public int gerarAlertasLotesVencendo() {
+        LocalDate hoje = LocalDate.now();
+        LocalDate limite = hoje.plusDays(DIAS_ALERTA_VENCIMENTO);
+        List<Lote> lotes = loteRepository.pesquisarComDetalhes("", "", SituacaoLote.DISPONIVEL);
+        int alertados = 0;
+        for (Lote lote : lotes) {
+            if (lote.getQuantidadeAtual() > 0
+                    && !lote.getDataValidade().isBefore(hoje)
+                    && !lote.getDataValidade().isAfter(limite)) {
+                notificacaoService.notificarFarmaceuticos(
+                        "Lote próximo do vencimento: " + lote.getNumeroLote(),
+                        "O lote " + lote.getNumeroLote() + " (" + lote.getProduto().getNome()
+                                + ") vence em " + lote.getDataValidade() + " (saldo: "
+                                + lote.getQuantidadeAtual() + ").",
+                        TipoReferenciaNotificacao.LOTE_VENCIMENTO,
+                        lote.getId(),
+                        true);
+                alertados++;
+            }
+        }
+        return alertados;
+    }
+
+    private void verificarENotificarEstoqueBaixo(Produto produto, Map<Long, Integer> saldosDisponiveis) {
+        if (produto == null || produto.getEstoqueMinimo() <= 0) {
+            return;
+        }
+        int saldoAtual = saldosDisponiveis.getOrDefault(produto.getId(), 0);
+        if (saldoAtual <= produto.getEstoqueMinimo()) {
+            notificacaoService.notificarFarmaceuticos(
+                    "Estoque baixo: " + produto.getNome(),
+                    "O produto " + produto.getCodigo() + " — " + produto.getNome()
+                            + " atingiu saldo disponível de " + saldoAtual
+                            + " unidade(s) (mínimo configurado: " + produto.getEstoqueMinimo() + ").",
+                    TipoReferenciaNotificacao.ESTOQUE_BAIXO,
+                    produto.getId(),
+                    true);
+        }
     }
 
     @Transactional(readOnly = true)
