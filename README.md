@@ -220,7 +220,8 @@ cd back && bash mvnw -Dtest=AnimalServiceTest test
 node --test front/src/sfar/produto/utils/__tests__/produtoUtils.test.js \
             front/src/sfar/fornecedor/utils/__tests__/fornecedorUtils.test.js \
             front/src/sfar/farmaceutico/utils/__tests__/farmaceuticoUtils.test.js \
-            front/src/sfar/estoque/utils/__tests__/estoqueUtils.test.js
+            front/src/sfar/estoque/utils/__tests__/estoqueUtils.test.js \
+            front/src/sfar/solicitacao/utils/__tests__/solicitacaoUtils.test.js
 
 # Build de produção do frontend (Pages Router)
 cd front && npm run build
@@ -230,11 +231,11 @@ cd front && npm run build
 
 ## Módulo Farmácia Hospitalar (SFAR)
 
-O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V39`).
+O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V40`).
 
 ### Organização e Interface
-* **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,fornecedor,produto,estoque}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`), storage seguro de PDFs de nota fiscal (`NotaFiscalPdfStorage`), rotinas agendadas (`SfarSchedulingConfig` / `EstoqueScheduler`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
-* **Frontend:** `front/src/sfar/` e `front/pages/sfar/` (`/sfar/farmaceutico`, `/produtos`, `/fornecedores`, `/notas-entrada`, `/notas-entrada/nova`, `/estoque`, `/acessos`, `/equipe`, `/sfar/medico`), integrados à sidebar vertical retrátil unificada (`AppSidebar`) com fundo branco, `PdfViewerModal` e 100% ícones FontAwesome.
+* **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,fornecedor,produto,estoque,solicitacao}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`), motor de expediente e prazos úteis (`ExpedienteSfarPolicy` / `PrazoUtilCalculator`), storage seguro de PDFs de nota fiscal (`NotaFiscalPdfStorage`), rotinas agendadas (`SfarSchedulingConfig`, `EstoqueScheduler`, `SolicitacaoScheduler`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
+* **Frontend:** `front/src/sfar/` e `front/pages/sfar/` (`/sfar/farmaceutico`, `/solicitacoes`, `/solicitacoes/[id]`, `/produtos`, `/fornecedores`, `/notas-entrada`, `/notas-entrada/nova`, `/estoque`, `/acessos`, `/equipe`, `/sfar/medico`, `/nova-solicitacao`, `/sfar/medico/solicitacoes`, `/sfar/medico/solicitacoes/[id]`), integrados à sidebar vertical retrátil unificada (`AppSidebar`) com fundo branco, `PdfViewerModal` e 100% ícones FontAwesome.
 
 ### Endpoints e Controle de Acesso
 
@@ -247,12 +248,15 @@ O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD i
 | `GET/POST /api/v1/sfar/notas-entrada/**` | `FARMACEUTICO` | Registro atômico de NF + lotes + anexo/streaming de PDF (`GET /{id}/pdf`, somente armazenamento/visualização) |
 | `GET/POST/PATCH /api/v1/sfar/estoque/**` | `FARMACEUTICO` | Lotes, FEFO (`/lotes/disponiveis`), indicadores, movimentações, entrada avulsa, ajuste de inventário, situação, ociosos e baixas especiais (`DESCARTE`/`DOACAO`/`PERMUTA`) |
 | `GET/POST/PATCH /api/v1/sfar/acessos-fisicos/**` | `FARMACEUTICO` | Registro eletrônico de entrada e saída física de terceiros na farmácia |
+| `GET /api/v1/sfar/solicitacoes/{expediente,animais}` | `MEDICO`, `FARMACEUTICO` | Consulta de expediente/próximo horário útil e busca rápida de paciente (nome/prontuário) |
+| `GET/POST /api/v1/sfar/solicitacoes/{geral,minhas/**,{id}/confirmar-recebimento,{id}/cancelar-medico}` | `MEDICO` | Abertura de solicitação geral, repetição da última requisição, histórico próprio, confirmação de recebimento e cancelamento pelo médico (sem expor saldos de estoque) |
+| `GET/POST /api/v1/sfar/solicitacoes{,/{id},/indicadores,/medicos,/{id}/iniciar-analise,/{id}/dispensar,/{id}/prorrogar-retirada,/{id}/confirmar-entrega,/{id}/cancelar-farmaceutico}` | `FARMACEUTICO` | Fila de solicitações, análise com alerta de reserva pessoal, dispensação FEFO (com receituário para controlados), prorrogação (+4 dias úteis), entrega e cancelamento com estorno automático |
 
 > Os perfis `SECRETARIO`, `TUTOR`, `PATOLOGISTA` e `ADMIN_LAPA` recebem **HTTP 403** em todos os endpoints `/api/v1/sfar/*`.
 
 ### Ambiente de Desenvolvimento e Volume de PDFs (SFAR)
 * `realm-export-dev.json` já inclui a role, grupo e usuário dev `farmaceutico` (`farmaceutico@farmaceutico.com` / `password`).
-* Em `docker-compose.dev.yml`, `SFAR_SEED_ENABLED=true` executa o `SfarSeedOrchestrator` (idempotente) criando 1 farmacêutico dev (`CRF-PE 12345`), 3 fornecedores, 6 produtos, 2 notas fiscais e 6 lotes com cenários variados (normal, vencendo em 20 dias, abaixo do mínimo, vencido, ocioso e quarentena).
+* Em `docker-compose.dev.yml`, `SFAR_SEED_ENABLED=true` executa o `SfarSeedOrchestrator` (idempotente) criando 1 farmacêutico dev (`CRF-PE 12345`), 3 fornecedores, 6 produtos, 2 notas fiscais, 6 lotes com cenários variados (normal, vencendo em 20 dias, abaixo do mínimo, vencido, ocioso e quarentena) e 3 solicitações iniciais (`SFAR-SEED-0001` a `0003`: aberta, em análise e concluída).
 * Em `docker-compose.yaml` e `deploy/lmtstestes/compose.yml`, os PDFs das notas fiscais são persistidos no volume Docker `sfar_nf_pdfs` montado em `/var/lib/hvu/sfar/notas-fiscais` (`SFAR_STORAGE_NF_DIR`).
 
 ### Bootstrap do 1º Farmacêutico em Produção

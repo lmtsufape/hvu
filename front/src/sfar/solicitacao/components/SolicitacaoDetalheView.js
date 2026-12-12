@@ -1,0 +1,968 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/router";
+import { toast } from "react-toastify";
+import SfarIcon from "../../shared/components/SfarIcon";
+import {
+  PageHeader,
+  SfarButton,
+  StatusBadge,
+  sfarUiStyles as ui,
+} from "../../shared/components/SfarUi";
+import {
+  buscarDetalheSolicitacaoMedico,
+  buscarDetalheSolicitacaoFarmaceutico,
+  iniciarAnaliseSolicitacao,
+  dispensarItensSolicitacao,
+  prorrogarRetiradaSolicitacao,
+  confirmarEntregaFarmaceutico,
+  confirmarRecebimentoMedico,
+  cancelarSolicitacaoMedico,
+  cancelarSolicitacaoFarmaceutico,
+  listarLotesDisponiveisParaDispensacao,
+} from "../services/solicitacaoService";
+import {
+  STATUS_SOLICITACAO_META,
+  CATEGORIA_SOLICITACAO_META,
+  formatDateBr,
+  formatDateTimeBr,
+  validateDispensacaoForm,
+  validateMotivoObrigatorio,
+  extractApiErrorMessage,
+} from "../utils/solicitacaoUtils";
+
+function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
+  const router = useRouter();
+  const isFarmaceutico = role === "farmaceutico";
+
+  const [detalhe, setDetalhe] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [lotesPorProduto, setLotesPorProduto] = useState({});
+  const [selecoesDispensacao, setSelecoesDispensacao] = useState({});
+  const [obsFarmaceutico, setObsFarmaceutico] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [cancelarModal, setCancelarModal] = useState({ open: false, motivo: "", erro: "" });
+  const [prorrogarModal, setProrrogarModal] = useState({ open: false, justificativa: "", erro: "" });
+  const [entregaModal, setEntregaModal] = useState({ open: false, observacao: "" });
+  const [recebimentoModal, setRecebimentoModal] = useState({ open: false, observacao: "" });
+
+  const carregar = useCallback(async () => {
+    if (!solicitacaoId) return;
+    setLoading(true);
+    try {
+      const data = isFarmaceutico
+        ? await buscarDetalheSolicitacaoFarmaceutico(solicitacaoId)
+        : await buscarDetalheSolicitacaoMedico(solicitacaoId);
+      setDetalhe(data);
+      setObsFarmaceutico(data.observacoesFarmaceutico || "");
+
+      if (
+        isFarmaceutico &&
+        ["ABERTA", "EM_ANALISE", "ATENDIDA_PARCIALMENTE"].includes(data.status)
+      ) {
+        const itens = data.itens || [];
+        const produtoIdsUnicos = Array.from(new Set(itens.map((i) => i.produtoId)));
+        const lotesEntries = await Promise.all(
+          produtoIdsUnicos.map(async (prodId) => {
+            const lotes = await listarLotesDisponiveisParaDispensacao(prodId).catch(() => []);
+            return [prodId, Array.isArray(lotes) ? lotes : []];
+          })
+        );
+        const mapaLotes = Object.fromEntries(lotesEntries);
+        setLotesPorProduto(mapaLotes);
+
+        const initSelecoes = {};
+        itens.forEach((item) => {
+          if (item.quantidadeRestante > 0) {
+            const lotesProd = mapaLotes[item.produtoId] || [];
+            const primeiroLote = lotesProd[0];
+            initSelecoes[item.id] = {
+              loteId: primeiroLote ? String(primeiroLote.loteId) : "",
+              quantidade: primeiroLote
+                ? String(Math.min(item.quantidadeRestante, primeiroLote.quantidadeAtual))
+                : "0",
+              numeroReceituario: "",
+            };
+          }
+        });
+        setSelecoesDispensacao(initSelecoes);
+      }
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível carregar a solicitação."));
+    } finally {
+      setLoading(false);
+    }
+  }, [solicitacaoId, isFarmaceutico]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  const handleIniciarAnalise = async () => {
+    if (isSubmitting || !detalhe) return;
+    setIsSubmitting(true);
+    try {
+      const atualizada = await iniciarAnaliseSolicitacao(detalhe.id, {
+        observacoesFarmaceutico: obsFarmaceutico.trim() || null,
+      });
+      setDetalhe(atualizada);
+      toast.success("Solicitação colocada em análise.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível iniciar a análise."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDispensar = async () => {
+    if (isSubmitting || !detalhe) return;
+    const { erros, dispensacoes } = validateDispensacaoForm(detalhe.itens, selecoesDispensacao);
+    if (erros.length > 0) {
+      toast.error(erros[0]);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const atualizada = await dispensarItensSolicitacao(detalhe.id, {
+        dispensacoes,
+        observacoesFarmaceutico: obsFarmaceutico.trim() || null,
+      });
+      setDetalhe(atualizada);
+      toast.success("Materiais dispensados e liberados para retirada.");
+      await carregar();
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível dispensar os itens."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleProrrogar = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || !detalhe) return;
+    const erro = validateMotivoObrigatorio(prorrogarModal.justificativa, "Justificativa");
+    if (erro) {
+      setProrrogarModal((p) => ({ ...p, erro }));
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const atualizada = await prorrogarRetiradaSolicitacao(detalhe.id, {
+        justificativa: prorrogarModal.justificativa.trim(),
+      });
+      setDetalhe(atualizada);
+      setProrrogarModal({ open: false, justificativa: "", erro: "" });
+      toast.success("Prazo de retirada prorrogado por +4 dias úteis.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível prorrogar o prazo."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmarEntrega = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || !detalhe) return;
+    setIsSubmitting(true);
+    try {
+      const atualizada = await confirmarEntregaFarmaceutico(detalhe.id, {
+        observacao: entregaModal.observacao.trim() || null,
+      });
+      setDetalhe(atualizada);
+      setEntregaModal({ open: false, observacao: "" });
+      toast.success("Entrega registrada com sucesso.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível registrar a entrega."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmarRecebimento = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || !detalhe) return;
+    setIsSubmitting(true);
+    try {
+      const atualizada = await confirmarRecebimentoMedico(detalhe.id, {
+        observacao: recebimentoModal.observacao.trim() || null,
+      });
+      setDetalhe(atualizada);
+      setRecebimentoModal({ open: false, observacao: "" });
+      toast.success("Recebimento confirmado. Solicitação concluída.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível confirmar o recebimento."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCancelar = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || !detalhe) return;
+    const erro = validateMotivoObrigatorio(cancelarModal.motivo, "Motivo do cancelamento");
+    if (erro) {
+      setCancelarModal((p) => ({ ...p, erro }));
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const atualizada = isFarmaceutico
+        ? await cancelarSolicitacaoFarmaceutico(detalhe.id, {
+            motivo: cancelarModal.motivo.trim(),
+          })
+        : await cancelarSolicitacaoMedico(detalhe.id, {
+            motivo: cancelarModal.motivo.trim(),
+          });
+      setDetalhe(atualizada);
+      setCancelarModal({ open: false, motivo: "", erro: "" });
+      toast.success("Solicitação cancelada com sucesso.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível cancelar a solicitação."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const voltarHref = isFarmaceutico
+    ? "/sfar/farmaceutico/solicitacoes"
+    : "/sfar/medico/solicitacoes";
+
+  if (loading) {
+    return (
+      <div style={{ padding: 24, color: "var(--sfar-text-secondary)" }}>
+        Carregando detalhes da solicitação...
+      </div>
+    );
+  }
+
+  if (!detalhe) {
+    return (
+      <div style={{ padding: 24 }}>
+        <p>Solicitação não encontrada.</p>
+        <SfarButton variant="secondary" icon="arrowLeft" onClick={() => router.push(voltarHref)}>
+          Voltar à listagem
+        </SfarButton>
+      </div>
+    );
+  }
+
+  const statusMeta = STATUS_SOLICITACAO_META[detalhe.status] || {
+    label: detalhe.status,
+    tone: "neutral",
+    icon: "circleInfo",
+  };
+  const catMeta = CATEGORIA_SOLICITACAO_META[detalhe.categoria] || {
+    label: detalhe.categoria,
+    tone: "neutral",
+    icon: "clipboardList",
+  };
+
+  const podeDispensarFarmaceutico =
+    isFarmaceutico &&
+    ["ABERTA", "EM_ANALISE", "ATENDIDA_PARCIALMENTE"].includes(detalhe.status);
+  const aguardandoRetirada = ["DISPONIVEL_PARA_RETIRADA", "ATENDIDA_PARCIALMENTE"].includes(
+    detalhe.status
+  );
+  const podeCancelarMedico =
+    !isFarmaceutico && ["ABERTA", "EM_ANALISE"].includes(detalhe.status);
+  const podeCancelarFarmaceutico =
+    isFarmaceutico &&
+    !["CONCLUIDA", "CANCELADA", "VENCIDA_NAO_RETIRADA"].includes(detalhe.status) &&
+    !detalhe.entregueEm;
+
+  const updateSelecao = (itemId, field, value) => {
+    setSelecoesDispensacao((prev) => ({
+      ...prev,
+      [itemId]: { ...(prev[itemId] || {}), [field]: value },
+    }));
+  };
+
+  return (
+    <>
+      <PageHeader
+        icon="clipboardList"
+        title={`Solicitação ${detalhe.numeroProtocolo}`}
+        subtitle={`Aberta em ${formatDateTimeBr(detalhe.dataCriacao)} por ${detalhe.medicoNome}${
+          detalhe.medicoCrmv ? ` (CRMV ${detalhe.medicoCrmv})` : ""
+        }`}
+        actions={
+          <>
+            <SfarButton
+              variant="ghost"
+              icon="arrowLeft"
+              disabled={isSubmitting}
+              onClick={() => router.push(voltarHref)}
+            >
+              Voltar
+            </SfarButton>
+
+            {isFarmaceutico && detalhe.status === "ABERTA" && (
+              <SfarButton
+                variant="secondary"
+                icon="search"
+                disabled={isSubmitting}
+                onClick={handleIniciarAnalise}
+              >
+                Iniciar Análise
+              </SfarButton>
+            )}
+
+            {isFarmaceutico && detalhe.podeProrrogarRetirada && (
+              <SfarButton
+                variant="secondary"
+                icon="calendarPlus"
+                disabled={isSubmitting}
+                onClick={() => setProrrogarModal({ open: true, justificativa: "", erro: "" })}
+              >
+                Prorrogar (+4 dias úteis)
+              </SfarButton>
+            )}
+
+            {isFarmaceutico && aguardandoRetirada && !detalhe.entregueEm && (
+              <SfarButton
+                variant="primary"
+                icon="check"
+                disabled={isSubmitting}
+                onClick={() => setEntregaModal({ open: true, observacao: "" })}
+              >
+                Confirmar Entrega ao Médico
+              </SfarButton>
+            )}
+
+            {!isFarmaceutico && aguardandoRetirada && (
+              <SfarButton
+                variant="primary"
+                icon="check"
+                disabled={isSubmitting}
+                onClick={() => setRecebimentoModal({ open: true, observacao: "" })}
+              >
+                Confirmar Recebimento
+              </SfarButton>
+            )}
+
+            {(podeCancelarMedico || podeCancelarFarmaceutico) && (
+              <SfarButton
+                variant="danger"
+                icon="ban"
+                disabled={isSubmitting}
+                onClick={() => setCancelarModal({ open: true, motivo: "", erro: "" })}
+              >
+                Cancelar Solicitação
+              </SfarButton>
+            )}
+          </>
+        }
+      />
+
+      {/* Faixa de status e alertas */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
+        <StatusBadge tone={statusMeta.tone} icon={statusMeta.icon}>
+          {statusMeta.label}
+        </StatusBadge>
+        <StatusBadge tone={catMeta.tone} icon={catMeta.icon}>
+          {catMeta.label}
+        </StatusBadge>
+        {detalhe.foraExpediente && (
+          <StatusBadge tone="warning" icon="clock">
+            Aberta fora do expediente
+          </StatusBadge>
+        )}
+        {isFarmaceutico && detalhe.alertaReservaPessoal && (
+          <StatusBadge tone="warning" icon="warning">
+            Consumo acima da média histórica do médico
+          </StatusBadge>
+        )}
+      </div>
+
+      {/* Resumo da solicitação e paciente */}
+      <div
+        style={{
+          backgroundColor: "#FFFFFF",
+          border: "1px solid var(--sfar-border)",
+          borderRadius: "var(--sfar-radius-md)",
+          padding: 20,
+          marginBottom: 20,
+          boxShadow: "var(--sfar-shadow-sm)",
+        }}
+      >
+        <div className={ui.formGrid}>
+          <div>
+            <div className={ui.formLabel}>Médico Solicitante</div>
+            <div>
+              {detalhe.medicoNome}
+              {detalhe.medicoCrmv ? ` · CRMV ${detalhe.medicoCrmv}` : ""}
+            </div>
+          </div>
+
+          <div>
+            <div className={ui.formLabel}>Farmacêutico Responsável</div>
+            <div>
+              {detalhe.farmaceuticoNome
+                ? `${detalhe.farmaceuticoNome} (${detalhe.farmaceuticoCrf})`
+                : "Aguardando atendimento"}
+            </div>
+          </div>
+
+          <div>
+            <div className={ui.formLabel}>Paciente Vinculado</div>
+            <div>
+              {detalhe.animal ? (
+                <>
+                  <strong>{detalhe.animal.nome}</strong>
+                  {detalhe.animal.codigoProntuario
+                    ? ` · Prontuário ${detalhe.animal.codigoProntuario}`
+                    : ""}
+                  {detalhe.animal.especieNome ? ` · ${detalhe.animal.especieNome}` : ""}
+                  {detalhe.animal.racaNome ? ` (${detalhe.animal.racaNome})` : ""}
+                </>
+              ) : (
+                "Não vinculado a paciente específico"
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className={ui.formLabel}>Prazo Limite de Retirada</div>
+            <div>
+              {detalhe.dataLimiteRetirada
+                ? formatDateTimeBr(detalhe.dataLimiteRetirada)
+                : "Definido após liberação pela farmácia"}
+              {detalhe.prorrogacoesRetirada > 0 && " (prorrogado)"}
+            </div>
+          </div>
+
+          {detalhe.entregueEm && (
+            <div>
+              <div className={ui.formLabel}>Entregue pela Farmácia</div>
+              <div>{formatDateTimeBr(detalhe.entregueEm)}</div>
+            </div>
+          )}
+
+          {detalhe.confirmadoRecebimentoEm && (
+            <div>
+              <div className={ui.formLabel}>Recebimento Confirmado</div>
+              <div>{formatDateTimeBr(detalhe.confirmadoRecebimentoEm)}</div>
+            </div>
+          )}
+
+          {detalhe.observacoesMedico && (
+            <div className={ui.formGroupFull}>
+              <div className={ui.formLabel}>Observações do Médico</div>
+              <div>{detalhe.observacoesMedico}</div>
+            </div>
+          )}
+
+          {detalhe.justificativaReservaPessoal && (
+            <div className={ui.formGroupFull}>
+              <div className={ui.formLabel}>Justificativa Técnica de Volume</div>
+              <div>{detalhe.justificativaReservaPessoal}</div>
+            </div>
+          )}
+
+          {detalhe.justificativaForaExpediente && (
+            <div className={ui.formGroupFull}>
+              <div className={ui.formLabel}>Justificativa Fora do Expediente</div>
+              <div>{detalhe.justificativaForaExpediente}</div>
+            </div>
+          )}
+
+          {detalhe.observacoesFarmaceutico && !podeDispensarFarmaceutico && (
+            <div className={ui.formGroupFull}>
+              <div className={ui.formLabel}>Observações do Farmacêutico</div>
+              <div>{detalhe.observacoesFarmaceutico}</div>
+            </div>
+          )}
+
+          {detalhe.motivoCancelamento && (
+            <div className={ui.formGroupFull}>
+              <div className={ui.formLabel}>Motivo do Cancelamento</div>
+              <div style={{ color: "var(--sfar-danger-text)" }}>{detalhe.motivoCancelamento}</div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Itens e Dispensação */}
+      <div
+        style={{
+          backgroundColor: "#FFFFFF",
+          border: "1px solid var(--sfar-border)",
+          borderRadius: "var(--sfar-radius-md)",
+          padding: 20,
+          marginBottom: 20,
+          boxShadow: "var(--sfar-shadow-sm)",
+        }}
+      >
+        <h2 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 700 }}>
+          Itens da Solicitação
+        </h2>
+
+        <div className={ui.tableScroll}>
+          <table className={ui.table}>
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th>Solicitado</th>
+                <th>Dispensado</th>
+                {isFarmaceutico && <th>Estoque / Média</th>}
+                {podeDispensarFarmaceutico && <th>Dispensação por Lote (FEFO)</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {(detalhe.itens || []).map((item) => {
+                const lotesProd = lotesPorProduto[item.produtoId] || [];
+                const sel = selecoesDispensacao[item.id] || {
+                  loteId: "",
+                  quantidade: "",
+                  numeroReceituario: "",
+                };
+                return (
+                  <tr key={item.id}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{item.produtoNome}</div>
+                      <div style={{ fontSize: 12, color: "var(--sfar-text-muted)" }}>
+                        {item.produtoCodigo} · {item.unidadeMedida}
+                        {item.controleEspecial ? " · Controle especial" : ""}
+                        {item.exigeReceituario ? " · Exige receituário" : ""}
+                      </div>
+                      {item.observacao && (
+                        <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)", marginTop: 2 }}>
+                          Obs.: {item.observacao}
+                        </div>
+                      )}
+                      {item.dispensacoes && item.dispensacoes.length > 0 && (
+                        <div style={{ marginTop: 6, fontSize: 12, color: "var(--sfar-text-secondary)" }}>
+                          {item.dispensacoes.map((d) => (
+                            <div key={d.id}>
+                              Lote <strong>{d.numeroLote}</strong> (val. {formatDateBr(d.dataValidade)}):{" "}
+                              {d.quantidadeDispensada} {item.unidadeMedida}
+                              {d.numeroReceituario ? ` · Receituário: ${d.numeroReceituario}` : ""}
+                              {d.estornada ? " · [Estornada]" : ""}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <strong>{item.quantidadeSolicitada}</strong> {item.unidadeMedida}
+                    </td>
+                    <td>
+                      <strong>{item.quantidadeDispensada}</strong> {item.unidadeMedida}
+                    </td>
+                    {isFarmaceutico && (
+                      <td>
+                        <div>
+                          Saldo: <strong>{item.saldoDisponivelEstoque ?? 0}</strong> {item.unidadeMedida}
+                        </div>
+                        {item.mediaHistoricaMedico != null && (
+                          <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
+                            Média médico (90d): {item.mediaHistoricaMedico}
+                          </div>
+                        )}
+                        {item.acimaMediaHistorica && (
+                          <StatusBadge tone="warning" icon="warning">
+                            Acima da média
+                          </StatusBadge>
+                        )}
+                      </td>
+                    )}
+                    {podeDispensarFarmaceutico && (
+                      <td>
+                        {item.quantidadeRestante <= 0 ? (
+                          <StatusBadge tone="success" icon="circleCheck">
+                            Atendido
+                          </StatusBadge>
+                        ) : lotesProd.length === 0 ? (
+                          <StatusBadge tone="danger" icon="warning">
+                            Sem lote disponível
+                          </StatusBadge>
+                        ) : (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 240 }}>
+                            <select
+                              className={ui.formControl}
+                              value={sel.loteId}
+                              onChange={(e) => updateSelecao(item.id, "loteId", e.target.value)}
+                              disabled={isSubmitting}
+                              aria-label={`Lote para ${item.produtoNome}`}
+                            >
+                              <option value="">Selecione o lote...</option>
+                              {lotesProd.map((l) => (
+                                <option key={l.loteId} value={l.loteId}>
+                                  {l.numeroLote} · Val. {formatDateBr(l.dataValidade)} · Disp.: {l.quantidadeAtual}
+                                </option>
+                              ))}
+                            </select>
+
+                            <div style={{ display: "flex", gap: 8 }}>
+                              <input
+                                type="number"
+                                min="0"
+                                max={item.quantidadeRestante}
+                                step="1"
+                                className={ui.formControl}
+                                style={{ width: 100 }}
+                                value={sel.quantidade}
+                                onChange={(e) => updateSelecao(item.id, "quantidade", e.target.value)}
+                                disabled={isSubmitting}
+                                placeholder="Qtd."
+                                aria-label={`Quantidade a dispensar de ${item.produtoNome}`}
+                              />
+                              {item.exigeReceituario && (
+                                <input
+                                  type="text"
+                                  className={ui.formControl}
+                                  value={sel.numeroReceituario}
+                                  onChange={(e) =>
+                                    updateSelecao(item.id, "numeroReceituario", e.target.value)
+                                  }
+                                  disabled={isSubmitting}
+                                  placeholder="Nº Receituário *"
+                                  aria-label={`Número do receituário para ${item.produtoNome}`}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {podeDispensarFarmaceutico && (
+          <div style={{ marginTop: 18 }}>
+            <div className={ui.formGroup} style={{ marginBottom: 14 }}>
+              <label className={ui.formLabel} htmlFor="obs-farma-disp">
+                Observações do Farmacêutico
+              </label>
+              <textarea
+                id="obs-farma-disp"
+                className={`${ui.formControl} ${ui.formTextarea}`}
+                value={obsFarmaceutico}
+                onChange={(e) => setObsFarmaceutico(e.target.value)}
+                placeholder="Orientações de retirada, justificativa de atendimento parcial ou observações técnicas..."
+                disabled={isSubmitting}
+              />
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <SfarButton
+                variant="primary"
+                icon="boxOpen"
+                disabled={isSubmitting}
+                onClick={handleDispensar}
+              >
+                {isSubmitting ? "Dispensando..." : "Disponibilizar Retirada"}
+              </SfarButton>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Histórico / Timeline */}
+      <div
+        style={{
+          backgroundColor: "#FFFFFF",
+          border: "1px solid var(--sfar-border)",
+          borderRadius: "var(--sfar-radius-md)",
+          padding: 20,
+          boxShadow: "var(--sfar-shadow-sm)",
+        }}
+      >
+        <h2 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 700 }}>
+          Histórico de Movimentações da Solicitação
+        </h2>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {(detalhe.historico || []).map((evento) => {
+            const evMeta = STATUS_SOLICITACAO_META[evento.statusNovo] || {
+              label: evento.statusNovo,
+              tone: "neutral",
+              icon: "circleInfo",
+            };
+            return (
+              <div
+                key={evento.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  gap: 12,
+                  padding: "12px 14px",
+                  borderRadius: "var(--sfar-radius-sm)",
+                  border: "1px solid var(--sfar-border)",
+                  backgroundColor: "var(--sfar-bg-subtle)",
+                }}
+              >
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <StatusBadge tone={evMeta.tone} icon={evMeta.icon}>
+                      {evMeta.label}
+                    </StatusBadge>
+                    <strong style={{ fontSize: 13 }}>{evento.usuarioNome}</strong>
+                  </div>
+                  <div style={{ fontSize: 13, color: "var(--sfar-text-primary)", marginTop: 6 }}>
+                    {evento.descricao}
+                  </div>
+                </div>
+                <span style={{ fontSize: 12, color: "var(--sfar-text-muted)", whiteSpace: "nowrap" }}>
+                  {formatDateTimeBr(evento.dataHora)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Modal Cancelamento */}
+      {cancelarModal.open && (
+        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={ui.modalDialog}>
+            <div className={ui.modalHeader}>
+              <div className={ui.modalTitleWrap}>
+                <SfarIcon name="ban" size={18} />
+                <h2 className={ui.modalTitle}>Cancelar Solicitação</h2>
+              </div>
+              <button
+                type="button"
+                className={ui.modalCloseBtn}
+                disabled={isSubmitting}
+                onClick={() => setCancelarModal({ open: false, motivo: "", erro: "" })}
+                aria-label="Fechar modal"
+              >
+                <SfarIcon name="close" size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleCancelar} noValidate>
+              <div className={ui.modalBody}>
+                <p style={{ marginTop: 0 }}>
+                  Confirma o cancelamento da solicitação <strong>{detalhe.numeroProtocolo}</strong>?
+                  {isFarmaceutico && aguardandoRetirada && (
+                    <> Os itens já dispensados serão estornados automaticamente ao estoque.</>
+                  )}
+                </p>
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="cancel-motivo">
+                    Motivação <span className={ui.requiredMark}>*</span>
+                  </label>
+                  <textarea
+                    id="cancel-motivo"
+                    className={`${ui.formControl} ${ui.formTextarea} ${
+                      cancelarModal.erro ? ui.formControlError : ""
+                    }`}
+                    value={cancelarModal.motivo}
+                    onChange={(e) =>
+                      setCancelarModal((p) => ({ ...p, motivo: e.target.value, erro: "" }))
+                    }
+                    placeholder="Informe o motivo do cancelamento..."
+                    disabled={isSubmitting}
+                  />
+                  {cancelarModal.erro && (
+                    <span className={ui.formErrorText}>{cancelarModal.erro}</span>
+                  )}
+                </div>
+              </div>
+              <div className={ui.modalFooter}>
+                <SfarButton
+                  variant="ghost"
+                  disabled={isSubmitting}
+                  onClick={() => setCancelarModal({ open: false, motivo: "", erro: "" })}
+                >
+                  Voltar
+                </SfarButton>
+                <SfarButton type="submit" variant="dangerSolid" icon="ban" disabled={isSubmitting}>
+                  {isSubmitting ? "Cancelando..." : "Cancelar Solicitação"}
+                </SfarButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Prorrogar (+4 dias úteis) */}
+      {prorrogarModal.open && (
+        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={ui.modalDialog}>
+            <div className={ui.modalHeader}>
+              <div className={ui.modalTitleWrap}>
+                <SfarIcon name="calendarPlus" size={18} />
+                <h2 className={ui.modalTitle}>Prorrogar Prazo de Retirada (+4 dias úteis)</h2>
+              </div>
+              <button
+                type="button"
+                className={ui.modalCloseBtn}
+                disabled={isSubmitting}
+                onClick={() => setProrrogarModal({ open: false, justificativa: "", erro: "" })}
+                aria-label="Fechar modal"
+              >
+                <SfarIcon name="close" size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleProrrogar} noValidate>
+              <div className={ui.modalBody}>
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="prorrog-just">
+                    Justificativa da Prorrogação <span className={ui.requiredMark}>*</span>
+                  </label>
+                  <textarea
+                    id="prorrog-just"
+                    className={`${ui.formControl} ${ui.formTextarea} ${
+                      prorrogarModal.erro ? ui.formControlError : ""
+                    }`}
+                    value={prorrogarModal.justificativa}
+                    onChange={(e) =>
+                      setProrrogarModal((p) => ({ ...p, justificativa: e.target.value, erro: "" }))
+                    }
+                    placeholder="Informe o motivo da prorrogação excepcional..."
+                    disabled={isSubmitting}
+                  />
+                  {prorrogarModal.erro && (
+                    <span className={ui.formErrorText}>{prorrogarModal.erro}</span>
+                  )}
+                </div>
+              </div>
+              <div className={ui.modalFooter}>
+                <SfarButton
+                  variant="ghost"
+                  disabled={isSubmitting}
+                  onClick={() => setProrrogarModal({ open: false, justificativa: "", erro: "" })}
+                >
+                  Cancelar
+                </SfarButton>
+                <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
+                  {isSubmitting ? "Prorrogando..." : "Confirmar Prorrogação"}
+                </SfarButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Confirmar Entrega (Farmacêutico) */}
+      {entregaModal.open && (
+        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={ui.modalDialog}>
+            <div className={ui.modalHeader}>
+              <div className={ui.modalTitleWrap}>
+                <SfarIcon name="check" size={18} />
+                <h2 className={ui.modalTitle}>Confirmar Entrega ao Médico</h2>
+              </div>
+              <button
+                type="button"
+                className={ui.modalCloseBtn}
+                disabled={isSubmitting}
+                onClick={() => setEntregaModal({ open: false, observacao: "" })}
+                aria-label="Fechar modal"
+              >
+                <SfarIcon name="close" size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmarEntrega}>
+              <div className={ui.modalBody}>
+                <p style={{ marginTop: 0 }}>
+                  Confirma a entrega física dos itens da solicitação{" "}
+                  <strong>{detalhe.numeroProtocolo}</strong> para{" "}
+                  <strong>{detalhe.medicoNome}</strong>?
+                </p>
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="entrega-obs">
+                    Observação / Identificação (opcional)
+                  </label>
+                  <input
+                    id="entrega-obs"
+                    type="text"
+                    className={ui.formControl}
+                    value={entregaModal.observacao}
+                    onChange={(e) =>
+                      setEntregaModal((p) => ({ ...p, observacao: e.target.value }))
+                    }
+                    placeholder="Ex.: Retirado no balcão pelo solicitante"
+                    disabled={isSubmitting}
+                  />
+                </div>
+              </div>
+              <div className={ui.modalFooter}>
+                <SfarButton
+                  variant="ghost"
+                  disabled={isSubmitting}
+                  onClick={() => setEntregaModal({ open: false, observacao: "" })}
+                >
+                  Voltar
+                </SfarButton>
+                <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
+                  {isSubmitting ? "Registrando..." : "Confirmar Entrega"}
+                </SfarButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Confirmar Recebimento (Médico) */}
+      {recebimentoModal.open && (
+        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={ui.modalDialog}>
+            <div className={ui.modalHeader}>
+              <div className={ui.modalTitleWrap}>
+                <SfarIcon name="circleCheck" size={18} />
+                <h2 className={ui.modalTitle}>Confirmar Recebimento dos Materiais</h2>
+              </div>
+              <button
+                type="button"
+                className={ui.modalCloseBtn}
+                disabled={isSubmitting}
+                onClick={() => setRecebimentoModal({ open: false, observacao: "" })}
+                aria-label="Fechar modal"
+              >
+                <SfarIcon name="close" size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmarRecebimento}>
+              <div className={ui.modalBody}>
+                <p style={{ marginTop: 0 }}>
+                  Ao confirmar o recebimento, a solicitação{" "}
+                  <strong>{detalhe.numeroProtocolo}</strong> será marcada como{" "}
+                  <strong>Concluída</strong>.
+                </p>
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="receb-obs">
+                    Observação (opcional)
+                  </label>
+                  <input
+                    id="receb-obs"
+                    type="text"
+                    className={ui.formControl}
+                    value={recebimentoModal.observacao}
+                    onChange={(e) =>
+                      setRecebimentoModal((p) => ({ ...p, observacao: e.target.value }))
+                    }
+                    placeholder="Ex.: Itens conferidos e recebidos"
+                    disabled={isSubmitting}
+                  />
+                </div>
+              </div>
+              <div className={ui.modalFooter}>
+                <SfarButton
+                  variant="ghost"
+                  disabled={isSubmitting}
+                  onClick={() => setRecebimentoModal({ open: false, observacao: "" })}
+                >
+                  Voltar
+                </SfarButton>
+                <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
+                  {isSubmitting ? "Confirmando..." : "Confirmar Recebimento"}
+                </SfarButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default SolicitacaoDetalheView;

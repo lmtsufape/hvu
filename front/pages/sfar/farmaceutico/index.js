@@ -12,6 +12,7 @@ import { getMeuPerfilFarmaceutico } from "../../../src/sfar/farmaceutico/service
 import { listarProdutos } from "../../../src/sfar/produto/services/produtoService";
 import { listarFornecedores } from "../../../src/sfar/fornecedor/services/fornecedorService";
 import { buscarIndicadoresEstoque } from "../../../src/sfar/estoque/services/estoqueService";
+import { buscarIndicadoresSolicitacoes } from "../../../src/sfar/solicitacao/services/solicitacaoService";
 import styles from "../../../src/sfar/shared/components/SfarDashboard.module.css";
 
 function DashboardFarmaceuticoContent() {
@@ -24,6 +25,8 @@ function DashboardFarmaceuticoContent() {
     lotesVencendo60Dias: 0,
     produtosAbaixoMinimo: 0,
     totalLotesAtivos: 0,
+    solicitacoesPendentes: 0,
+    solicitacoesDisponiveisRetirada: 0,
     carregando: true,
   });
 
@@ -31,11 +34,12 @@ function DashboardFarmaceuticoContent() {
     let active = true;
     async function loadDashboard() {
       try {
-        const [perfilData, produtosData, fornecedoresData, estoqueData] = await Promise.all([
+        const [perfilData, produtosData, fornecedoresData, estoqueData, solicitacoesData] = await Promise.all([
           getMeuPerfilFarmaceutico().catch(() => null),
           listarProdutos().catch(() => []),
           listarFornecedores().catch(() => []),
           buscarIndicadoresEstoque().catch(() => null),
+          buscarIndicadoresSolicitacoes().catch(() => null),
         ]);
         if (!active) return;
 
@@ -50,6 +54,8 @@ function DashboardFarmaceuticoContent() {
           lotesVencendo60Dias: estoqueData?.lotesVencendo60Dias ?? 0,
           produtosAbaixoMinimo: estoqueData?.produtosAbaixoMinimo ?? 0,
           totalLotesAtivos: estoqueData?.totalLotesAtivos ?? 0,
+          solicitacoesPendentes: (solicitacoesData?.abertas ?? 0) + (solicitacoesData?.emAnalise ?? 0),
+          solicitacoesDisponiveisRetirada: solicitacoesData?.disponiveisRetirada ?? 0,
           carregando: false,
         });
       } catch {
@@ -65,6 +71,14 @@ function DashboardFarmaceuticoContent() {
   }, []);
 
   const operacoesAtivas = [
+    {
+      title: "Fila de Solicitações",
+      description: "Analise solicitações médicas, dispense por validade, registre receituário, prorrogue prazos e confirme entregas.",
+      icon: "clipboardList",
+      tone: "purple",
+      href: "/sfar/farmaceutico/solicitacoes",
+      status: "Ativo",
+    },
     {
       title: "Notas Fiscais & Entrada",
       description: "Registre notas fiscais com anexo PDF e crie lotes rastreáveis no estoque.",
@@ -116,13 +130,6 @@ function DashboardFarmaceuticoContent() {
   ];
 
   const proximosModulos = [
-    {
-      title: "Fila de Solicitações",
-      description: "Análise, dispensação por validade, registro de receituário, prorrogação e kits cirúrgicos.",
-      icon: "clipboardList",
-      tone: "purple",
-      sliceLabel: "Slices 3–5",
-    },
     {
       title: "Relatórios Gerenciais",
       description: "Indicadores de consumo, contingências, movimentações e exportação em PDF/Excel.",
@@ -177,6 +184,14 @@ function DashboardFarmaceuticoContent() {
           marginBottom: 28,
         }}
       >
+        <KpiCard
+          label="Solicitações pendentes"
+          value={metricas.carregando ? "..." : metricas.solicitacoesPendentes}
+          hint={`${metricas.solicitacoesDisponiveisRetirada} pronta(s) para retirada`}
+          icon="clipboardList"
+          tone="purple"
+          onClick={() => router.push("/sfar/farmaceutico/solicitacoes")}
+        />
         <KpiCard
           label="Produtos ativos"
           value={metricas.carregando ? "..." : metricas.produtosAtivos}

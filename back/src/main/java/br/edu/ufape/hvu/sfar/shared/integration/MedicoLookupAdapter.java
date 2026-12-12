@@ -1,5 +1,7 @@
 package br.edu.ufape.hvu.sfar.shared.integration;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 import br.edu.ufape.hvu.model.Medico;
@@ -19,10 +21,24 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
 
     @Override
     public Optional<MedicoResumoSfar> buscarPorUserId(String userId) {
+        return buscarEntidadePorUserId(userId).map(this::toResumo);
+    }
+
+    @Override
+    public Optional<Medico> buscarEntidadePorUserId(String userId) {
         if (userId == null || userId.isBlank()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(medicoRepository.findByUserId(userId)).map(this::toResumo);
+        return Optional.ofNullable(medicoRepository.findByUserId(userId));
+    }
+
+    @Override
+    public List<MedicoResumoSfar> listarTodos() {
+        return medicoRepository.findAll().stream()
+                .filter(m -> !Boolean.TRUE.equals(m.getDeleted()))
+                .sorted(Comparator.comparing(Medico::getNome, String.CASE_INSENSITIVE_ORDER))
+                .map(this::toResumo)
+                .toList();
     }
 
     private MedicoResumoSfar toResumo(Medico medico) {

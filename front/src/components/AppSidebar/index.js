@@ -102,6 +102,7 @@ function buildNavGroups(role, usuarioId, pathname) {
         title: "Farmácia SFAR",
         items: [
           { label: "Início", href: "/sfar/farmaceutico", icon: faHouse, exact: true },
+          { label: "Solicitações", href: "/sfar/farmaceutico/solicitacoes", icon: faClipboardList },
           { label: "Produtos", href: "/sfar/farmaceutico/produtos", icon: faPills },
           { label: "Fornecedores", href: "/sfar/farmaceutico/fornecedores", icon: faTruckField },
           { label: "Notas de Entrada", href: "/sfar/farmaceutico/notas-entrada", icon: faFileInvoice },
@@ -113,7 +114,6 @@ function buildNavGroups(role, usuarioId, pathname) {
       {
         title: "Próximos Módulos",
         items: [
-          { label: "Solicitações", href: null, icon: faClipboardList, soon: true },
           { label: "Relatórios", href: null, icon: faChartColumn, soon: true },
         ],
       },
@@ -151,12 +151,12 @@ function buildNavGroups(role, usuarioId, pathname) {
           },
           ...(inSfar
             ? [
-                { label: "Nova Solicitação", href: null, icon: faClipboardList, soon: true },
+                { label: "Nova Solicitação", href: "/sfar/medico/nova-solicitacao", icon: faClipboardList },
+                { label: "Minhas Solicitações", href: "/sfar/medico/solicitacoes", icon: faClockRotateLeft },
                 { label: "Kits Cirúrgicos", href: null, icon: faKitMedical, soon: true },
                 { label: "Controlados", href: null, icon: faShieldHalved, soon: true },
                 { label: "Contingência", href: null, icon: faTriangleExclamation, soon: true },
                 { label: "Devoluções", href: null, icon: faRotateLeft, soon: true },
-                { label: "Histórico", href: null, icon: faClockRotateLeft, soon: true },
               ]
             : []),
         ],

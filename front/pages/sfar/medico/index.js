@@ -18,8 +18,9 @@ function HubMedicoContent({ usuario }) {
       description: "Requisite medicamentos e materiais para atendimento clínico (retirada em até 4 dias úteis).",
       icon: "clipboardList",
       tone: "primary",
-      soon: true,
-      sliceLabel: "Slice 3",
+      href: "/sfar/medico/nova-solicitacao",
+      soon: false,
+      statusLabel: "Ativo",
     },
     {
       title: "Kit Cirúrgico",
@@ -35,7 +36,7 @@ function HubMedicoContent({ usuario }) {
       icon: "shield",
       tone: "info",
       soon: true,
-      sliceLabel: "Slice 3",
+      sliceLabel: "Slice 4",
     },
     {
       title: "Solicitação em Contingência",
@@ -53,8 +54,9 @@ function HubMedicoContent({ usuario }) {
       description: "Acompanhe o andamento, prazos de retirada, confirmação de recebimento e timeline.",
       icon: "clockRotateLeft",
       tone: "primary",
-      soon: true,
-      sliceLabel: "Slice 3",
+      href: "/sfar/medico/solicitacoes",
+      soon: false,
+      statusLabel: "Ativo",
     },
     {
       title: "Registrar Devolução",
@@ -121,22 +123,36 @@ function HubMedicoContent({ usuario }) {
               type="button"
               disabled={item.soon}
               className={styles.actionCard}
+              onClick={() => !item.soon && item.href && router.push(item.href)}
             >
               <div className={styles.actionCardTop}>
                 <span className={`${styles.actionIconWrap} ${iconToneClass(item.tone)}`}>
                   <SfarIcon name={item.icon} size={20} />
                 </span>
-                <StatusBadge tone="neutral" icon="clock">
-                  Em desenvolvimento · {item.sliceLabel}
-                </StatusBadge>
+                {item.soon ? (
+                  <StatusBadge tone="neutral" icon="clock">
+                    Em desenvolvimento · {item.sliceLabel}
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge tone="success" icon="circleCheck">
+                    {item.statusLabel || "Ativo"}
+                  </StatusBadge>
+                )}
               </div>
               <div>
                 <h3 className={styles.actionCardTitle}>{item.title}</h3>
                 <p className={styles.actionCardDesc}>{item.description}</p>
               </div>
-              <span className={`${styles.actionCardFooter} ${styles.actionCardFooterMuted}`}>
-                <span>Disponível no próximo ciclo</span>
-              </span>
+              {item.soon ? (
+                <span className={`${styles.actionCardFooter} ${styles.actionCardFooterMuted}`}>
+                  <span>Disponível no próximo ciclo</span>
+                </span>
+              ) : (
+                <span className={styles.actionCardFooter}>
+                  <span>Abrir módulo</span>
+                  <SfarIcon name="arrowRight" size={13} />
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -153,22 +169,36 @@ function HubMedicoContent({ usuario }) {
               type="button"
               disabled={item.soon}
               className={styles.actionCard}
+              onClick={() => !item.soon && item.href && router.push(item.href)}
             >
               <div className={styles.actionCardTop}>
                 <span className={`${styles.actionIconWrap} ${iconToneClass(item.tone)}`}>
                   <SfarIcon name={item.icon} size={20} />
                 </span>
-                <StatusBadge tone="neutral" icon="clock">
-                  Em desenvolvimento · {item.sliceLabel}
-                </StatusBadge>
+                {item.soon ? (
+                  <StatusBadge tone="neutral" icon="clock">
+                    Em desenvolvimento · {item.sliceLabel}
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge tone="success" icon="circleCheck">
+                    {item.statusLabel || "Ativo"}
+                  </StatusBadge>
+                )}
               </div>
               <div>
                 <h3 className={styles.actionCardTitle}>{item.title}</h3>
                 <p className={styles.actionCardDesc}>{item.description}</p>
               </div>
-              <span className={`${styles.actionCardFooter} ${styles.actionCardFooterMuted}`}>
-                <span>Disponível no próximo ciclo</span>
-              </span>
+              {item.soon ? (
+                <span className={`${styles.actionCardFooter} ${styles.actionCardFooterMuted}`}>
+                  <span>Disponível no próximo ciclo</span>
+                </span>
+              ) : (
+                <span className={styles.actionCardFooter}>
+                  <span>Abrir módulo</span>
+                  <SfarIcon name="arrowRight" size={13} />
+                </span>
+              )}
             </button>
           ))}
         </div>
