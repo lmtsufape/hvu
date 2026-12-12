@@ -7,8 +7,8 @@
 ## 1. Visão Geral, Fontes de Verdade e Escopo
 
 ### Fontes de Verdade
-1. **Regras de negócio:** [resolucao-sfar.md](file:///home/luishenrique/workspace/work/lmts/hvu/resolucao-sfar.md) (Resolução do Conselho Hospitalar do HVU/UFAPE).
-2. **Modelo de domínio:** [uml-sfar.drawio](file:///home/luishenrique/workspace/work/lmts/hvu/uml-sfar.drawio) (12 entidades novas, 8 enums, integração com `Usuario`, `Medico` e `Animal`).
+1. **Regras de negócio:** [resolucao-sfar.md](file:///home/luishenrique/workspace/work/lmts/hvu/docs/sfar/resolucao-sfar.md) (Resolução do Conselho Hospitalar do HVU/UFAPE).
+2. **Modelo de domínio:** [uml-sfar.drawio](file:///home/luishenrique/workspace/work/lmts/hvu/docs/sfar/uml-sfar.drawio) (12 entidades novas, 8 enums, integração com `Usuario`, `Medico` e `Animal`).
 3. **Protótipos de baixa fidelidade (Figma):** [Protótipos de Baixa Fidelidade — SFAR](https://www.figma.com/design/M07wYTAqdINjrEuQqJGZIt/Prot%C3%B3tipos-de-Baixa-Fidelidade---SFAR?node-id=0-1) (`fileKey: M07wYTAqdINjrEuQqJGZIt`, validados pelo farmacêutico — inventário completo e reconciliação na Seção 8).
 4. **Identidade visual vigente:** estilos reais do `/front` do GestãoHVU, evoluídos no **Design System SFAR** (Seção 7).
 5. **Backlog oficial no GitHub (`lmtsufape/hvu`):** 10 épicos (`[EP01]`–`[EP10]`, `#937`–`#946`) e 90 sub-issues (`[SFAR-01]`–`[SFAR-70]` `#947`–`#1016` e `[SFAR-71]`–`[SFAR-90]` `#1020`–`#1039`), totalmente integrados como checklist rastreável na Seção 9 — prevalecendo sempre as decisões arquiteturais e de escopo fechadas neste plano.
@@ -96,45 +96,41 @@ back/src/main/java/br/edu/ufape/hvu/sfar/
 │   ├── api/                             # ProdutoController (/api/v1/sfar/produtos — FARMACEUTICO escrita, FARMACEUTICO/MEDICO leitura)
 │   └── seed/                            # ProdutoSfarSeeder
 │
-├── estoque/                             # Bounded sub-context: NotaEntrada, Lote, MovimentacaoEstoque
-│   ├── domain/                          # NotaEntrada (com metadados do PDF anexado), Lote (invariantes saldo/validade),
-│   │                                    # MovimentacaoEstoque (imutável), SituacaoLote, TipoMovimentacao,
-│   │                                    # NotaEntradaRepository, LoteRepository (com PESSIMISTIC_WRITE),
-│   │                                    # MovimentacaoEstoqueRepository
-│   ├── application/                     # EstoqueService (darEntradaNota, anexarVisualizarPdfNota, baixarParaDispensacao,
-│   │                                    # estornarDevolucao, descartarLote, ajustarInventario, atualizarLotesVencidos)
-│   │                                    # + EstoqueMapper (manual @Component)
-│   ├── dto/                             # RegistrarNotaEntradaRequest, LoteResumoResponse, LoteDisponivelOptionResponse,
-│   │                                    # NotaEntradaResumoResponse, NotaEntradaDetalheResponse, IndicadoresEstoqueResponse,
-│   │                                    # MovimentacaoResumoResponse, AjusteInventarioRequest, DescarteLoteRequest
-│   ├── api/                             # NotaEntradaController, LoteController, MovimentacaoEstoqueController
+├── estoque/                             # Bounded sub-context: NotaEntrada, Lote, MovimentacaoEstoque, AcessoFisico
+│   ├── domain/                          # NotaEntrada (metadados PDF), Lote (invariantes saldo/validade),
+│   │                                    # MovimentacaoEstoque (imutável), AcessoFisico, SituacaoLote,
+│   │                                    # TipoMovimentacao, TipoBaixaEspecial e repositórios (PESSIMISTIC_WRITE)
+│   ├── application/                     # EstoqueService, NotaEntradaService, AcessoFisicoService,
+│   │                                    # EstoqueScheduler e EstoqueMapper (manual @Component)
+│   ├── dto/                             # RegistrarNotaEntradaRequest, RegistrarEntradaAvulsaRequest,
+│   │                                    # LoteEstoqueResumoResponse, LoteDisponivelOptionResponse,
+│   │                                    # NotaEntradaResumoResponse, NotaEntradaDetalheResponse,
+│   │                                    # IndicadoresEstoqueResponse, MovimentacaoResumoResponse,
+│   │                                    # AjusteInventarioRequest, AlterarSituacaoLoteRequest,
+│   │                                    # BaixaEspecialLoteRequest, RegistrarAcessoFisicoRequest, AcessoFisicoResponse
+│   ├── api/                             # NotaEntradaController, EstoqueController, AcessoFisicoController
 │   └── seed/                            # EstoqueSfarSeeder (notas + lotes + movimentações coerentes)
 │
-├── solicitacao/                         # Agregado Rico Principal: Solicitacao + itens + dispensação + devolução + histórico
-│   ├── domain/                          # Solicitacao (máquina de estados + invariantes de prazo/suspensão),
-│   │                                    # ItemSolicitacao, DispensacaoItem, ConferenciaDevolucaoItem,
-│   │                                    # HistoricoSolicitacao, CategoriaSolicitacao, StatusSolicitacao,
-│   │                                    # DestinacaoItem, SolicitacaoRepository
-│   ├── application/                     # SolicitacaoService (abrirGeral, abrirControlado, abrirContingencia,
-│   │                                    # abrirKitCirurgico, repetirAnterior, iniciarAnalise, dispensarItens,
-│   │                                    # prorrogarRetirada, confirmarEntrega, confirmarRecebimentoMedico,
-│   │                                    # regularizarContingencia, registrarDevolucaoMedico, conferirDevolucaoFarmaceutico,
-│   │                                    # cancelar, processarVencidasNaoRetiradas) + SolicitacaoMapper (manual)
+├── solicitacao/                         # Agregado Rico Principal: Solicitacao + kits + devolução + histórico
+│   ├── domain/                          # Solicitacao, ItemSolicitacao, DispensacaoItem, ReservaKitItem,
+│   │                                    # ModeloKit, ModeloKitItem, DevolucaoItemMedico, ConferenciaDevolucaoItem,
+│   │                                    # HistoricoSolicitacao, ProtocoloContador, enums e repositórios
+│   ├── application/                     # SolicitacaoService, ModeloKitService, SolicitacaoScheduler e SolicitacaoMapper
 │   ├── dto/                             # DTOs dedicados por tela e por ação (ver Seção 4)
-│   ├── api/                             # SolicitacaoController (/api/v1/sfar/solicitacoes)
-│   └── seed/                            # SolicitacaoSfarSeeder (cenários completos de todos os fluxos)
+│   ├── api/                             # SolicitacaoController (/api/v1/sfar/solicitacoes) e ModeloKitController (/api/v1/sfar/modelos-kit)
+│   └── seed/                            # SolicitacaoSfarSeeder (cenários iniciais + modelo de kit)
 │
 ├── notificacao/                         # Agregado: Notificacao (alertas de estoque, validade e solicitações)
 │   ├── domain/                          # Notificacao, TipoReferenciaNotificacao, NotificacaoRepository
-│   ├── application/                     # NotificacaoService + NotificacaoMapper (manual @Component)
-│   ├── dto/                             # NotificacaoResumoResponse, ContadorNaoLidasResponse
+│   ├── application/                     # NotificacaoService
+│   ├── dto/                             # NotificacaoResumoResponse, ContadorNotificacoesResponse
 │   ├── api/                             # NotificacaoController (/api/v1/sfar/notificacoes)
 │   └── seed/                            # NotificacaoSfarSeeder
 │
-└── relatorio/                           # Sub-módulo read-only: Relatórios gerenciais (tela 441:187)
+└── relatorio/                           # Sub-módulo read-only: Relatórios gerenciais e livro de controlados
     ├── application/                     # RelatorioSfarService (queries agregadas read-only, sem novas tabelas)
-    ├── dto/                             # FiltroRelatorioRequest, RelatorioSolicitacoesResponse,
-    │                                    # RelatorioSolicitacaoLinhaResponse, ItemMaisSolicitadoResponse, SerieSemanalResponse
+    ├── dto/                             # RelatorioSolicitacoesResponse, RelatorioMovimentacaoItemResponse,
+    │                                    # RelatorioDevolucaoItemResponse, RelatorioControladosResponse
     └── api/                             # RelatorioSfarController (/api/v1/sfar/relatorios)
 ```
 
@@ -168,8 +164,9 @@ front/
 │   │   ├── solicitacoes/index.js        # Fila/histórico de solicitações
 │   │   ├── solicitacoes/[id].js         # Detalhe, análise, dispensação por lote, entrega e prorrogação
 │   │   ├── kits/[id]/conferencia.js     # Conferência de devolução de kit/materiais
+│   │   ├── modelos-kit/index.js         # Gestão de modelos padronizados de kits cirúrgicos
 │   │   ├── notificacoes/index.js        # Central de notificações
-│   │   └── relatorios/index.js          # Relatórios de solicitações e contingência (Recharts + PDF/Excel)
+│   │   └── relatorios/index.js          # Relatórios de solicitações, movimentações, devoluções e controlados (Recharts + PDF/Excel)
 │   └── medico/
 │       ├── index.js                     # Hub da Farmácia do Médico (atalhos + resumo de pendências/prazos)
 │       ├── nova-solicitacao/index.js    # Solicitação geral (+ repetir anterior)
@@ -185,18 +182,17 @@ front/
     ├── shared/
     │   ├── styles/
     │   │   └── sfarTokens.css           # Design System SFAR (variáveis CSS, espaçamentos, cores, tipografia)
-    │   ├── components/                  # SfarLayout (com AppSidebar unificada), StatusBadge, KpiCard, PageHeader,
-    │   │                                # FilterBar, DataTable, EmptyState, ConfirmModal, PdfViewerModal,
-    │   │                                # NotificacaoDropdown, SfarIcon (wrapper FontAwesome — ZERO emojis)
-    │   ├── hooks/                       # useSfarAuth, useDebounce, usePagination
-    │   └── utils/                       # formatDateLocal (sem UTC bug), formatDateTimeBr, formatCurrency, statusConfig
-    ├── fornecedor/                      # components/, services/fornecedorService.js
-    ├── produto/                         # components/, services/produtoService.js
-    ├── estoque/                         # components/, services/estoqueService.js
-    ├── solicitacao/                     # components/, services/solicitacaoService.js
-    ├── kit/                             # components/, services/kitService.js
-    ├── notificacao/                     # components/, services/notificacaoService.js
-    └── relatorio/                       # components/, services/relatorioService.js
+    │   ├── components/                  # SfarLayout (com AppSidebar + NotificacaoDropdown), SfarUi (PageHeader,
+    │   │                                # SfarButton, KpiCard, StatusBadge, FilterBar, DataTable, EmptyState,
+    │   │                                # ConfirmModal), PdfViewerModal, SfarIcon (FontAwesome — ZERO emojis)
+    │   └── hooks/                       # useSfarAuth
+    ├── farmaceutico/                    # components/, services/farmaceuticoService.js, utils/
+    ├── fornecedor/                      # components/, services/fornecedorService.js, utils/
+    ├── produto/                         # components/, services/produtoService.js, utils/
+    ├── estoque/                         # components/, services/estoqueService.js, utils/
+    ├── solicitacao/                     # components/ (inclui kits, modelos e conferência), services/solicitacaoService.js, utils/
+    ├── notificacao/                     # components/ (NotificacaoDropdown, CentralNotificacoesManager), services/notificacaoService.js
+    └── relatorio/                       # components/, services/relatorioService.js, utils/
 ```
 
 ---
@@ -217,7 +213,7 @@ front/
 | Tipo de Tela / Caso de Uso | Padrão de Nome | Exemplo de Campos Mínimos |
 |---|---|---|
 | **Tabela / Listagem** | `*ResumoResponse` | `LoteEstoqueResumoResponse(Long loteId, Long produtoId, String codigo, String nome, String descricao, CategoriaProduto categoria, UnidadeMedida unidadeMedida, int quantidadeAtual, BigDecimal valorUnitarioCompra, BigDecimal valorTotal, LocalDate dataValidade, String fornecedorNome, String numeroLote, String fabricante, String documentoRegistro, SituacaoLote situacao, boolean abaixoDoMinimo)` |
-| **Dropdown / Autocomplete** | `*OptionResponse` | `ProdutoOptionResponse(Long id, String codigo, String nome, UnidadeMedida unidadeMedida, boolean controleEspecial, boolean exigeReceituario, int saldoDisponivel)` |
+| **Dropdown / Autocomplete** | `*OptionResponse` | `ProdutoOptionResponse(Long id, String codigo, String nome, UnidadeMedida unidadeMedida, boolean controleEspecial, boolean exigeReceituario)` *(sem exposição de saldo ao médico)* |
 | **Tela de Detalhe** | `*DetalheResponse` | `SolicitacaoDetalheResponse(Long id, String numeroProtocolo, CategoriaSolicitacao categoria, StatusSolicitacao status, boolean contingencia, String justificativaContingencia, LocalDateTime prazoRegularizacaoContingencia, LocalDateTime dataCriacao, LocalDateTime dataProcedimento, LocalDateTime prazoMontagem, LocalDateTime dataLimiteRetirada, LocalDateTime dataLimiteDevolucaoKit, String medicoNome, String medicoCrmv, AnimalResumoSfarResponse animal, String observacoesMedico, String observacoesFarmaceutico, List<ItemSolicitacaoDetalheResponse> itens, List<HistoricoSolicitacaoItemResponse> historico)` |
 | **Comando de Entrada** | `<Verbo><Entidade>Request` | `DispensarItemRequest(Long itemSolicitacaoId, Long loteId, int quantidadeDispensada, String numeroReceituario)` |
 
@@ -236,46 +232,35 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 - **Isolamento estrito:**
   ```java
   @Component
-  @Profile("dev")
+  @Profile({"dev", "docker"})
   @ConditionalOnProperty(name = "sfar.seed.enabled", havingValue = "true", matchIfMissing = false)
   ```
   Nunca executam em produção nem em testes (`@ActiveProfiles("test")`).
 - **Orquestração determinística (`SfarSeedOrchestrator`):**
   1. `FarmaceuticoSfarSeeder` — cria farmacêutico dev vinculado ao UUID do `realm-export-dev.json` (`CRF-PE 12345`).
   2. `FornecedorSfarSeeder` — 3 fornecedores veterinários realistas verificados por `existsByCnpj`.
-  3. `ProdutoSfarSeeder` — catálogo curado por `existsByCodigo` (`MED-001` antibiótico comum, `MED-002` Tramadol controlado `exigeReceituario=true`, `MED-003` anestésico com estoque abaixo do mínimo, `MAT-001` agulha/seringa, `INS-001` campo estéril/kit sutura).
-  4. `EstoqueSfarSeeder` — Notas de Entrada + Lotes determinísticos (lote válido, lote vencendo em 15 dias para alerta `LOTE_VENCIMENTO`, lote `VENCIDO`, lote abaixo do mínimo para alerta `ESTOQUE_BAIXO`), gerando `MovimentacaoEstoque` coerentes com o saldo real de cada lote.
-  5. `SolicitacaoSfarSeeder` — protocolos fixos idempotentes (`SFAR-SEED-001` a `SFAR-SEED-006`) cobrindo: Geral `ABERTA`, Controlado `DISPONIVEL_PARA_RETIRADA` (com `numeroReceituario`), Contingência aberta <48h úteis, Contingência atrasada >48h (cenário de suspensão), Kit Cirúrgico `AGUARDANDO_DEVOLUCAO_KIT`, e Kit `CONCLUIDA` com `ConferenciaDevolucaoItem` + `HistoricoSolicitacao` com horários reais.
-  6. `NotificacaoSfarSeeder` — alertas coerentes vinculados às solicitações e lotes criados.
+  3. `ProdutoSfarSeeder` — 6 produtos curados por `existsByCodigo` (`MED-001` a `MED-004`, `MAT-001`, `INS-001`, incluindo controlados `exigeReceituario=true` e limites de estoque mínimo/máximo).
+  4. `EstoqueSfarSeeder` — 2 Notas de Entrada + 6 Lotes determinísticos (normal, vencendo em 20 dias para alerta `LOTE_VENCIMENTO`, abaixo do mínimo para `ESTOQUE_BAIXO`, `VENCIDO`, ocioso e `QUARENTENA`), gerando `MovimentacaoEstoque` coerentes com o saldo real de cada lote.
+  5. `SolicitacaoSfarSeeder` — 1 `ModeloKit` básico + 3 protocolos fixos idempotentes (`SFAR-SEED-0001` a `SFAR-SEED-0003`: aberta, em análise e concluída) com `HistoricoSolicitacao`.
+  6. `NotificacaoSfarSeeder` — 2 notificações iniciais idempotentes vinculadas às solicitações e lotes criados.
 - **Idempotência por chave natural** (CNPJ, código, lote, protocolo): pode ser reexecutado múltiplas vezes sem duplicar registros nem depender de tabela vazia.
 
 ---
 
-## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V38` aplicadas; próximas `V39+`)
+## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V42` aplicadas; próximas `V43+`)
 
 > **Regra obrigatória:** O Hibernate opera com `ddl-auto: validate`. **A cada criação ou alteração em qualquer `@Entity` / model, uma nova migration Flyway incremental (`V{n+1}__descricao_snake_case.sql`) DEVE ser criada na mesma entrega.** Nunca altere uma migration já aplicada em ambiente compartilhado/produção.
 
-### Migrations Já Aplicadas (`V35`–`V38` — Imutáveis)
+### Migrations SFAR Aplicadas (`V35`–`V42` — Imutáveis)
 - **`V35__criar_tabela_produto.sql`:** cria tabela `produto` (`id`, `codigo` UNIQUE, `nome`, `descricao`, `categoria VARCHAR(255)`, `unidade_medida VARCHAR(255)`, `valor_unitario DOUBLE PRECISION CHECK >= 0`, `documento_registro`).
 - **`V36__adicionar_ativo_em_produto.sql`:** adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `produto`.
 - **`V37__criar_tabela_fornecedor.sql`:** cria tabela `fornecedor` (`id`, `nome`, `cnpj VARCHAR(14)` UNIQUE, `contato`, `email`, `ativo BOOLEAN NOT NULL DEFAULT TRUE`).
 - **`V38__estruturar_modulo_sfar_e_evoluir_catalogo.sql`:** cria tabela `farmaceutico` (`id` PK/FK → `usuario(id)`, `crf VARCHAR(30) NOT NULL UNIQUE`), adiciona em `produto` (`controle_especial`, `exige_receituario`, `estoque_minimo >= 0`, `estoque_maximo >= 0`) e adiciona em `fornecedor` (`nome_fantasia`).
-
-### Próximas Migrations Planejadas (`V39+`)
-- **`V39__criar_modulo_sfar_estoque.sql`:**
-  - `sfar_nota_entrada` (`fornecedor_id` FK → `fornecedor(id)`, `farmaceutico_id` FK → `farmaceutico(id)`, `numero_nota_fiscal`, `serie`, `data_emissao`, `data_recebimento`, `valor_total NUMERIC(12,2)`, `processo_vinculado`, `ateste_tecnico`, **`arquivo_pdf_path VARCHAR(500)`**, **`arquivo_pdf_nome VARCHAR(255)`**, UNIQUE `(fornecedor_id, numero_nota_fiscal, serie)`) — *PDF armazenado exclusivamente para consulta/visualização posterior, sem leitura/extração de dados*.
-  - `sfar_lote` (`produto_id` FK → `produto(id)`, `nota_entrada_id` FK nullable para entrada avulsa, `numero_lote`, `fabricante`, `data_fabricacao`, `data_validade`, `quantidade_inicial`, `quantidade_atual CHECK (quantidade_atual >= 0)`, `valor_unitario_compra NUMERIC(12,2)`, `localizacao_armazenamento VARCHAR(120)` *(prateleira, geladeira, cofre controlados — Art. 8º, III)*, `situacao`)
-  - `sfar_movimentacao_estoque` (`lote_id` FK, `produto_id` FK → `produto(id)`, `usuario_id` FK → `usuario(id)`, `data_hora`, `tipo_movimentacao`, `quantidade CHECK (quantidade > 0)`, `motivo`, `observacao`, `referencia_id`)
-  - **Índices de consulta por período na `V39`:** `idx_sfar_nota_recebimento_fornecedor (data_recebimento, fornecedor_id)`, `idx_sfar_lote_validade_situacao (data_validade, situacao)`, `idx_sfar_mov_data_tipo_prod (data_hora, tipo_movimentacao, produto_id)`.
-- **`V40__criar_modulo_sfar_solicitacoes.sql`:**
-  - `sfar_solicitacao` (`numero_protocolo` UNIQUE, `medico_id` FK → `medico(id)`, `farmaceutico_id` FK → `farmaceutico(id)`, `animal_id` FK → `animal(id)` nullable, `categoria`, `status`, `contingencia`, `justificativa_contingencia`, `prazo_regularizacao_contingencia`, `data_criacao`, `data_procedimento`, `prazo_montagem`, `data_limite_retirada`, `data_limite_devolucao_kit`, `observacoes_medico`, `observacoes_farmaceutico`)
-  - `sfar_item_solicitacao` (`solicitacao_id` FK, `produto_id` FK → `produto(id)`, `quantidade_solicitada`, `quantidade_dispensada`, `quantidade_devolvida`, `quantidade_descartada`, `observacao`)
-  - `sfar_dispensacao_item` (`item_solicitacao_id` FK, `lote_id` FK, `farmaceutico_id` FK, `quantidade_dispensada`, `data_dispensacao`, `numero_receituario`)
-  - `sfar_conferencia_devolucao_item` (`item_solicitacao_id` FK, `lote_id` FK, `farmaceutico_id` FK, `data_registro`, `destinacao`, `quantidade`, `justificativa`, `reintegrado_ao_estoque`, `regularizado_no_prazo`, `observacao`)
-  - `sfar_historico_solicitacao` (`solicitacao_id` FK, `usuario_id` FK, `data_hora`, `status_anterior`, `status_novo`, `descricao`)
-  - `sfar_notificacao` (`destinatario_id` FK → `usuario(id)`, `data_criacao`, `titulo`, `mensagem`, `lida`, `tipo_referencia`, `referencia_id`)
-  - **Índices de consulta por período na `V40`:** `idx_sfar_sol_data_cat_status (data_criacao, categoria, status)`, `idx_sfar_sol_medico_status (medico_id, status)`, `idx_sfar_conf_data_dest (data_registro, destinacao)`.
-- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V41__...`, `V42__...`, sempre sincronizado com os models.
+- **`V39__criar_modulo_sfar_estoque.sql`:** cria `sfar_nota_entrada` (incluindo `arquivo_pdf_path`/`arquivo_pdf_nome`, sem OCR), `sfar_lote`, `sfar_movimentacao_estoque`, `sfar_acesso_fisico` e 6 índices compostos.
+- **`V40__criar_modulo_sfar_solicitacoes.sql`:** cria `sfar_protocolo_contador`, `sfar_solicitacao`, `sfar_item_solicitacao`, `sfar_dispensacao_item`, `sfar_historico_solicitacao` e 6 índices compostos.
+- **`V41__criar_modulo_sfar_especiais_e_devolucoes.sql`:** adiciona colunas de contingência, kits e devolução em `sfar_solicitacao` e cria `sfar_reserva_kit_item`, `sfar_modelo_kit`, `sfar_modelo_kit_item`, `sfar_devolucao_item_medico`, `sfar_conferencia_devolucao_item` e 6 índices compostos.
+- **`V42__criar_modulo_sfar_notificacoes.sql`:** cria `sfar_notificacao` e 2 índices compostos (`idx_sfar_notif_dest_lida_data`, `idx_sfar_notif_dedup`).
+- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V43__...`, sempre sincronizado com os models.
 
 ---
 
@@ -497,15 +482,13 @@ Em vez de jogar 6–7 cards da farmácia diretamente na tela inicial do médico 
 
 ## 9. Plano de Execução em Fases (Passo a Passo)
 
-### Estado Atual (Branch `feat/ep01-estruturacao-sfar`)
+### Estado Atual — Módulo SFAR 100% Concluído (`[EP01]`–`[EP10]`)
 - **PR `#1017` (`fix/auditoria-hvu`, merge `ca48ea80`):** consolidou a auditoria pré-merge, correções de fichas/prontuário/vagas/layout/assinatura eletrônica e o plano SFAR.
 - **PR `#1018` (`feature/catalogo-produto`, merge `421c0186`):** entregou o CRUD inicial de `Produto` e `Fornecedor` com migrations `V35`–`V37`.
-- **Branch `feat/ep01-estruturacao-sfar` (`[EP01]` concluído + refatoração DDD completa do PR `#1018`):**
-  - Criada migration **`V38__estruturar_modulo_sfar_e_evoluir_catalogo.sql`** (`farmaceutico`, `controle_especial`/`exige_receituario`/`estoque_minimo`/`estoque_maximo` em `produto`, `nome_fantasia` em `fornecedor`).
-  - Implementado agregado **`sfar/farmaceutico/`** + `FarmaceuticoBootstrapRunner` (bootstrap idempotente via env vars `SFAR_BOOTSTRAP_FARMACEUTICO_*` para produção) + role/usuário `farmaceutico` no `realm-export-dev.json`.
-  - Migrados **100% dos artefatos de `Produto` e `Fornecedor`** para **`br.edu.ufape.hvu.sfar/{produto,fornecedor}/`** (`/api/v1/sfar/produtos`, `/api/v1/sfar/fornecedores`), removidos os 161 linhas da `Facade.java` e todos os arquivos legados do PR `#1018` no back e no front.
-  - Desvinculação total de **`SECRETARIO`** (back `@PreAuthorize` e front `MainScreenSecretario`/`SubheaderSecretario`).
-  - Design System SFAR (`sfarTokens.css`, `SfarIcon`, `SfarLayout`, `AppSidebar`, `SfarUi`) + redesenho de `MainScreenMedico` + Hub `/sfar/medico` + Dashboard `/sfar/farmaceutico` + telas refatoradas `/sfar/farmaceutico/produtos` e `/sfar/farmaceutico/fornecedores` (com `FornecedorFormModal` reutilizável) + seeders idempotentes (`SfarSeedOrchestrator` sob `@Profile({"dev","docker"})` + `sfar.seed.enabled=true`).
+- **PRs `#1040`–`#1046` (`[EP01]`–`[EP10]` 100% concluídos e auditados):**
+  - Migrations **`V38`–`V42`** aplicadas e validadas sob `ddl-auto: validate`.
+  - Arquitetura DDD isolada em `br.edu.ufape.hvu.sfar/{shared,farmaceutico,fornecedor,produto,estoque,solicitacao,notificacao,relatorio}`, zero `ModelMapper`, zero acoplamento na `Facade.java`, desvinculação total de `SECRETARIO`, bootstrap opcional em produção (`SFAR_BOOTSTRAP_FARMACEUTICO_*`) e 6 seeders determinísticos idempotentes (`SfarSeedOrchestrator`).
+  - Design System SFAR (`sfarTokens.css`, `SfarIcon`, `SfarLayout`, `AppSidebar`, `SfarUi`, `NotificacaoDropdown`, `PdfViewerModal`) com todas as 23 páginas Next.js sob `front/pages/sfar/` e relatórios `recharts` + PDF/Excel/impressão.
 
 ---
 
@@ -535,7 +518,7 @@ Em vez de jogar 6–7 cards da farmácia diretamente na tela inicial do médico 
 - [x] **Migration `V40` (Slice 3):** criada `V40__criar_modulo_sfar_solicitacoes.sql` (`sfar_protocolo_contador`, `sfar_solicitacao`, `sfar_item_solicitacao`, `sfar_dispensacao_item`, `sfar_historico_solicitacao` + 6 índices compostos), validada sob `ddl-auto: validate`.
 - [x] **Migration `V41` (Slices 4–5):** criada `V41__criar_modulo_sfar_especiais_e_devolucoes.sql` (colunas de contingência/kit/devolução em `sfar_solicitacao`, `sfar_reserva_kit_item`, `sfar_modelo_kit`, `sfar_modelo_kit_item`, `sfar_devolucao_item_medico`, `sfar_conferencia_devolucao_item` + 6 índices compostos), validada sob `ddl-auto: validate`.
 - [x] **Migration `V42` (Slice 6):** criada `V42__criar_modulo_sfar_notificacoes.sql` (`sfar_notificacao` + 2 índices compostos), validada sob `ddl-auto: validate`.
-- [x] **Backend `sfar/shared/` (EP01–EP06):** `SfarDomainException`, `CnpjValido`/`CnpjValidator`, Camada Anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`), `NotaFiscalPdfStorage` (upload/streaming PDF sem OCR), `SfarSchedulingConfig`, `ExpedienteSfarPolicy`, `PrazoUtilCalculator` e `SfarSeedOrchestrator` (`FarmaceuticoSfarSeeder`, `FornecedorSfarSeeder`, `ProdutoSfarSeeder`, `EstoqueSfarSeeder`, `SolicitacaoSfarSeeder`).
+- [x] **Backend `sfar/shared/` (EP01–EP10):** `SfarDomainException`, `CnpjValido`/`CnpjValidator`, Camada Anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`), `NotaFiscalPdfStorage` (upload/streaming PDF sem OCR), `SfarSchedulingConfig`, `ExpedienteSfarPolicy`, `PrazoUtilCalculator` e `SfarSeedOrchestrator` (`FarmaceuticoSfarSeeder`, `FornecedorSfarSeeder`, `ProdutoSfarSeeder`, `EstoqueSfarSeeder`, `SolicitacaoSfarSeeder`, `NotificacaoSfarSeeder`).
 - [x] **Frontend Base (`front/src/sfar/shared/` + `AppSidebar`):** `sfarTokens.css`, `useSfarAuth`, `SfarIcon` (FontAwesome 6 — **zero emojis**), `SfarLayout`, `AppSidebar` (sidebar vertical full-height retrátil em todos os perfis), `PageHeader`, `SfarButton`, `KpiCard`, `StatusBadge`, `FilterBar`, `DataTable`, `EmptyState`, `ConfirmModal` e `PdfViewerModal`.
 
 #### Issues do Épico `[EP01]`
@@ -546,8 +529,8 @@ Em vez de jogar 6–7 cards da farmácia diretamente na tela inicial do médico 
 - [x] **`[SFAR-71]`** ([#1020](https://github.com/lmtsufape/hvu/issues/1020)) `[backend]` Implementar bootstrap de produção do farmacêutico e provisionamento Keycloak dev (`FarmaceuticoBootstrapRunner` + `realm-export-dev.json`).
 - [x] **`[SFAR-72]`** ([#1021](https://github.com/lmtsufape/hvu/issues/1021)) `[frontend]` Implementar interface de gestão de farmacêuticos — `/sfar/farmaceutico/equipe` (`FarmaceuticosManager`, `FarmaceuticoFormModal`, `farmaceuticoService`, `farmaceuticoUtils` + testes unitários e atalhos na `AppSidebar` e Dashboard).
 - [x] **`[SFAR-73]`** ([#1022](https://github.com/lmtsufape/hvu/issues/1022)) `[backend]` Estruturar arquitetura DDD isolada, camada anticorrupção e DTOs mínimos — zero `ModelMapper`, remoção da `Facade.java`, ports ACL e bloqueio de leitura de catálogo completo ao médico.
-- [x] **`[SFAR-74]`** ([#1023](https://github.com/lmtsufape/hvu/issues/1023)) `[backend]` Implementar seeders determinísticos e idempotentes do módulo SFAR — `SfarSeedOrchestrator` extensível via interface `SfarSeeder` (`@Order`) + `SfarSeedOrchestratorTest` validando idempotência *(seeders de estoque/solicitações/notificações serão plugados nos Slices 2–6)*.
-- [x] **`[SFAR-75]`** ([#1024](https://github.com/lmtsufape/hvu/issues/1024)) `[backend]` Implementar migrations Flyway incrementais e índices — `V35`–`V38` imutáveis validadas em `FlywayIntegrationTest` sob `ddl-auto: validate` *(próximas `V39`–`V40+` nos Slices 2–3)*.
+- [x] **`[SFAR-74]`** ([#1023](https://github.com/lmtsufape/hvu/issues/1023)) `[backend]` Implementar seeders determinísticos e idempotentes do módulo SFAR — `SfarSeedOrchestrator` extensível via interface `SfarSeeder` (`@Order`) com todos os 6 seeders (`Farmaceutico`, `Fornecedor`, `Produto`, `Estoque`, `Solicitacao`, `Notificacao`) + `SfarSeedOrchestratorTest` validando idempotência.
+- [x] **`[SFAR-75]`** ([#1024](https://github.com/lmtsufape/hvu/issues/1024)) `[backend]` Implementar migrations Flyway incrementais e índices — `V35`–`V42` imutáveis validadas em `FlywayIntegrationTest` sob `ddl-auto: validate`.
 - [x] **`[SFAR-76]`** ([#1025](https://github.com/lmtsufape/hvu/issues/1025)) `[frontend]` Unificar sidebar vertical retrátil e padronização visual de fundo branco (`AppSidebar` em 100% da altura da tela nas telas autenticadas HVU/SFAR/LAPA + fundo `#FFFFFF`).
 - [x] **`[SFAR-77]`** ([#1026](https://github.com/lmtsufape/hvu/issues/1026)) `[frontend]` Implementar Design System SFAR e diretrizes de redação da interface (`sfarTokens.css`, `SfarIcon` 100% FontAwesome sem emojis, sem citações de artigos/portarias e sem métricas de estoque ao médico).
 - [x] **`[SFAR-78]`** ([#1027](https://github.com/lmtsufape/hvu/issues/1027)) `[backend]` Implementar suíte de testes de autorização, integridade e fluxos integrados — matriz completa de `403` (todos os 6 perfis), validação de payload/campo desconhecido/duplicidade/404 em `FarmaceuticoIntegrationTest`, `ProdutoIntegrationTest`, `FornecedorIntegrationTest` e `FlywayIntegrationTest`.

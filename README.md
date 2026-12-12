@@ -37,7 +37,7 @@
 
 O **GestãoHVU** é um sistema web desenvolvido pelo **LMTS (Laboratório Multidisciplinar de Tecnologias Sociais)** da **UFAPE (Universidade Federal do Agreste de Pernambuco)**, no âmbito de um **projeto de extensão** em parceria com o **HVU (Hospital Veterinário Universitário)**.
 
-A plataforma tem como objetivo digitalizar e organizar os processos de gestão de consultas e atendimentos clínicos de animais do HVU, integrando diferentes perfis de usuário em um único sistema: tutores, médicos veterinários, secretários, patologistas e o administrador do LAPA.
+A plataforma tem como objetivo digitalizar e organizar os processos de gestão de consultas, atendimentos clínicos, laboratório de patologia e farmácia hospitalar do HVU, integrando diferentes perfis de usuário em um único sistema: tutores, médicos veterinários, secretários, patologistas, administrador do LAPA e farmacêuticos (SFAR).
 
 Com o sistema, é possível realizar o cadastro e acompanhamento de animais e seus responsáveis, o agendamento e registro de consultas clínicas, o gerenciamento de laudos e análises laboratoriais pelo LAPA, além do controle administrativo de todo o fluxo hospitalar veterinário.
 
@@ -261,7 +261,7 @@ O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD i
 
 ### Ambiente de Desenvolvimento e Volume de PDFs (SFAR)
 * `realm-export-dev.json` já inclui a role, grupo e usuário dev `farmaceutico` (`farmaceutico@farmaceutico.com` / `password`).
-* Em `docker-compose.dev.yml`, `SFAR_SEED_ENABLED=true` executa o `SfarSeedOrchestrator` (idempotente) criando 1 farmacêutico dev (`CRF-PE 12345`), 3 fornecedores, 6 produtos, 2 notas fiscais, 6 lotes com cenários variados (normal, vencendo em 20 dias, abaixo do mínimo, vencido, ocioso e quarentena) e 3 solicitações iniciais (`SFAR-SEED-0001` a `0003`: aberta, em análise e concluída).
+* Em `docker-compose.dev.yml`, `SFAR_SEED_ENABLED=true` executa o `SfarSeedOrchestrator` (idempotente) criando 1 farmacêutico dev (`CRF-PE 12345`), 3 fornecedores, 6 produtos, 2 notas fiscais, 6 lotes com cenários variados (normal, vencendo em 20 dias, abaixo do mínimo, vencido, ocioso e quarentena), 1 modelo padronizado de kit cirúrgico, 3 solicitações iniciais (`SFAR-SEED-0001` a `0003`: aberta, em análise e concluída) e 2 notificações iniciais.
 * Em `docker-compose.yaml` e `deploy/lmtstestes/compose.yml`, os PDFs das notas fiscais são persistidos no volume Docker `sfar_nf_pdfs` montado em `/var/lib/hvu/sfar/notas-fiscais` (`SFAR_STORAGE_NF_DIR`).
 
 ### Bootstrap do 1º Farmacêutico em Produção
