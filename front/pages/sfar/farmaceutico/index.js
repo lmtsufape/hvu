@@ -128,22 +128,28 @@ function DashboardFarmaceuticoContent() {
       status: "Ativo",
     },
     {
+      title: "Central de Notificações",
+      description: "Acompanhe alertas automáticos de solicitações, validade de lotes e estoque mínimo.",
+      icon: "bell",
+      tone: "warning",
+      href: "/sfar/farmaceutico/notificacoes",
+      status: "Ativo",
+    },
+    {
+      title: "Relatórios Gerenciais",
+      description: "Indicadores de consumo, contingências, movimentações, livro de controlados e exportação em PDF/Excel.",
+      icon: "chart",
+      tone: "info",
+      href: "/sfar/farmaceutico/relatorios",
+      status: "Ativo",
+    },
+    {
       title: "Equipe Farmacêutica",
       description: "Cadastre e gerencie farmacêuticos habilitados com registro no CRF para atuar na SFAR.",
       icon: "doctor",
       tone: "purple",
       href: "/sfar/farmaceutico/equipe",
       status: "Ativo",
-    },
-  ];
-
-  const proximosModulos = [
-    {
-      title: "Relatórios Gerenciais",
-      description: "Indicadores de consumo, contingências, movimentações e exportação em PDF/Excel.",
-      icon: "chart",
-      tone: "info",
-      sliceLabel: "Slice 6",
     },
   ];
 
@@ -261,38 +267,6 @@ function DashboardFarmaceuticoContent() {
               <span className={styles.actionCardFooter}>
                 <span>Abrir módulo</span>
                 <SfarIcon name="arrowRight" size={13} />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className={styles.sectionBlock}>
-        <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Próximas Entregas do Módulo SFAR</h2>
-        </div>
-        <div className={styles.actionGrid}>
-          {proximosModulos.map((item) => (
-            <button
-              key={item.title}
-              type="button"
-              disabled
-              className={styles.actionCard}
-            >
-              <div className={styles.actionCardTop}>
-                <span className={`${styles.actionIconWrap} ${iconToneClass(item.tone)}`}>
-                  <SfarIcon name={item.icon} size={20} />
-                </span>
-                <StatusBadge tone="neutral" icon="clock">
-                  Em desenvolvimento · {item.sliceLabel}
-                </StatusBadge>
-              </div>
-              <div>
-                <h3 className={styles.actionCardTitle}>{item.title}</h3>
-                <p className={styles.actionCardDesc}>{item.description}</p>
-              </div>
-              <span className={`${styles.actionCardFooter} ${styles.actionCardFooterMuted}`}>
-                <span>Aguardando implementação</span>
               </span>
             </button>
           ))}

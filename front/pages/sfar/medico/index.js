@@ -75,8 +75,9 @@ function HubMedicoContent({ usuario }) {
       description: "Consulte alertas de disponibilização para retirada, prazos e devoluções pendentes.",
       icon: "bell",
       tone: "warning",
-      soon: true,
-      sliceLabel: "Slice 6",
+      href: "/sfar/medico/notificacoes",
+      soon: false,
+      statusLabel: "Ativo",
     },
   ];
 
