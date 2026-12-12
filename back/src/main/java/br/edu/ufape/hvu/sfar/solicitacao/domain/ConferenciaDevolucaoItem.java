@@ -1,0 +1,121 @@
+package br.edu.ufape.hvu.sfar.solicitacao.domain;
+
+import java.time.LocalDateTime;
+import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
+import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
+import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "sfar_conferencia_devolucao_item")
+@Getter
+@Setter
+@NoArgsConstructor
+public class ConferenciaDevolucaoItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "item_solicitacao_id", nullable = false)
+    private ItemSolicitacao itemSolicitacao;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "lote_id", nullable = false)
+    private Lote lote;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "farmaceutico_id", nullable = false)
+    private Farmaceutico farmaceutico;
+
+    @Column(name = "data_registro", nullable = false)
+    private LocalDateTime dataRegistro = LocalDateTime.now();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "destinacao", nullable = false, length = 40)
+    private DestinacaoItem destinacao;
+
+    @Column(name = "quantidade", nullable = false)
+    private int quantidade;
+
+    @Column(name = "numero_receituario", length = 120)
+    private String numeroReceituario;
+
+    @Column(name = "justificativa", length = 500)
+    private String justificativa;
+
+    @Column(name = "reintegrado_ao_estoque", nullable = false)
+    private boolean reintegradoAoEstoque;
+
+    @Column(name = "regularizado_no_prazo", nullable = false)
+    private boolean regularizadoNoPrazo = true;
+
+    @Column(name = "observacao", columnDefinition = "TEXT")
+    private String observacao;
+
+    public static ConferenciaDevolucaoItem criar(
+            ItemSolicitacao item,
+            Lote lote,
+            Farmaceutico farmaceutico,
+            DestinacaoItem destinacao,
+            int quantidade,
+            String numeroReceituario,
+            String justificativa,
+            boolean reintegradoAoEstoque,
+            boolean regularizadoNoPrazo,
+            String observacao,
+            LocalDateTime agora) {
+        if (destinacao == null) {
+            throw new SfarDomainException("Informe a destinação do item na conferência.");
+        }
+        if (quantidade <= 0) {
+            throw new SfarDomainException("A quantidade conferida deve ser maior que zero.");
+        }
+        if (lote.getProduto().getId() != item.getProduto().getId()) {
+            throw new SfarDomainException(
+                    "O lote " + lote.getNumeroLote() + " não pertence ao produto " + item.getProduto().getNome() + ".");
+        }
+        String justNorm = normalizar(justificativa);
+        if (destinacao.exigeJustificativa() && justNorm == null) {
+            throw new SfarDomainException(
+                    "A justificativa é obrigatória para destinação " + destinacao + " (" + item.getProduto().getNome() + ").");
+        }
+        String recNorm = normalizar(numeroReceituario);
+        if (destinacao == DestinacaoItem.BAIXA_USO && item.getProduto().isExigeReceituario() && recNorm == null) {
+            throw new SfarDomainException(
+                    "Informe o número do receituário para baixa de uso do item controlado " + item.getProduto().getNome() + ".");
+        }
+
+        ConferenciaDevolucaoItem conf = new ConferenciaDevolucaoItem();
+        conf.itemSolicitacao = item;
+        conf.lote = lote;
+        conf.farmaceutico = farmaceutico;
+        conf.dataRegistro = agora != null ? agora : LocalDateTime.now();
+        conf.destinacao = destinacao;
+        conf.quantidade = quantidade;
+        conf.numeroReceituario = recNorm;
+        conf.justificativa = justNorm;
+        conf.reintegradoAoEstoque = reintegradoAoEstoque;
+        conf.regularizadoNoPrazo = regularizadoNoPrazo;
+        conf.observacao = normalizar(observacao);
+        return conf;
+    }
+
+    private static String normalizar(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+}

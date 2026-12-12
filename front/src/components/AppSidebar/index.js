@@ -103,6 +103,7 @@ function buildNavGroups(role, usuarioId, pathname) {
         items: [
           { label: "Início", href: "/sfar/farmaceutico", icon: faHouse, exact: true },
           { label: "Solicitações", href: "/sfar/farmaceutico/solicitacoes", icon: faClipboardList },
+          { label: "Modelos de Kit", href: "/sfar/farmaceutico/modelos-kit", icon: faKitMedical },
           { label: "Produtos", href: "/sfar/farmaceutico/produtos", icon: faPills },
           { label: "Fornecedores", href: "/sfar/farmaceutico/fornecedores", icon: faTruckField },
           { label: "Notas de Entrada", href: "/sfar/farmaceutico/notas-entrada", icon: faFileInvoice },
@@ -152,11 +153,11 @@ function buildNavGroups(role, usuarioId, pathname) {
           ...(inSfar
             ? [
                 { label: "Nova Solicitação", href: "/sfar/medico/nova-solicitacao", icon: faClipboardList },
+                { label: "Kits Cirúrgicos", href: "/sfar/medico/novo-kit", icon: faKitMedical },
+                { label: "Controlados", href: "/sfar/medico/controlados", icon: faShieldHalved },
+                { label: "Contingência", href: "/sfar/medico/contingencia", icon: faTriangleExclamation },
+                { label: "Devoluções", href: "/sfar/medico/devolucao", icon: faRotateLeft },
                 { label: "Minhas Solicitações", href: "/sfar/medico/solicitacoes", icon: faClockRotateLeft },
-                { label: "Kits Cirúrgicos", href: null, icon: faKitMedical, soon: true },
-                { label: "Controlados", href: null, icon: faShieldHalved, soon: true },
-                { label: "Contingência", href: null, icon: faTriangleExclamation, soon: true },
-                { label: "Devoluções", href: null, icon: faRotateLeft, soon: true },
               ]
             : []),
         ],

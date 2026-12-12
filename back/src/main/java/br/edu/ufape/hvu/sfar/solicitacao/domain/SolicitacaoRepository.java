@@ -58,6 +58,12 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
               AND s.status = COALESCE(:status, s.status)
               AND (CAST(:dataInicio AS timestamp) IS NULL OR s.dataCriacao >= :dataInicio)
               AND (CAST(:dataFim AS timestamp) IS NULL OR s.dataCriacao <= :dataFim)
+              AND (:somenteContingencia = false OR s.contingencia = true)
+              AND (:somenteDevolucoes = false OR
+                   s.status IN (
+                       br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT,
+                       br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.CONFERENCIA_KIT
+                   ) OR s.dataDevolucaoMedico IS NOT NULL)
               AND (:termoPattern = '' OR
                    LOWER(s.numeroProtocolo) LIKE :termoPattern OR
                    LOWER(m.nome) LIKE :termoPattern OR
@@ -72,7 +78,69 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
             @Param("categoria") CategoriaSolicitacao categoria,
             @Param("status") StatusSolicitacao status,
             @Param("dataInicio") LocalDateTime dataInicio,
-            @Param("dataFim") LocalDateTime dataFim);
+            @Param("dataFim") LocalDateTime dataFim,
+            @Param("somenteContingencia") boolean somenteContingencia,
+            @Param("somenteDevolucoes") boolean somenteDevolucoes);
+
+    @Query("""
+            SELECT s
+            FROM Solicitacao s
+            WHERE s.medico.id = :medicoId
+              AND s.contingencia = true
+              AND s.contingenciaRegularizada = false
+              AND s.status NOT IN (
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.CANCELADA,
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.VENCIDA_NAO_RETIRADA
+              )
+              AND s.prazoRegularizacaoContingencia IS NOT NULL
+              AND s.prazoRegularizacaoContingencia < :agora
+            ORDER BY s.prazoRegularizacaoContingencia ASC
+            """)
+    List<Solicitacao> findContingenciasVencidasPorMedico(
+            @Param("medicoId") Long medicoId,
+            @Param("agora") LocalDateTime agora);
+
+    @Query("""
+            SELECT s
+            FROM Solicitacao s
+            WHERE s.medico.id = :medicoId
+              AND s.categoria = br.edu.ufape.hvu.sfar.solicitacao.domain.CategoriaSolicitacao.KIT_CIRURGICO
+              AND s.status = br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
+              AND s.dataLimiteDevolucaoKit IS NOT NULL
+              AND s.dataLimiteDevolucaoKit < :agora
+            ORDER BY s.dataLimiteDevolucaoKit ASC
+            """)
+    List<Solicitacao> findKitsAtrasadosPorMedico(
+            @Param("medicoId") Long medicoId,
+            @Param("agora") LocalDateTime agora);
+
+    @Query("""
+            SELECT s
+            FROM Solicitacao s
+            LEFT JOIN FETCH s.animal
+            WHERE s.medico.id = :medicoId
+              AND s.entregueEm IS NOT NULL
+              AND s.status IN (
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT,
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.CONCLUIDA
+              )
+            ORDER BY s.dataCriacao DESC, s.id DESC
+            """)
+    List<Solicitacao> findDevolviveisPorMedico(@Param("medicoId") Long medicoId);
+
+    @Query("""
+            SELECT COUNT(s.id)
+            FROM Solicitacao s
+            WHERE s.contingencia = true
+              AND s.contingenciaRegularizada = false
+              AND s.status NOT IN (
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.CANCELADA,
+                  br.edu.ufape.hvu.sfar.solicitacao.domain.StatusSolicitacao.VENCIDA_NAO_RETIRADA
+              )
+            """)
+    long countContingenciasPendentes();
+
+    long countByStatusIn(List<StatusSolicitacao> statuses);
 
     @Query("""
             SELECT s

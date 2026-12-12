@@ -93,4 +93,18 @@ public class ItemSolicitacao {
     public void zerarDispensacoesEstornadas() {
         this.quantidadeDispensada = 0;
     }
+
+    public void registrarDevolucaoReintegrada(int quantidade) {
+        if (quantidade <= 0) {
+            throw new SfarDomainException("A quantidade devolvida deve ser maior que zero.");
+        }
+        this.quantidadeDevolvida += quantidade;
+    }
+
+    public void registrarDescarteOuPerda(int quantidade) {
+        if (quantidade <= 0) {
+            throw new SfarDomainException("A quantidade descartada/extraviada deve ser maior que zero.");
+        }
+        this.quantidadeDescartada += quantidade;
+    }
 }

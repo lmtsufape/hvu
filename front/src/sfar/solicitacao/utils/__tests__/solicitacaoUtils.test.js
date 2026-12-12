@@ -4,10 +4,14 @@ import {
   formatDateBr,
   formatDateTimeBr,
   validateNovaSolicitacaoForm,
+  validateContingenciaForm,
+  validateKitCirurgicoForm,
+  validateConferenciaDevolucaoForm,
   buildAbrirSolicitacaoGeralPayload,
   validateDispensacaoForm,
   validateMotivoObrigatorio,
   extractApiErrorMessage,
+  getDataLocalInput,
 } from "../solicitacaoUtils.js";
 
 test("formatDateBr e formatDateTimeBr formatam datas e horários no padrão brasileiro", () => {
@@ -79,4 +83,85 @@ test("validateMotivoObrigatorio e extractApiErrorMessage funcionam corretamente"
     "Saldo insuficiente"
   );
   assert.equal(extractApiErrorMessage({}, "Fallback"), "Fallback");
+});
+
+test("validateContingenciaForm exige motivo, justificativa e itens", () => {
+  const err = validateContingenciaForm({ motivoContingencia: "", justificativaContingencia: "", itens: [] });
+  assert.ok(err.motivoContingencia);
+  assert.ok(err.justificativaContingencia);
+  assert.ok(err.itens);
+
+  const ok = validateContingenciaForm({
+    motivoContingencia: "Urgência assistencial",
+    justificativaContingencia: "Atendimento imediato",
+    itens: [{ produtoId: 1, quantidadeSolicitada: 2 }],
+  });
+  assert.deepEqual(ok, {});
+});
+
+test("validateKitCirurgicoForm valida antecedência de 24h e urgência justificada", () => {
+  const agora = new Date(2026, 5, 15, 9, 0, 0);
+  const semJust = validateKitCirurgicoForm({
+    dataProcedimento: "2026-06-15",
+    horaProcedimento: "15:00",
+    urgenciaKit: false,
+    justificativaUrgenciaKit: "",
+    itens: [{ produtoId: 1, quantidadeSolicitada: 1 }],
+    agora,
+  });
+  assert.equal(semJust.exigeUrgencia, true);
+  assert.ok(semJust.errors.justificativaUrgenciaKit);
+
+  const com24h = validateKitCirurgicoForm({
+    dataProcedimento: "2026-06-17",
+    horaProcedimento: "10:00",
+    urgenciaKit: false,
+    justificativaUrgenciaKit: "",
+    itens: [{ produtoId: 1, quantidadeSolicitada: 1 }],
+    agora,
+  });
+  assert.equal(com24h.exigeUrgencia, false);
+  assert.deepEqual(com24h.errors, {});
+});
+
+test("validateConferenciaDevolucaoForm valida receituário em controlado e justificativa em descarte", () => {
+  const resErro = validateConferenciaDevolucaoForm([
+    {
+      itemSolicitacaoId: 1,
+      loteId: 10,
+      produtoNome: "Cetamina",
+      exigeReceituario: true,
+      destinacao: "BAIXA_USO",
+      quantidade: 1,
+      numeroReceituario: "",
+      justificativa: "",
+    },
+    {
+      itemSolicitacaoId: 2,
+      loteId: 11,
+      produtoNome: "Fio",
+      exigeReceituario: false,
+      destinacao: "DESCARTE_AVARIA",
+      quantidade: 1,
+      numeroReceituario: "",
+      justificativa: "",
+    },
+  ]);
+  assert.equal(resErro.erros.length, 2);
+
+  const resOk = validateConferenciaDevolucaoForm([
+    {
+      itemSolicitacaoId: 1,
+      loteId: 10,
+      produtoNome: "Cetamina",
+      exigeReceituario: true,
+      destinacao: "BAIXA_USO",
+      quantidade: 1,
+      numeroReceituario: "REC-344",
+      justificativa: "",
+    },
+  ]);
+  assert.equal(resOk.erros.length, 0);
+  assert.equal(resOk.itens.length, 1);
+  assert.match(getDataLocalInput(0), /^\d{4}-\d{2}-\d{2}$/);
 });

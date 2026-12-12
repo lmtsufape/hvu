@@ -12,8 +12,13 @@ import {
   buscarDetalheSolicitacaoMedico,
   buscarDetalheSolicitacaoFarmaceutico,
   iniciarAnaliseSolicitacao,
+  autorizarUrgenciaKit,
+  reservarKitSolicitacao,
+  liberarReservaKitSolicitacao,
   dispensarItensSolicitacao,
   prorrogarRetiradaSolicitacao,
+  prorrogarDevolucaoKitSolicitacao,
+  regularizarContingencia,
   confirmarEntregaFarmaceutico,
   confirmarRecebimentoMedico,
   cancelarSolicitacaoMedico,
@@ -23,12 +28,18 @@ import {
 import {
   STATUS_SOLICITACAO_META,
   CATEGORIA_SOLICITACAO_META,
+  DESTINACAO_ITEM_META,
   formatDateBr,
   formatDateTimeBr,
   validateDispensacaoForm,
   validateMotivoObrigatorio,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
+import {
+  gerarEtiquetaKitPdf,
+  gerarTermoRetiradaPdf,
+  gerarTermoDevolucaoConferenciaPdf,
+} from "../utils/kitDocumentosPdf";
 
 function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
   const router = useRouter();
@@ -43,6 +54,16 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
 
   const [cancelarModal, setCancelarModal] = useState({ open: false, motivo: "", erro: "" });
   const [prorrogarModal, setProrrogarModal] = useState({ open: false, justificativa: "", erro: "" });
+  const [prorrogarDevolucaoModal, setProrrogarDevolucaoModal] = useState({
+    open: false,
+    justificativa: "",
+    erro: "",
+  });
+  const [regularizarModal, setRegularizarModal] = useState({
+    open: false,
+    observacao: "",
+    erro: "",
+  });
   const [entregaModal, setEntregaModal] = useState({ open: false, observacao: "" });
   const [recebimentoModal, setRecebimentoModal] = useState({ open: false, observacao: "" });
 
@@ -224,6 +245,116 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
     }
   };
 
+  const handleAutorizarUrgenciaKit = async () => {
+    if (isSubmitting || !detalhe) return;
+    setIsSubmitting(true);
+    try {
+      const atualizada = await autorizarUrgenciaKit(detalhe.id, {});
+      setDetalhe(atualizada);
+      toast.success("Urgência do kit cirúrgico autorizada.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível autorizar a urgência."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleReservarKit = async () => {
+    if (isSubmitting || !detalhe) return;
+    const reservas = [];
+    for (const item of detalhe.itens || []) {
+      const sel = selecoesDispensacao[item.id];
+      if (!sel || !sel.loteId || !sel.quantidade || Number(sel.quantidade) <= 0) continue;
+      reservas.push({
+        itemSolicitacaoId: Number(item.id),
+        loteId: Number(sel.loteId),
+        quantidadeReservada: Number(sel.quantidade),
+      });
+    }
+    if (reservas.length === 0) {
+      toast.warning("Selecione lote e quantidade de ao menos um item para reservar.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const atualizada = await reservarKitSolicitacao(detalhe.id, { reservas });
+      setDetalhe(atualizada);
+      toast.success("Materiais reservados em estoque para o kit cirúrgico.");
+      await carregar();
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível reservar os itens do kit."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleLiberarReservasKit = async () => {
+    if (isSubmitting || !detalhe) return;
+    setIsSubmitting(true);
+    try {
+      const atualizada = await liberarReservaKitSolicitacao(detalhe.id);
+      setDetalhe(atualizada);
+      toast.success("Reservas do kit liberadas e devolvidas ao estoque.");
+      await carregar();
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível liberar as reservas."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleProrrogarDevolucaoKit = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || !detalhe) return;
+    const erro = validateMotivoObrigatorio(
+      prorrogarDevolucaoModal.justificativa,
+      "Justificativa"
+    );
+    if (erro) {
+      setProrrogarDevolucaoModal((p) => ({ ...p, erro }));
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const atualizada = await prorrogarDevolucaoKitSolicitacao(detalhe.id, {
+        justificativa: prorrogarDevolucaoModal.justificativa.trim(),
+      });
+      setDetalhe(atualizada);
+      setProrrogarDevolucaoModal({ open: false, justificativa: "", erro: "" });
+      toast.success("Prazo excepcional de devolução do kit (+3 dias úteis) concedido.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível prorrogar a devolução do kit."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRegularizarContingencia = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || !detalhe) return;
+    const erro = validateMotivoObrigatorio(
+      regularizarModal.observacao,
+      "Registro de regularização"
+    );
+    if (erro) {
+      setRegularizarModal((p) => ({ ...p, erro }));
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const atualizada = await regularizarContingencia(detalhe.id, {
+        observacao: regularizarModal.observacao.trim(),
+      });
+      setDetalhe(atualizada);
+      setRegularizarModal({ open: false, observacao: "", erro: "" });
+      toast.success("Contingência regularizada com sucesso.");
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível regularizar a contingência."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const voltarHref = isFarmaceutico
     ? "/sfar/farmaceutico/solicitacoes"
     : "/sfar/medico/solicitacoes";
@@ -341,6 +472,91 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               </SfarButton>
             )}
 
+            {isFarmaceutico && detalhe.categoria === "KIT_CIRURGICO" && detalhe.urgenciaKit && !detalhe.urgenciaKitAutorizada && (
+              <SfarButton
+                variant="secondary"
+                icon="bolt"
+                disabled={isSubmitting}
+                onClick={handleAutorizarUrgenciaKit}
+              >
+                Autorizar Urgência do Kit
+              </SfarButton>
+            )}
+
+            {detalhe.contingencia && !detalhe.contingenciaRegularizada && !["CANCELADA", "VENCIDA_NAO_RETIRADA"].includes(detalhe.status) && (
+              <SfarButton
+                variant="primary"
+                icon="check"
+                disabled={isSubmitting}
+                onClick={() => setRegularizarModal({ open: true, observacao: "", erro: "" })}
+              >
+                Regularizar Contingência
+              </SfarButton>
+            )}
+
+            {isFarmaceutico && detalhe.status === "AGUARDANDO_DEVOLUCAO_KIT" && (
+              <SfarButton
+                variant="secondary"
+                icon="calendarPlus"
+                disabled={isSubmitting}
+                onClick={() => setProrrogarDevolucaoModal({ open: true, justificativa: "", erro: "" })}
+              >
+                Prorrogar Devolução (+3 dias úteis)
+              </SfarButton>
+            )}
+
+            {isFarmaceutico && ["AGUARDANDO_DEVOLUCAO_KIT", "CONFERENCIA_KIT"].includes(detalhe.status) && (
+              <SfarButton
+                variant="primary"
+                icon="clipboardCheck"
+                disabled={isSubmitting}
+                onClick={() => router.push(`/sfar/farmaceutico/kits/${detalhe.id}/conferencia`)}
+              >
+                Conferir Devolução
+              </SfarButton>
+            )}
+
+            {!isFarmaceutico && detalhe.entregueEm && ["AGUARDANDO_DEVOLUCAO_KIT", "CONCLUIDA"].includes(detalhe.status) && (
+              <SfarButton
+                variant="primary"
+                icon="rotateLeft"
+                disabled={isSubmitting}
+                onClick={() => router.push(`/sfar/medico/devolucao?solicitacaoId=${detalhe.id}`)}
+              >
+                Registrar Devolução
+              </SfarButton>
+            )}
+
+            {detalhe.categoria === "KIT_CIRURGICO" && (
+              <SfarButton
+                variant="secondary"
+                icon="print"
+                onClick={() => gerarEtiquetaKitPdf(detalhe)}
+              >
+                Etiqueta do Kit
+              </SfarButton>
+            )}
+
+            {detalhe.entregueEm && (
+              <SfarButton
+                variant="secondary"
+                icon="filePdf"
+                onClick={() => gerarTermoRetiradaPdf(detalhe)}
+              >
+                Termo de Retirada
+              </SfarButton>
+            )}
+
+            {(detalhe.conferenciasDevolucao || []).length > 0 && (
+              <SfarButton
+                variant="secondary"
+                icon="filePdf"
+                onClick={() => gerarTermoDevolucaoConferenciaPdf(detalhe)}
+              >
+                Termo de Devolução
+              </SfarButton>
+            )}
+
             {(podeCancelarMedico || podeCancelarFarmaceutico) && (
               <SfarButton
                 variant="danger"
@@ -363,6 +579,21 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
         <StatusBadge tone={catMeta.tone} icon={catMeta.icon}>
           {catMeta.label}
         </StatusBadge>
+        {detalhe.contingencia && (
+          <StatusBadge
+            tone={detalhe.contingenciaRegularizada ? "success" : "warning"}
+            icon="warning"
+          >
+            {detalhe.contingenciaRegularizada
+              ? "Contingência Regularizada"
+              : "Contingência — Aguardando Regularização (48h úteis)"}
+          </StatusBadge>
+        )}
+        {detalhe.urgenciaKit && (
+          <StatusBadge tone={detalhe.urgenciaKitAutorizada ? "success" : "warning"} icon="bolt">
+            {detalhe.urgenciaKitAutorizada ? "Kit Urgência Autorizada" : "Kit Urgência (<24h)"}
+          </StatusBadge>
+        )}
         {detalhe.foraExpediente && (
           <StatusBadge tone="warning" icon="clock">
             Aberta fora do expediente
@@ -443,6 +674,47 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             <div>
               <div className={ui.formLabel}>Recebimento Confirmado</div>
               <div>{formatDateTimeBr(detalhe.confirmadoRecebimentoEm)}</div>
+            </div>
+          )}
+
+          {detalhe.dataProcedimento && (
+            <div>
+              <div className={ui.formLabel}>Data/Hora do Procedimento</div>
+              <div>{formatDateTimeBr(detalhe.dataProcedimento)}</div>
+            </div>
+          )}
+
+          {detalhe.prazoMontagem && (
+            <div>
+              <div className={ui.formLabel}>Prazo de Montagem do Kit</div>
+              <div>{formatDateTimeBr(detalhe.prazoMontagem)}</div>
+            </div>
+          )}
+
+          {detalhe.dataLimiteDevolucaoKit && (
+            <div>
+              <div className={ui.formLabel}>Prazo Limite de Devolução do Kit</div>
+              <div>{formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}</div>
+            </div>
+          )}
+
+          {detalhe.contingencia && (
+            <div className={ui.formGroupFull}>
+              <div className={ui.formLabel}>Regime de Contingência</div>
+              <div>
+                <strong>{detalhe.motivoContingencia || "Contingência"}:</strong>{" "}
+                {detalhe.justificativaContingencia}
+                {detalhe.prazoRegularizacaoContingencia && (
+                  <span> · Prazo regularização: {formatDateTimeBr(detalhe.prazoRegularizacaoContingencia)}</span>
+                )}
+                {detalhe.contingenciaRegularizada && (
+                  <span>
+                    {" "}
+                    · Regularizada em {formatDateTimeBr(detalhe.contingenciaRegularizadaEm)} (
+                    {detalhe.observacaoRegularizacao})
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
@@ -649,7 +921,29 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
+              {detalhe.categoria === "KIT_CIRURGICO" && (
+                <>
+                  {(detalhe.itens || []).some((i) => i.quantidadeReservadaAtiva > 0) && (
+                    <SfarButton
+                      variant="secondary"
+                      icon="rotateLeft"
+                      disabled={isSubmitting}
+                      onClick={handleLiberarReservasKit}
+                    >
+                      Liberar Reservas do Kit
+                    </SfarButton>
+                  )}
+                  <SfarButton
+                    variant="secondary"
+                    icon="lock"
+                    disabled={isSubmitting}
+                    onClick={handleReservarKit}
+                  >
+                    Reservar Itens no Estoque
+                  </SfarButton>
+                </>
+              )}
               <SfarButton
                 variant="primary"
                 icon="boxOpen"
@@ -662,6 +956,73 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
           </div>
         )}
       </div>
+
+      {/* Conferência de Devolução registrada */}
+      {(detalhe.conferenciasDevolucao || []).length > 0 && (
+        <div
+          style={{
+            backgroundColor: "#FFFFFF",
+            border: "1px solid var(--sfar-border)",
+            borderRadius: "var(--sfar-radius-md)",
+            padding: 20,
+            marginBottom: 20,
+            boxShadow: "var(--sfar-shadow-sm)",
+          }}
+        >
+          <h2 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 700 }}>
+            Conferência de Devolução
+          </h2>
+          <div className={ui.tableScroll}>
+            <table className={ui.table}>
+              <thead>
+                <tr>
+                  <th>Produto / Lote</th>
+                  <th>Destinação</th>
+                  <th>Qtd.</th>
+                  <th>Detalhes</th>
+                  <th>Prazo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detalhe.conferenciasDevolucao.map((c) => {
+                  const destMeta = DESTINACAO_ITEM_META[c.destinacao] || {
+                    label: c.destinacao,
+                    tone: "neutral",
+                  };
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <strong>{c.produtoNome}</strong>
+                        <div style={{ fontSize: 12, color: "var(--sfar-text-muted)" }}>
+                          Lote {c.numeroLote} · Val.: {formatDateBr(c.dataValidade)}
+                        </div>
+                      </td>
+                      <td>
+                        <StatusBadge tone={destMeta.tone}>{destMeta.label}</StatusBadge>
+                      </td>
+                      <td>
+                        <strong>{c.quantidade}</strong>
+                      </td>
+                      <td style={{ fontSize: 12.5 }}>
+                        {c.numeroReceituario && <div>Receituário: {c.numeroReceituario}</div>}
+                        {c.justificativa && <div>Justificativa: {c.justificativa}</div>}
+                        {c.reintegradoAoEstoque && (
+                          <div style={{ color: "var(--sfar-primary)" }}>Reintegrado ao lote</div>
+                        )}
+                      </td>
+                      <td>
+                        <StatusBadge tone={c.regularizadoNoPrazo ? "success" : "warning"}>
+                          {c.regularizadoNoPrazo ? "No prazo" : "Fora do prazo"}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Histórico / Timeline */}
       <div
@@ -895,6 +1256,126 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                 </SfarButton>
                 <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
                   {isSubmitting ? "Registrando..." : "Confirmar Entrega"}
+                </SfarButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Regularizar Contingência */}
+      {regularizarModal.open && (
+        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={ui.modalDialog}>
+            <div className={ui.modalHeader}>
+              <div className={ui.modalTitleWrap}>
+                <SfarIcon name="check" size={18} />
+                <h2 className={ui.modalTitle}>Regularizar Solicitação em Contingência</h2>
+              </div>
+              <button
+                type="button"
+                className={ui.modalCloseBtn}
+                disabled={isSubmitting}
+                onClick={() => setRegularizarModal({ open: false, observacao: "", erro: "" })}
+                aria-label="Fechar modal"
+              >
+                <SfarIcon name="close" size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleRegularizarContingencia}>
+              <div className={ui.modalBody}>
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="reg-obs">
+                    Registro / Justificativa de Regularização <span className={ui.requiredMark}>*</span>
+                  </label>
+                  <textarea
+                    id="reg-obs"
+                    rows={3}
+                    className={`${ui.formControl} ${ui.formTextarea}`}
+                    value={regularizarModal.observacao}
+                    onChange={(e) =>
+                      setRegularizarModal((p) => ({ ...p, observacao: e.target.value, erro: "" }))
+                    }
+                    placeholder="Informe número de prontuário, prescrição formalizada ou justificativa técnica..."
+                    disabled={isSubmitting}
+                  />
+                  {regularizarModal.erro && (
+                    <span className={ui.formErrorText}>{regularizarModal.erro}</span>
+                  )}
+                </div>
+              </div>
+              <div className={ui.modalFooter}>
+                <SfarButton
+                  variant="ghost"
+                  disabled={isSubmitting}
+                  onClick={() => setRegularizarModal({ open: false, observacao: "", erro: "" })}
+                >
+                  Voltar
+                </SfarButton>
+                <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
+                  {isSubmitting ? "Regularizando..." : "Confirmar Regularização"}
+                </SfarButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Prorrogar Devolução de Kit (+3 dias úteis) */}
+      {prorrogarDevolucaoModal.open && (
+        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={ui.modalDialog}>
+            <div className={ui.modalHeader}>
+              <div className={ui.modalTitleWrap}>
+                <SfarIcon name="calendarPlus" size={18} />
+                <h2 className={ui.modalTitle}>Prazo Excepcional de Devolução (+3 dias úteis)</h2>
+              </div>
+              <button
+                type="button"
+                className={ui.modalCloseBtn}
+                disabled={isSubmitting}
+                onClick={() => setProrrogarDevolucaoModal({ open: false, justificativa: "", erro: "" })}
+                aria-label="Fechar modal"
+              >
+                <SfarIcon name="close" size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleProrrogarDevolucaoKit}>
+              <div className={ui.modalBody}>
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="prorrog-dev-just">
+                    Justificativa <span className={ui.requiredMark}>*</span>
+                  </label>
+                  <textarea
+                    id="prorrog-dev-just"
+                    rows={3}
+                    className={`${ui.formControl} ${ui.formTextarea}`}
+                    value={prorrogarDevolucaoModal.justificativa}
+                    onChange={(e) =>
+                      setProrrogarDevolucaoModal((p) => ({
+                        ...p,
+                        justificativa: e.target.value,
+                        erro: "",
+                      }))
+                    }
+                    placeholder="Motivo para estender o prazo de devolução do kit cirúrgico..."
+                    disabled={isSubmitting}
+                  />
+                  {prorrogarDevolucaoModal.erro && (
+                    <span className={ui.formErrorText}>{prorrogarDevolucaoModal.erro}</span>
+                  )}
+                </div>
+              </div>
+              <div className={ui.modalFooter}>
+                <SfarButton
+                  variant="ghost"
+                  disabled={isSubmitting}
+                  onClick={() => setProrrogarDevolucaoModal({ open: false, justificativa: "", erro: "" })}
+                >
+                  Voltar
+                </SfarButton>
+                <SfarButton type="submit" variant="primary" icon="calendarPlus" disabled={isSubmitting}>
+                  {isSubmitting ? "Prorrogando..." : "Conceder +3 Dias Úteis"}
                 </SfarButton>
               </div>
             </form>

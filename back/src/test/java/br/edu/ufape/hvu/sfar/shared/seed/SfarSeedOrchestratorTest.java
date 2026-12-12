@@ -41,6 +41,8 @@ import br.edu.ufape.hvu.sfar.shared.domain.ExpedienteSfarPolicy;
 import br.edu.ufape.hvu.sfar.shared.domain.PrazoUtilCalculator;
 import br.edu.ufape.hvu.sfar.shared.integration.MedicoLookupPort;
 import br.edu.ufape.hvu.sfar.shared.integration.MedicoResumoSfar;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.ModeloKit;
+import br.edu.ufape.hvu.sfar.solicitacao.domain.ModeloKitRepository;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.Solicitacao;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.SolicitacaoRepository;
 import br.edu.ufape.hvu.sfar.solicitacao.seed.SolicitacaoSfarSeeder;
@@ -68,6 +70,9 @@ class SfarSeedOrchestratorTest {
 
     @Mock
     private SolicitacaoRepository solicitacaoRepository;
+
+    @Mock
+    private ModeloKitRepository modeloKitRepository;
 
     @Mock
     private MedicoLookupPort medicoLookupPort;
@@ -156,6 +161,16 @@ class SfarSeedOrchestratorTest {
             return s;
         });
 
+        Set<String> modelosSalvos = new HashSet<>();
+        when(modeloKitRepository.existsByNomeIgnoreCase(anyString()))
+                .thenAnswer(inv -> modelosSalvos.contains(inv.getArgument(0)));
+        when(modeloKitRepository.save(any(ModeloKit.class))).thenAnswer(inv -> {
+            ModeloKit m = inv.getArgument(0);
+            if (m.getId() == null) m.setId(seq.getAndIncrement());
+            modelosSalvos.add(m.getNome());
+            return m;
+        });
+
         SfarSeedOrchestrator orchestrator = new SfarSeedOrchestrator(List.of(
                 new FarmaceuticoSfarSeeder(farmaceuticoRepository),
                 new FornecedorSfarSeeder(fornecedorRepository),
@@ -169,6 +184,7 @@ class SfarSeedOrchestratorTest {
                         movimentacaoRepository),
                 new SolicitacaoSfarSeeder(
                         solicitacaoRepository,
+                        modeloKitRepository,
                         produtoRepository,
                         farmaceuticoRepository,
                         medicoLookupPort,
@@ -185,6 +201,7 @@ class SfarSeedOrchestratorTest {
         assertThat(notasSalvas).hasSize(2);
         assertThat(lotesSalvos).hasSize(6);
         assertThat(protocolosSalvos).hasSize(3);
+        assertThat(modelosSalvos).hasSize(1);
 
         verify(farmaceuticoRepository, times(1)).save(any(Farmaceutico.class));
         verify(fornecedorRepository, times(3)).save(any(Fornecedor.class));
@@ -193,5 +210,6 @@ class SfarSeedOrchestratorTest {
         verify(loteRepository, times(6)).save(any(Lote.class));
         verify(movimentacaoRepository, times(6)).save(any(MovimentacaoEstoque.class));
         verify(solicitacaoRepository, times(3)).save(any(Solicitacao.class));
+        verify(modeloKitRepository, times(1)).save(any(ModeloKit.class));
     }
 }
