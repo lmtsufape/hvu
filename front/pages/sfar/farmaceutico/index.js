@@ -6,7 +6,6 @@ import {
   PageHeader,
   SfarButton,
   KpiCard,
-  StatusBadge,
 } from "../../../src/sfar/shared/components/SfarUi";
 import { getMeuPerfilFarmaceutico } from "../../../src/sfar/farmaceutico/services/farmaceuticoService";
 import { listarProdutos } from "../../../src/sfar/produto/services/produtoService";
@@ -77,7 +76,6 @@ function DashboardFarmaceuticoContent() {
       icon: "clipboardList",
       tone: "purple",
       href: "/sfar/farmaceutico/solicitacoes",
-      status: "Ativo",
     },
     {
       title: "Registrar Contingência",
@@ -85,7 +83,6 @@ function DashboardFarmaceuticoContent() {
       icon: "warning",
       tone: "warning",
       href: "/sfar/farmaceutico/contingencia",
-      status: "Ativo",
     },
     {
       title: "Modelos de Kit Cirúrgico",
@@ -93,7 +90,6 @@ function DashboardFarmaceuticoContent() {
       icon: "kitMedical",
       tone: "purple",
       href: "/sfar/farmaceutico/modelos-kit",
-      status: "Ativo",
     },
     {
       title: "Notas Fiscais & Entrada",
@@ -101,7 +97,6 @@ function DashboardFarmaceuticoContent() {
       icon: "fileInvoice",
       tone: "primary",
       href: "/sfar/farmaceutico/notas-entrada",
-      status: "Ativo",
     },
     {
       title: "Análise de Estoque",
@@ -109,7 +104,6 @@ function DashboardFarmaceuticoContent() {
       icon: "boxes",
       tone: "warning",
       href: "/sfar/farmaceutico/estoque",
-      status: "Ativo",
     },
     {
       title: "Catálogo de Produtos",
@@ -117,7 +111,6 @@ function DashboardFarmaceuticoContent() {
       icon: "pills",
       tone: "primary",
       href: "/sfar/farmaceutico/produtos",
-      status: "Ativo",
     },
     {
       title: "Fornecedores",
@@ -125,7 +118,6 @@ function DashboardFarmaceuticoContent() {
       icon: "supplier",
       tone: "info",
       href: "/sfar/farmaceutico/fornecedores",
-      status: "Ativo",
     },
     {
       title: "Acesso Físico",
@@ -133,7 +125,6 @@ function DashboardFarmaceuticoContent() {
       icon: "shield",
       tone: "info",
       href: "/sfar/farmaceutico/acessos",
-      status: "Ativo",
     },
     {
       title: "Central de Notificações",
@@ -141,7 +132,6 @@ function DashboardFarmaceuticoContent() {
       icon: "bell",
       tone: "warning",
       href: "/sfar/farmaceutico/notificacoes",
-      status: "Ativo",
     },
     {
       title: "Relatórios Gerenciais",
@@ -149,7 +139,6 @@ function DashboardFarmaceuticoContent() {
       icon: "chart",
       tone: "info",
       href: "/sfar/farmaceutico/relatorios",
-      status: "Ativo",
     },
     {
       title: "Equipe Farmacêutica",
@@ -157,7 +146,6 @@ function DashboardFarmaceuticoContent() {
       icon: "doctor",
       tone: "purple",
       href: "/sfar/farmaceutico/equipe",
-      status: "Ativo",
     },
   ];
 
@@ -264,9 +252,6 @@ function DashboardFarmaceuticoContent() {
                 <span className={`${styles.actionIconWrap} ${iconToneClass(item.tone)}`}>
                   <SfarIcon name={item.icon} size={20} />
                 </span>
-                <StatusBadge tone="success" icon="circleCheck">
-                  {item.status}
-                </StatusBadge>
               </div>
               <div>
                 <h3 className={styles.actionCardTitle}>{item.title}</h3>
