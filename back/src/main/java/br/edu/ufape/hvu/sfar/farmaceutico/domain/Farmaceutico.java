@@ -23,10 +23,17 @@ public class Farmaceutico extends Usuario {
     @Column(name = "crf", nullable = false, unique = true, length = 30)
     private String crf;
 
+    @Column(name = "ativo", nullable = false)
+    private boolean ativo = true;
+
     public void atualizarDadosPerfil(String nome, String email, String telefone, String crfNormalizado) {
         setNome(nome);
         setEmail(email);
         setTelefone(telefone);
         this.crf = crfNormalizado;
+    }
+
+    public void alterarStatusAtivo(boolean ativo) {
+        this.ativo = ativo;
     }
 }

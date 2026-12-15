@@ -76,9 +76,20 @@ back/src/main/java/br/edu/ufape/hvu/sfar/
 │   ├── domain/                          # Entidade Farmaceutico + FarmaceuticoRepository
 │   ├── application/                     # FarmaceuticoService + FarmaceuticoMapper + FarmaceuticoBootstrapRunner
 │   ├── dto/                             # CriarFarmaceuticoRequest, AtualizarFarmaceuticoRequest,
-│   │                                    # FarmaceuticoResumoResponse, FarmaceuticoPerfilResponse
+│   │                                    # CompletarPrimeiroAcessoFarmaceuticoRequest, FarmaceuticoResumoResponse, FarmaceuticoPerfilResponse
 │   ├── api/                             # FarmaceuticoController (/api/v1/sfar/farmaceuticos)
 │   └── seed/                            # FarmaceuticoSfarSeeder
+│
+├── medico/                              # Sub-módulo SFAR: Gestão autônoma de médicos solicitantes [IMPLEMENTADO — FASE 5]
+│   ├── application/                     # MedicoSfarService (lista, cadastra médico via ACL/Keycloak, redefine senha; sem DELETE)
+│   ├── dto/                             # CriarMedicoSfarRequest, MedicoSfarResumoResponse
+│   └── api/                             # MedicoSfarController (/api/v1/sfar/medicos) e ContaSfarController (/api/v1/sfar/conta)
+│
+├── configuracao/                        # Sub-módulo SFAR: Parâmetros operacionais, feriados locais e rotinas sob demanda [IMPLEMENTADO — FASE 5]
+│   ├── domain/                          # ConfiguracaoSfar (singleton), FeriadoSfar e repositórios
+│   ├── application/                     # ConfiguracaoSfarService, ConfiguracaoSfarMapper e RotinasSfarService
+│   ├── dto/                             # ConfiguracaoSfarResponse, ExpedienteResumoResponse, AtualizarConfiguracaoSfarRequest, FeriadoSfarResponse, CriarFeriadoSfarRequest, ExecucaoRotinasResponse
+│   └── api/                             # ConfiguracaoSfarController (/api/v1/sfar/configuracoes)
 │
 ├── fornecedor/                          # Agregado: Fornecedor [MIGRADO P/ DDD — PR #1018 + V38]
 │   ├── domain/                          # Fornecedor (@Table("fornecedor")) + FornecedorRepository
@@ -154,7 +165,9 @@ front/
 ├── pages/sfar/                          # Rotas finas Next.js (Pages Router) — apenas layout + props
 │   ├── farmaceutico/
 │   │   ├── index.js                     # Dashboard do farmacêutico (KPIs + atalhos)
-│   │   ├── equipe/index.js              # Gestão da equipe farmacêutica (SFAR-72)
+│   │   ├── equipe/index.js              # Gestão da equipe farmacêutica (SFAR-72 + ativar/inativar + redefinir senha na Fase 5)
+│   │   ├── medicos/index.js             # Cadastro e listagem autônoma de médicos solicitantes (Fase 5)
+│   │   ├── configuracoes/index.js       # Feriados locais, expediente/prazos editáveis e execução manual de rotinas (Fase 5)
 │   │   ├── fornecedores/index.js        # CRUD de fornecedores
 │   │   ├── produtos/index.js            # Cadastro/edição de produtos e entrada avulsa
 │   │   ├── notas-entrada/index.js       # Listagem de notas fiscais + visualizador de PDF
@@ -247,11 +260,11 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 
 ---
 
-## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V43` aplicadas; próximas `V44+`)
+## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V44` aplicadas; próximas `V45+`)
 
 > **Regra obrigatória:** O Hibernate opera com `ddl-auto: validate`. **A cada criação ou alteração em qualquer `@Entity` / model, uma nova migration Flyway incremental (`V{n+1}__descricao_snake_case.sql`) DEVE ser criada na mesma entrega.** Nunca altere uma migration já aplicada em ambiente compartilhado/produção.
 
-### Migrations SFAR Aplicadas (`V35`–`V43` — Imutáveis)
+### Migrations SFAR Aplicadas (`V35`–`V44` — Imutáveis)
 - **`V35__criar_tabela_produto.sql`:** cria tabela `produto` (`id`, `codigo` UNIQUE, `nome`, `descricao`, `categoria VARCHAR(255)`, `unidade_medida VARCHAR(255)`, `valor_unitario DOUBLE PRECISION CHECK >= 0`, `documento_registro`).
 - **`V36__adicionar_ativo_em_produto.sql`:** adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `produto`.
 - **`V37__criar_tabela_fornecedor.sql`:** cria tabela `fornecedor` (`id`, `nome`, `cnpj VARCHAR(14)` UNIQUE, `contato`, `email`, `ativo BOOLEAN NOT NULL DEFAULT TRUE`).
@@ -261,7 +274,8 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 - **`V41__criar_modulo_sfar_especiais_e_devolucoes.sql`:** adiciona colunas de contingência, kits e devolução em `sfar_solicitacao` e cria `sfar_reserva_kit_item`, `sfar_modelo_kit`, `sfar_modelo_kit_item`, `sfar_devolucao_item_medico`, `sfar_conferencia_devolucao_item` e 6 índices compostos.
 - **`V42__criar_modulo_sfar_notificacoes.sql`:** cria `sfar_notificacao` e 2 índices compostos (`idx_sfar_notif_dest_lida_data`, `idx_sfar_notif_dedup`).
 - **`V43__adicionar_setor_em_sfar_solicitacao.sql`:** adiciona coluna `setor VARCHAR(120)` + índice `idx_sfar_sol_setor` em `sfar_solicitacao` (sem alterar a entidade legada `Medico`).
-- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V44__...`, sempre sincronizado com os models.
+- **`V44__criar_autonomia_operacional_sfar.sql` *(aplicada — Fase 5)*:** cria tabela singleton `sfar_configuracao` (já populada com os padrões vigentes via `INSERT ... ON CONFLICT DO NOTHING`), cria tabela `sfar_feriado` (feriados locais/estaduais e recessos UFAPE com suporte a recorrência anual) e adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `farmaceutico` para ativação/inativação sincronizada com o Keycloak.
+- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V45__...`, sempre sincronizado com os models.
 
 ---
 
@@ -483,13 +497,16 @@ Em vez de jogar 6–7 cards da farmácia diretamente na tela inicial do médico 
 
 ## 9. Plano de Execução em Fases (Passo a Passo)
 
-### Estado Atual — Módulo SFAR 100% Concluído (`[EP01]`–`[EP10]`)
+### Estado Atual — `[EP01]`–`[EP10]` + Fase 5 (Autonomia Operacional) 100% Concluídos
 - **PR `#1017` (`fix/auditoria-hvu`, merge `ca48ea80`):** consolidou a auditoria pré-merge, correções de fichas/prontuário/vagas/layout/assinatura eletrônica e o plano SFAR.
 - **PR `#1018` (`feature/catalogo-produto`, merge `421c0186`):** entregou o CRUD inicial de `Produto` e `Fornecedor` com migrations `V35`–`V37`.
 - **PRs `#1040`–`#1046` (`[EP01]`–`[EP10]` 100% concluídos e auditados):**
   - Migrations **`V38`–`V42`** aplicadas e validadas sob `ddl-auto: validate`.
   - Arquitetura DDD isolada em `br.edu.ufape.hvu.sfar/{shared,farmaceutico,fornecedor,produto,estoque,solicitacao,notificacao,relatorio}`, zero `ModelMapper`, zero acoplamento na `Facade.java`, desvinculação total de `SECRETARIO`, bootstrap opcional em produção (`SFAR_BOOTSTRAP_FARMACEUTICO_*`) e 6 seeders determinísticos idempotentes (`SfarSeedOrchestrator`).
   - Design System SFAR (`sfarTokens.css`, `SfarIcon`, `SfarLayout`, `AppSidebar`, `SfarUi`, `NotificacaoDropdown`, `PdfViewerModal`) com todas as 23 páginas Next.js sob `front/pages/sfar/` e relatórios `recharts` + PDF/Excel/impressão.
+- **PRs `#1047`–`#1049` (Evoluções pós-auditoria na `develop`):**
+  - **`V43`** adicionando campo `setor` em `sfar_solicitacao`, abertura de contingência iniciada pelo farmacêutico selecionando o médico solicitante, limpeza visual dos cards do dashboard e **Primeiro Acesso Autenticado pelo Keycloak** (`POST /api/v1/sfar/farmaceuticos/primeiro-acesso` + `PrimeiroAcessoFarmaceuticoCard`) permitindo provisionar o 1º farmacêutico em homologação/produção sem acesso a secrets de deploy.
+- **Fase 5 — Autonomia Operacional da Farmácia (Concluída):** migration **`V44`** + gestão autônoma de médicos (`/sfar/farmaceutico/medicos`), ativação/inativação de farmacêuticos e redefinição direta de senhas sem depender de SMTP (`Equipe SFAR`, `Médicos` e *"Alterar senha"*), feriados locais/recessos, parâmetros operacionais editáveis na tela e execução manual sob demanda de rotinas (`/sfar/farmaceutico/configuracoes`), validados com **140/140** testes backend (Testcontainers), **36/36** testes frontend e `npm run build`.
 
 ---
 
@@ -678,3 +695,119 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
 - [x] **Documentação Técnica (`README.md`):** atualizar o [README.md](file:///home/luishenrique/workspace/work/lmts/hvu/README.md) na raiz com tudo que foi incluído no módulo SFAR (arquitetura DDD isolada, novos endpoints `/api/v1/sfar/*`, perfil/usuário `farmaceutico` no Keycloak, migrations `V35`–`V42`, seeders `sfar.seed.enabled`, armazenamento de PDF de NF, notificações e relatórios).
 - [x] **Validação de build:** `cd back && ./mvnw test` e `cd front && npm run build` com exit code `0`.
 - [x] **Auditoria final de qualidade:** zero emojis na UI, zero citações legais na UI, zero vazamento de entidades, zero `ModelMapper` no pacote `sfar`, zero N+1 e 100% de paridade entre models e migrations Flyway.
+
+---
+
+### Fase 5 — Autonomia Operacional da Farmácia (100% pela Interface) [Concluída]
+
+> **Objetivo:** eliminar qualquer dependência cotidiana de acesso ao servidor de produção, variáveis de ambiente (`.env`), terminal, console manual do Keycloak ou atuação do perfil `secretario` para manter a farmácia operando continuamente. Todas as 5 entregas seguem rigorosamente a arquitetura DDD isolada (`br.edu.ufape.hvu.sfar.*`, zero `ModelMapper`, zero alterações na `Facade.java`, DTOs `record` mínimos, Design System SFAR com fundo `#FFFFFF`, zero emojis e zero citações legais/artigos).
+
+#### 5.0 Banco de Dados — Migration `V44__criar_autonomia_operacional_sfar.sql`
+- [x] Criar `back/src/main/resources/db/migration/V44__criar_autonomia_operacional_sfar.sql` 100% retrocompatível (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CHECK` constraints e valores padrão seguros sob `ddl-auto: validate`):
+  - **Evolução em `farmaceutico`:**
+    - `ativo BOOLEAN NOT NULL DEFAULT TRUE` (controle de ativação/inativação lógica sincronizado com `enabled` no Keycloak).
+  - **Tabela singleton `sfar_configuracao`:**
+    - `id SMALLINT PRIMARY KEY CHECK (id = 1)`
+    - `inicio_manha TIME NOT NULL DEFAULT '07:30:00'`
+    - `fim_manha TIME NOT NULL DEFAULT '12:00:00'`
+    - `inicio_tarde TIME NOT NULL DEFAULT '13:00:00'`
+    - `fim_tarde TIME NOT NULL DEFAULT '16:30:00'`
+    - `janela_kit_inicio TIME NOT NULL DEFAULT '08:30:00'`
+    - `janela_kit_fim TIME NOT NULL DEFAULT '15:00:00'`
+    - `dias_uteis_retirada INTEGER NOT NULL DEFAULT 4 CHECK (dias_uteis_retirada BETWEEN 1 AND 30)`
+    - `dias_uteis_prorrogacao_retirada INTEGER NOT NULL DEFAULT 4 CHECK (dias_uteis_prorrogacao_retirada BETWEEN 1 AND 30)`
+    - `horas_uteis_contingencia INTEGER NOT NULL DEFAULT 48 CHECK (horas_uteis_contingencia BETWEEN 12 AND 240)`
+    - `horas_antecedencia_kit INTEGER NOT NULL DEFAULT 24 CHECK (horas_antecedencia_kit BETWEEN 1 AND 168)`
+    - `dias_uteis_devolucao_kit INTEGER NOT NULL DEFAULT 3 CHECK (dias_uteis_devolucao_kit BETWEEN 1 AND 30)`
+    - `dias_alerta_vencimento INTEGER NOT NULL DEFAULT 60 CHECK (dias_alerta_vencimento BETWEEN 7 AND 365)`
+    - `dias_item_ocioso INTEGER NOT NULL DEFAULT 90 CHECK (dias_item_ocioso BETWEEN 15 AND 730)`
+    - `atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP`
+    - `atualizado_por_id BIGINT REFERENCES farmaceutico(id)`
+    - Pré-popular o registro singleton com `INSERT INTO sfar_configuracao (id) VALUES (1) ON CONFLICT (id) DO NOTHING;`.
+  - **Tabela `sfar_feriado`:**
+    - `id BIGSERIAL PRIMARY KEY`
+    - `data DATE NOT NULL`
+    - `descricao VARCHAR(160) NOT NULL`
+    - `recorrente_anual BOOLEAN NOT NULL DEFAULT FALSE`
+    - `criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP`
+    - `criado_por_id BIGINT REFERENCES farmaceutico(id)`
+    - `CONSTRAINT uq_sfar_feriado_data UNIQUE (data)` + índice `idx_sfar_feriado_data (data)`.
+
+#### 5.1 Cadastro e Listagem Autônoma de Médicos pela SFAR (`/sfar/farmaceutico/medicos`)
+- [x] **Backend (`sfar/medico/` + `KeycloakFarmaciaPort`):**
+  - Estender `KeycloakFarmaciaPort` com provisionamento de usuário na role `medico` (`criarUsuarioComRole(username, email, senha, "medico")`), mantendo rollback compensatório caso a persistência no banco falhe.
+  - Criar `MedicoSfarService` e `MedicoSfarController` (`/api/v1/sfar/medicos`), **exclusivos `@PreAuthorize("hasRole('FARMACEUTICO')")`**:
+    - `GET /api/v1/sfar/medicos?termo=`: lista todos os médicos ativos do HVU (tanto os criados pelo `secretario` quanto pela SFAR) em DTO plano `MedicoSfarResumoResponse(id, nome, email, cpf, telefone, crmv)` sem N+1.
+    - `POST /api/v1/sfar/medicos`: recebe `CriarMedicoSfarRequest(nome, email, cpf, telefone, crmv, senha)` com `@JsonIgnoreProperties(ignoreUnknown = false)` e validações Jakarta em PT-BR; valida duplicidade de CPF, e-mail e CRMV (retornando `409 Conflict` se já existir no sistema); cria conta no Keycloak com role `medico` e persiste `Medico` (sem exigir `especialidade`/`instituicao` e sem alterar a entidade legada `Medico.java`).
+    - **Regra de proteção do histórico clínico:** **NÃO** expor `DELETE` para médicos pela SFAR (nem permitir alterar especialidades/instituições clínicas do HVU).
+- [x] **Frontend (`front/src/sfar/medico/` + `front/pages/sfar/farmaceutico/medicos/index.js`):**
+  - Service `medicoSfarService.js`, utils `medicoSfarUtils.js` (máscaras de CPF/telefone, validação e builders) + testes unitários `medicoSfarUtils.test.js`.
+  - Componentes `MedicosSfarManager.js` (`PageHeader`, `KpiCard`, `FilterBar`, `DataTable`, `EmptyState`) e `MedicoSfarFormModal.js` (com `isSubmitting`).
+  - Rota `/sfar/farmaceutico/medicos` protegida por `<SfarLayout allowedRoles={["farmaceutico"]} navRole="farmaceutico">`.
+  - Adicionar item **Médicos** na `AppSidebar` (somente perfil `farmaceutico`) e card no Dashboard `/sfar/farmaceutico`.
+
+#### 5.2 Gestão de Contas e Redefinição Direta de Senha (`Equipe SFAR`, `Médicos` e *"Alterar minha senha"*)
+- [x] **Backend (`KeycloakFarmaciaPort` + `sfar/farmaceutico/` + `sfar/medico/`):**
+  - Estender `KeycloakFarmaciaPort` usando a Admin API do Keycloak (sem depender de SMTP/e-mail configurado em produção):
+    - `alterarStatusUsuario(String userId, boolean enabled)` — habilita/desabilita o login do usuário no Keycloak.
+    - `redefinirSenhaUsuario(String userId, String novaSenha)` — define nova senha (`temporary = false`) diretamente no Keycloak.
+    - `validarSenhaAtual(String emailOuUsername, String senhaAtual)` — valida a credencial atual no Keycloak antes de permitir troca da própria senha.
+  - Endpoints de gestão administrativa (`@PreAuthorize("hasRole('FARMACEUTICO')")`):
+    - `PATCH /api/v1/sfar/farmaceuticos/{id}/ativo` (`AlterarStatusFarmaceuticoRequest(boolean ativo)`): atualiza `ativo` no banco e `enabled` no Keycloak; **bloqueia autoinativação** (`id` do farmacêutico logado) e **impede inativar o último farmacêutico ativo** (`400 BusinessException`).
+    - `POST /api/v1/sfar/farmaceuticos/{id}/redefinir-senha` (`RedefinirSenhaRequest(String novaSenha)`): redefine senha de outro farmacêutico (mínimo 8 caracteres).
+    - `POST /api/v1/sfar/medicos/{id}/redefinir-senha` (`RedefinirSenhaRequest(String novaSenha)`): redefine senha de um médico solicitante diretamente.
+  - Endpoint de autoatendimento (`ContaSfarController`, `@PreAuthorize("hasAnyRole('FARMACEUTICO', 'MEDICO')")`):
+    - `POST /api/v1/sfar/conta/alterar-senha` (`AlterarPropriaSenhaRequest(String senhaAtual, String novaSenha)`): valida `senhaAtual` no Keycloak, exige `novaSenha` >= 8 caracteres e diferente da atual, e atualiza a credencial do usuário autenticado (`Jwt.getSubject()`).
+- [x] **Frontend:**
+  - Atualizar `FarmaceuticosManager.js` (`/sfar/farmaceutico/equipe`): exibir `StatusBadge` (`Ativo`/`Inativo`), botão **Ativar / Inativar** (com `ConfirmModal`, desabilitado na própria linha do usuário logado) e botão **Redefinir senha** abrindo `RedefinirSenhaModal.js` reutilizável.
+  - Em `MedicosSfarManager.js` (`/sfar/farmaceutico/medicos`): adicionar ação **Redefinir senha** reutilizando `RedefinirSenhaModal.js`.
+  - Criar `AlterarMinhaSenhaModal.js` acessível pela barra/cabeçalho da SFAR ou tela de perfil/configurações para farmacêutico e médico trocarem a própria senha sem depender de SMTP.
+
+#### 5.3 Feriados Locais e Recessos na Interface (`/sfar/farmaceutico/configuracoes`)
+- [x] **Backend (`sfar/configuracao/` + `ExpedienteSfarPolicy`):**
+  - Criar entidade `FeriadoSfar`, `FeriadoSfarRepository` e endpoints em `ConfiguracaoSfarController` (`/api/v1/sfar/configuracoes/feriados`, `@PreAuthorize("hasRole('FARMACEUTICO')")`):
+    - `GET /api/v1/sfar/configuracoes/feriados?ano=`: retorna feriados locais/recessos cadastrados pela farmácia + lista informativa (`somenteLeitura: true`) dos feriados nacionais automáticos do ano consultado.
+    - `POST /api/v1/sfar/configuracoes/feriados` (`CriarFeriadoSfarRequest(LocalDate data, String descricao, boolean recorrenteAnual)`): valida unicidade da data e persiste.
+    - `DELETE /api/v1/sfar/configuracoes/feriados/{id}`: remove feriado local/recesso cadastrado (nunca permite remover feriados nacionais automáticos).
+  - Atualizar `ExpedienteSfarPolicy` para consultar os feriados persistidos em `sfar_feriado` (tratando tanto datas pontuais quanto `recorrenteAnual = true` por `MonthDay`) somados aos feriados nacionais automáticos e ao fallback opcional de propriedade, refletindo imediatamente nos cálculos de dias úteis sem reiniciar a aplicação.
+- [x] **Frontend (`front/src/sfar/configuracao/`):**
+  - Aba/seção **Feriados e Recessos** dentro de `/sfar/farmaceutico/configuracoes`: formulário rápido para incluir data, descrição e checkbox *"Repete todos os anos"* (ex.: feriado municipal / estadual), tabela listando feriados locais com botão remover (`ConfirmModal`) e seção recolhível/informativa mostrando os feriados nacionais calculados automaticamente no ano.
+
+#### 5.4 Configurações Operacionais Editáveis na Interface (`/sfar/farmaceutico/configuracoes`)
+- [x] **Backend (`sfar/configuracao/` + integração de domínio):**
+  - Criar entidade `ConfiguracaoSfar` (singleton `id = 1`), `ConfiguracaoSfarRepository`, `ConfiguracaoSfarMapper` e `ConfiguracaoSfarService` (com fallback seguro para defaults em memória caso ainda não haja registro em contexto de teste unitário).
+  - Endpoints em `ConfiguracaoSfarController`:
+    - `GET /api/v1/sfar/configuracoes` (`@PreAuthorize("hasRole('FARMACEUTICO')")`): retorna todos os parâmetros operacionais vigentes e metadados de última atualização.
+    - `GET /api/v1/sfar/configuracoes/expediente` (`@PreAuthorize("hasAnyRole('FARMACEUTICO', 'MEDICO')")`): DTO mínimo somente leitura com horários de expediente e prazos para exibir avisos atualizados nas telas do médico sem hardcode.
+    - `PUT /api/v1/sfar/configuracoes` (`@PreAuthorize("hasRole('FARMACEUTICO')")`, `AtualizarConfiguracaoSfarRequest`): valida invariantes (`inicioManha < fimManha < inicioTarde < fimTarde`, `janelaKitInicio < janelaKitFim` dentro do expediente, limites de prazos e alertas dentro das faixas da `V44`) e persiste com `atualizadoPor` e `atualizadoEm`.
+    - `POST /api/v1/sfar/configuracoes/restaurar-padroes` (`@PreAuthorize("hasRole('FARMACEUTICO')")`): restaura todos os parâmetros aos valores iniciais padrão.
+  - Conectar os serviços de domínio à `ConfiguracaoSfar` ativa:
+    - `ExpedienteSfarPolicy`: usa `inicioManha`, `fimManha`, `inicioTarde`, `fimTarde`, `janelaKitInicio`, `janelaKitFim`.
+    - `PrazoUtilCalculator`: usa `diasUteisRetirada`, `diasUteisProrrogacaoRetirada`, `horasUteisContingencia`, `horasAntecedenciaKit`, `diasUteisDevolucaoKit`.
+    - `EstoqueService` / `EstoqueScheduler`: usa `diasAlertaVencimento` (KPI *"Vencendo em até X dias"* e alertas `LOTE_VENCIMENTO`) e `diasItemOcioso` (aba Ociosos).
+- [x] **Frontend (`front/src/sfar/configuracao/` + `front/pages/sfar/farmaceutico/configuracoes/index.js`):**
+  - Tela `/sfar/farmaceutico/configuracoes` (item **Configurações** na `AppSidebar` e card no Dashboard `/sfar/farmaceutico`) organizada em abas limpas:
+    1. **Expediente e Prazos** (horários de funcionamento, janela de kit, prazos de retirada/prorrogação/contingência/antecedência/devolução, dias de alerta de validade e ociosidade + botão *"Restaurar padrões"* com `ConfirmModal`).
+    2. **Feriados e Recessos** (Entrega 5.3).
+    3. **Alertas e Rotinas** (Entrega 5.5).
+  - Atualizar avisos de expediente/prazos nas telas do médico e KPI de validade no estoque para refletirem dinamicamente os valores configurados (com fallback para os padrões atuais).
+
+#### 5.5 Execução Manual de Alertas e Prazos na Interface
+- [x] **Backend (`ConfiguracaoSfarController` / `ConfiguracaoSfarService`):**
+  - Expor `POST /api/v1/sfar/configuracoes/executar-rotinas` (`@PreAuthorize("hasRole('FARMACEUTICO')")`) executando em ordem os mesmos métodos idempotentes de `EstoqueScheduler` (vencimento de lotes, alertas de validade e estoque baixo) e `SolicitacaoScheduler` (cancelamento de solicitações vencidas não retiradas, notificações de kits em atraso e contingências vencidas).
+  - Retornar `ExecucaoRotinasResponse(lotesMarcadosVencidos, alertasValidadeGerados, alertasEstoqueBaixoGerados, solicitacoesExpiradas, kitsAtrasadosNotificados, contingenciasVencidasNotificadas, executadoEm)` para transparência imediata ao farmacêutico.
+- [x] **Frontend:**
+  - Card **Atualização Sob Demanda** na aba **Alertas e Rotinas** de `/sfar/farmaceutico/configuracoes` (e atalho discreto no Dashboard `/sfar/farmaceutico`) com botão *"Atualizar vencimentos, alertas e prazos agora"* (`isSubmitting`) exibindo os contadores processados e a data/hora da execução.
+
+#### 5.6 Validação, Testes e Critérios de Aceite da Fase 5
+- [x] **Testes unitários (Backend + Frontend):**
+  - `ConfiguracaoSfarDomainTest`: validação de faixas de horário, prazos inválidos e feriados pontuais × recorrentes anuais em `ExpedienteSfarPolicy` e `PrazoUtilCalculator`.
+  - `medicoSfarUtils.test.js` e `configuracaoUtils.test.js` executados via `node --test`.
+- [x] **Testes de integração (Testcontainers `postgres:16.0`):**
+  - `FlywayIntegrationTest`: validar `>= 44` migrations aplicadas (`sfar_configuracao`, `sfar_feriado`, `farmaceutico.ativo`) sob `ddl-auto: validate`.
+  - `MedicoSfarIntegrationTest`: listagem unificada, criação com rollback compensatório em erro no Keycloak, duplicidade `409`, ausência de `DELETE`, redefinição de senha e matriz `403` para todos os perfis não-farmacêutico.
+  - `FarmaceuticoIntegrationTest`: ativação/inativação sincronizada com Keycloak, bloqueio de autoinativação e bloqueio de inativar o último farmacêutico ativo, redefinição direta de senha e troca da própria senha (`POST /api/v1/sfar/conta/alterar-senha`).
+  - `ConfiguracaoSfarIntegrationTest`: leitura/edição/restauração de parâmetros refletindo imediatamente no cálculo de prazos e expediente, CRUD de feriados locais + cálculo de dias úteis pulando feriado recém-cadastrado, execução manual idempotente de rotinas e matriz `403`.
+- [x] **Qualidade e entrega:**
+  - `cd back && sh ./mvnw test`, `node --test` (todos os utilitários SFAR) e `cd front && npm run build` com exit code `0`.
+  - Atualizar `README.md` e `AGENTS.md` com os novos endpoints, telas e `V44`, sem nunca incluir `application.yml`/`.env` em commit.

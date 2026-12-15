@@ -48,7 +48,7 @@ class FlywayIntegrationTest {
         assertThat(migracoesAplicadas)
                 .as("Quantidade de migrações Flyway aplicadas com sucesso")
                 .isNotNull()
-                .isGreaterThanOrEqualTo(43);
+                .isGreaterThanOrEqualTo(44);
     }
 
     @Test
@@ -146,6 +146,32 @@ class FlywayIntegrationTest {
                 """,
                 Integer.class);
         assertThat(colunaSetorSolicitacao).isEqualTo(1);
+
+        Integer colunaAtivoFarmaceutico = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'farmaceutico'
+                  AND column_name = 'ativo'
+                """,
+                Integer.class);
+        assertThat(colunaAtivoFarmaceutico).isEqualTo(1);
+
+        Integer tabelasAutonomia = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name IN ('sfar_configuracao', 'sfar_feriado')
+                """,
+                Integer.class);
+        assertThat(tabelasAutonomia).isEqualTo(2);
+
+        Integer singletonConfig = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sfar_configuracao WHERE id = 1",
+                Integer.class);
+        assertThat(singletonConfig).isEqualTo(1);
     }
 
     @Test

@@ -8,6 +8,7 @@ import java.time.MonthDay;
 import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +43,7 @@ public class ExpedienteSfarPolicy {
     );
 
     private final Set<LocalDate> feriadosExtras;
+    private SfarParametrosProvider parametrosProvider = SfarParametrosProvider.padrao();
 
     public ExpedienteSfarPolicy() {
         this("");
@@ -49,7 +51,15 @@ public class ExpedienteSfarPolicy {
 
     @Autowired
     public ExpedienteSfarPolicy(
-            @Value("${sfar.calendario.feriados:}") String feriadosConfigurados) {
+            @Value("${sfar.calendario.feriados:}") String feriadosConfigurados,
+            @Autowired(required = false) SfarParametrosProvider parametrosProvider) {
+        this.feriadosExtras = parseFeriados(feriadosConfigurados);
+        if (parametrosProvider != null) {
+            this.parametrosProvider = parametrosProvider;
+        }
+    }
+
+    public ExpedienteSfarPolicy(String feriadosConfigurados) {
         this.feriadosExtras = parseFeriados(feriadosConfigurados);
     }
 
@@ -59,6 +69,19 @@ public class ExpedienteSfarPolicy {
                 : Set.copyOf(feriadosExtras);
     }
 
+    public ExpedienteSfarPolicy(Set<LocalDate> feriadosExtras, SfarParametrosProvider parametrosProvider) {
+        this.feriadosExtras = feriadosExtras == null
+                ? Collections.emptySet()
+                : Set.copyOf(feriadosExtras);
+        if (parametrosProvider != null) {
+            this.parametrosProvider = parametrosProvider;
+        }
+    }
+
+    public SfarParametrosSnapshot obterParametros() {
+        return parametrosProvider != null ? parametrosProvider.obterParametros() : SfarParametrosSnapshot.padrao();
+    }
+
     public boolean isFeriado(LocalDate data) {
         if (FERIADOS_FIXOS_BR.contains(MonthDay.from(data))) {
             return true;
@@ -66,11 +89,33 @@ public class ExpedienteSfarPolicy {
         if (feriadosExtras.contains(data)) {
             return true;
         }
+        if (parametrosProvider != null && parametrosProvider.isFeriadoLocal(data)) {
+            return true;
+        }
         LocalDate pascoa = calcularDomingoPascoa(data.getYear());
         return data.equals(pascoa.minusDays(48)) // Segunda de Carnaval
                 || data.equals(pascoa.minusDays(47)) // Terça de Carnaval
                 || data.equals(pascoa.minusDays(2))  // Sexta-feira Santa
                 || data.equals(pascoa.plusDays(60)); // Corpus Christi
+    }
+
+    public static List<FeriadoNacionalInfo> listarFeriadosNacionais(int ano) {
+        LocalDate pascoa = calcularDomingoPascoa(ano);
+        return List.of(
+                new FeriadoNacionalInfo(LocalDate.of(ano, 1, 1), "Confraternização Universal", true),
+                new FeriadoNacionalInfo(pascoa.minusDays(48), "Carnaval (Segunda-feira)", false),
+                new FeriadoNacionalInfo(pascoa.minusDays(47), "Carnaval (Terça-feira)", false),
+                new FeriadoNacionalInfo(pascoa.minusDays(2), "Sexta-feira Santa", false),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 4, 21), "Tiradentes", true),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 5, 1), "Dia do Trabalho", true),
+                new FeriadoNacionalInfo(pascoa.plusDays(60), "Corpus Christi", false),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 9, 7), "Independência do Brasil", true),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 10, 12), "Nossa Senhora Aparecida", true),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 11, 2), "Finados", true),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 11, 15), "Proclamação da República", true),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 11, 20), "Dia Nacional de Zumbi e da Consciência Negra", true),
+                new FeriadoNacionalInfo(LocalDate.of(ano, 12, 25), "Natal", true)
+        );
     }
 
     public boolean isDiaUtil(LocalDate data) {
@@ -85,9 +130,10 @@ public class ExpedienteSfarPolicy {
         if (!isDiaUtil(dataHora.toLocalDate())) {
             return false;
         }
+        SfarParametrosSnapshot p = obterParametros();
         LocalTime hora = dataHora.toLocalTime();
-        boolean turnoManha = !hora.isBefore(INICIO_MANHA) && !hora.isAfter(FIM_MANHA);
-        boolean turnoTarde = !hora.isBefore(INICIO_TARDE) && !hora.isAfter(FIM_TARDE);
+        boolean turnoManha = !hora.isBefore(p.inicioManha()) && !hora.isAfter(p.fimManha());
+        boolean turnoTarde = !hora.isBefore(p.inicioTarde()) && !hora.isAfter(p.fimTarde());
         return turnoManha || turnoTarde;
     }
 
@@ -95,8 +141,9 @@ public class ExpedienteSfarPolicy {
         if (!estaNoExpediente(dataHora)) {
             return false;
         }
+        SfarParametrosSnapshot p = obterParametros();
         LocalTime hora = dataHora.toLocalTime();
-        return !hora.isBefore(JANELA_KIT_INICIO) && !hora.isAfter(JANELA_KIT_FIM);
+        return !hora.isBefore(p.janelaKitInicio()) && !hora.isAfter(p.janelaKitFim());
     }
 
     public LocalDate proximoDiaUtil(LocalDate data) {
@@ -111,18 +158,19 @@ public class ExpedienteSfarPolicy {
         if (estaNoExpediente(dataHora)) {
             return dataHora;
         }
+        SfarParametrosSnapshot p = obterParametros();
         LocalDate data = dataHora.toLocalDate();
         LocalTime hora = dataHora.toLocalTime();
 
         if (isDiaUtil(data)) {
-            if (hora.isBefore(INICIO_MANHA)) {
-                return LocalDateTime.of(data, INICIO_MANHA);
+            if (hora.isBefore(p.inicioManha())) {
+                return LocalDateTime.of(data, p.inicioManha());
             }
-            if (hora.isAfter(FIM_MANHA) && hora.isBefore(INICIO_TARDE)) {
-                return LocalDateTime.of(data, INICIO_TARDE);
+            if (hora.isAfter(p.fimManha()) && hora.isBefore(p.inicioTarde())) {
+                return LocalDateTime.of(data, p.inicioTarde());
             }
         }
-        return LocalDateTime.of(proximoDiaUtil(data), INICIO_MANHA);
+        return LocalDateTime.of(proximoDiaUtil(data), p.inicioManha());
     }
 
     /**

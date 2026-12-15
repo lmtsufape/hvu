@@ -1,6 +1,8 @@
 package br.edu.ufape.hvu.sfar.farmaceutico;
 
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,9 +32,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.AlterarStatusFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.AtualizarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CompletarPrimeiroAcessoFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.shared.dto.AlterarPropriaSenhaRequest;
+import br.edu.ufape.hvu.sfar.shared.dto.RedefinirSenhaRequest;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
 
 @ActiveProfiles("test")
@@ -269,5 +275,97 @@ class FarmaceuticoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void deveGerenciarStatusERedefinirSenhasBloqueandoAutoinativacao() throws Exception {
+        Farmaceutico farma1 = new Farmaceutico();
+        farma1.setNome("Dra. Helena");
+        farma1.setEmail("helena@hvu.edu.br");
+        farma1.setCpf("111.111.111-11");
+        farma1.setCrf("CRF-PE 11111");
+        farma1.setUserId("sub-helena");
+        farma1.setDeleted(false);
+        farma1.setAtivo(true);
+        farma1 = farmaceuticoRepository.save(farma1);
+
+        Farmaceutico farma2 = new Farmaceutico();
+        farma2.setNome("Dr. Ricardo");
+        farma2.setEmail("ricardo@hvu.edu.br");
+        farma2.setCpf("222.222.222-22");
+        farma2.setCrf("CRF-PE 22222");
+        farma2.setUserId("sub-ricardo");
+        farma2.setDeleted(false);
+        farma2.setAtivo(true);
+        farma2 = farmaceuticoRepository.save(farma2);
+
+        var jwtHelena = jwt().jwt(j -> j.subject("sub-helena").claim("email", "helena@hvu.edu.br"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
+
+        // Bloqueia autoinativação
+        mockMvc.perform(patch("/api/v1/sfar/farmaceuticos/{id}/ativo", farma1.getId())
+                        .with(jwtHelena)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarStatusFarmaceuticoRequest(false))))
+                .andExpect(status().isBadRequest());
+
+        // Inativa colega com sucesso e sincroniza Keycloak
+        mockMvc.perform(patch("/api/v1/sfar/farmaceuticos/{id}/ativo", farma2.getId())
+                        .with(jwtHelena)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarStatusFarmaceuticoRequest(false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativo").value(false));
+        verify(keycloakFarmaciaPort).alterarStatusUsuario("sub-ricardo", false);
+
+        // Impede inativar o último farmacêutico ativo (mesmo por outra sessão)
+        var jwtOutro = jwt().jwt(j -> j.subject("sub-outro-admin").claim("email", "outro@hvu.edu.br"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
+        mockMvc.perform(patch("/api/v1/sfar/farmaceuticos/{id}/ativo", farma1.getId())
+                        .with(jwtOutro)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarStatusFarmaceuticoRequest(false))))
+                .andExpect(status().isBadRequest());
+
+        // Reativa colega
+        mockMvc.perform(patch("/api/v1/sfar/farmaceuticos/{id}/ativo", farma2.getId())
+                        .with(jwtHelena)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarStatusFarmaceuticoRequest(true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativo").value(true));
+
+        // Redefinição direta de senha de colega
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos/{id}/redefinir-senha", farma2.getId())
+                        .with(jwtHelena)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RedefinirSenhaRequest("NovaSenhaFarma123"))))
+                .andExpect(status().isNoContent());
+        verify(keycloakFarmaciaPort).redefinirSenhaUsuario("sub-ricardo", "NovaSenhaFarma123");
+
+        // Alterar própria senha com sucesso
+        mockMvc.perform(post("/api/v1/sfar/conta/alterar-senha")
+                        .with(jwtHelena)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarPropriaSenhaRequest("SenhaAtual123", "NovaPropria456"))))
+                .andExpect(status().isNoContent());
+        verify(keycloakFarmaciaPort).validarSenhaAtual("helena@hvu.edu.br", "SenhaAtual123");
+        verify(keycloakFarmaciaPort).redefinirSenhaUsuario("sub-helena", "NovaPropria456");
+
+        // Rejeita senha atual incorreta (400)
+        doThrow(new SfarDomainException("A senha atual informada está incorreta."))
+                .when(keycloakFarmaciaPort).validarSenhaAtual("helena@hvu.edu.br", "Errada123");
+        mockMvc.perform(post("/api/v1/sfar/conta/alterar-senha")
+                        .with(jwtHelena)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarPropriaSenhaRequest("Errada123", "OutraNova789"))))
+                .andExpect(status().isBadRequest());
+
+        // Secretário não acessa alteração de senha SFAR
+        mockMvc.perform(post("/api/v1/sfar/conta/alterar-senha")
+                        .with(jwt().jwt(j -> j.subject("sub-sec")).authorities(new SimpleGrantedAuthority("ROLE_SECRETARIO")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarPropriaSenhaRequest("Atual123", "Nova12345"))))
+                .andExpect(status().isForbidden());
     }
 }

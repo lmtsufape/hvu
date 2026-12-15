@@ -24,6 +24,7 @@ function DashboardFarmaceuticoContent() {
     fornecedoresAtivos: 0,
     lotesVencidos: 0,
     lotesVencendo60Dias: 0,
+    diasAlertaVencimento: 60,
     produtosAbaixoMinimo: 0,
     totalLotesAtivos: 0,
     solicitacoesPendentes: 0,
@@ -46,6 +47,7 @@ function DashboardFarmaceuticoContent() {
       fornecedoresAtivos: fornecedores.filter((f) => f.ativo).length,
       lotesVencidos: estoqueData?.lotesVencidos ?? 0,
       lotesVencendo60Dias: estoqueData?.lotesVencendo60Dias ?? 0,
+      diasAlertaVencimento: estoqueData?.diasAlertaVencimento ?? 60,
       produtosAbaixoMinimo: estoqueData?.produtosAbaixoMinimo ?? 0,
       totalLotesAtivos: estoqueData?.totalLotesAtivos ?? 0,
       solicitacoesPendentes: (solicitacoesData?.abertas ?? 0) + (solicitacoesData?.emAnalise ?? 0),
@@ -122,7 +124,7 @@ function DashboardFarmaceuticoContent() {
     },
     {
       title: "Análise de Estoque",
-      description: "Monitore lotes, validades em até 60 dias, estoque mínimo, inventário e baixas.",
+      description: `Monitore lotes, validades em até ${metricas.diasAlertaVencimento} dias, estoque mínimo, inventário e baixas.`,
       icon: "boxes",
       tone: "warning",
       href: "/sfar/farmaceutico/estoque",
@@ -164,10 +166,24 @@ function DashboardFarmaceuticoContent() {
     },
     {
       title: "Equipe Farmacêutica",
-      description: "Cadastre e gerencie farmacêuticos habilitados com registro no CRF para atuar na SFAR.",
+      description: "Cadastre, gerencie ativações/desligamentos e redefina senhas dos farmacêuticos da SFAR.",
       icon: "doctor",
       tone: "purple",
       href: "/sfar/farmaceutico/equipe",
+    },
+    {
+      title: "Médicos Veterinários",
+      description: "Consulte médicos cadastrados no HVU, cadastre novos solicitantes e redefina senhas diretamente.",
+      icon: "stethoscope",
+      tone: "primary",
+      href: "/sfar/farmaceutico/medicos",
+    },
+    {
+      title: "Configurações da Farmácia",
+      description: "Ajuste horários de expediente, prazos operacionais, feriados/recessos e execute rotinas sob demanda.",
+      icon: "gear",
+      tone: "info",
+      href: "/sfar/farmaceutico/configuracoes",
     },
   ];
 
@@ -241,7 +257,7 @@ function DashboardFarmaceuticoContent() {
           onClick={() => router.push("/sfar/farmaceutico/estoque")}
         />
         <KpiCard
-          label="Vencendo em até 60 dias"
+          label={`Vencendo em até ${metricas.diasAlertaVencimento} dias`}
           value={metricas.carregando ? "..." : metricas.lotesVencendo60Dias}
           hint="Lotes com validade próxima"
           icon="clock"

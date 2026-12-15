@@ -457,8 +457,7 @@ public class SolicitacaoService {
             categoria = todosControlados ? CategoriaSolicitacao.MEDICAMENTOS_CONTROLADOS : CategoriaSolicitacao.GERAL;
         }
         boolean foraExpediente = !expedientePolicy.estaNoExpediente(agora);
-        LocalDateTime prazoRegularizacao = prazoUtilCalculator.adicionarHorasUteis(
-                agora, PrazoUtilCalculator.HORAS_UTEIS_CONTINGENCIA);
+        LocalDateTime prazoRegularizacao = prazoUtilCalculator.calcularPrazoRegularizacaoContingencia(agora);
 
         String protocolo = gerarProximoProtocolo(agora.getYear());
         Solicitacao sol = Solicitacao.abrirContingencia(
@@ -840,16 +839,14 @@ public class SolicitacaoService {
         LocalDateTime base = (sol.getDataLimiteDevolucaoKit() != null && sol.getDataLimiteDevolucaoKit().isAfter(agora))
                 ? sol.getDataLimiteDevolucaoKit()
                 : agora;
-        LocalDateTime novoLimite = prazoUtilCalculator
-                .adicionarDiasUteis(base, PrazoUtilCalculator.DIAS_UTEIS_DEVOLUCAO_EXCEPCIONAL_KIT)
-                .toLocalDate()
-                .atTime(ExpedienteSfarPolicy.FIM_TARDE);
+        int diasExcepcionais = expedientePolicy.obterParametros().diasUteisDevolucaoKit();
+        LocalDateTime novoLimite = prazoUtilCalculator.calcularPrazoDevolucaoExcepcionalKit(base);
         sol.prorrogarDevolucaoKit(farmaceutico, novoLimite, request.justificativa(), agora);
         Solicitacao salva = solicitacaoRepository.save(sol);
         notificacaoService.notificarUsuario(
                 salva.getMedico(),
                 "Prazo de devolução do kit estendido: " + salva.getNumeroProtocolo(),
-                "A farmácia concedeu prazo excepcional (+3 dias úteis) para devolução do kit "
+                "A farmácia concedeu prazo excepcional (+" + diasExcepcionais + " dias úteis) para devolução do kit "
                         + salva.getNumeroProtocolo() + ".",
                 TipoReferenciaNotificacao.DEVOLUCAO_KIT,
                 salva.getId());
@@ -1254,11 +1251,12 @@ public class SolicitacaoService {
         LocalDateTime referencia = (sol.getDataProcedimento() != null && sol.getDataProcedimento().isAfter(agora))
                 ? sol.getDataProcedimento()
                 : agora;
+        var fimTarde = expedientePolicy.obterParametros().fimTarde();
         LocalDate dataRef = referencia.toLocalDate();
-        if (!expedientePolicy.isDiaUtil(dataRef) || referencia.toLocalTime().isAfter(ExpedienteSfarPolicy.FIM_TARDE)) {
-            return expedientePolicy.proximoDiaUtil(dataRef).atTime(ExpedienteSfarPolicy.FIM_TARDE);
+        if (!expedientePolicy.isDiaUtil(dataRef) || referencia.toLocalTime().isAfter(fimTarde)) {
+            return expedientePolicy.proximoDiaUtil(dataRef).atTime(fimTarde);
         }
-        return dataRef.atTime(ExpedienteSfarPolicy.FIM_TARDE);
+        return dataRef.atTime(fimTarde);
     }
 
     private boolean liberarReservasAtivas(

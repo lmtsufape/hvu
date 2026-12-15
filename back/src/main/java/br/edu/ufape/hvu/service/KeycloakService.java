@@ -181,6 +181,30 @@ public class KeycloakService implements KeycloakServiceInterface {
         keycloak.realm(realm).users().get(userId).update(user);
     }
 
+    @Override
+    public void setUserEnabled(String userId, boolean enabled) {
+        try {
+            UserRepresentation user = keycloak.realm(realm).users().get(userId).toRepresentation();
+            user.setEnabled(enabled);
+            keycloak.realm(realm).users().get(userId).update(user);
+        } catch (Exception e) {
+            throw new KeycloakAuthenticationException("Erro ao atualizar status do usuário no Keycloak.", e);
+        }
+    }
+
+    @Override
+    public void resetUserPassword(String userId, String newPassword) {
+        try {
+            CredentialRepresentation credential = new CredentialRepresentation();
+            credential.setTemporary(false);
+            credential.setType(CredentialRepresentation.PASSWORD);
+            credential.setValue(newPassword);
+            keycloak.realm(realm).users().get(userId).resetPassword(credential);
+        } catch (Exception e) {
+            throw new KeycloakAuthenticationException("Erro ao redefinir a senha do usuário no Keycloak.", e);
+        }
+    }
+
     private static UserRepresentation getUserRepresentation(String username, String email, String password) {
         CredentialRepresentation credential = new CredentialRepresentation();
         credential.setTemporary(false);
