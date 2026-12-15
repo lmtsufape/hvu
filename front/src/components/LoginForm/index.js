@@ -57,26 +57,37 @@ function FormularioLogin() {
     if (validateForm()) {
       try {
         setIsLoading(true);
-        await postLogin(login, senha);
+        const loginData = await postLogin(login, senha);
         setIsLoading(false);
-        const userData = await getCurrentUsuario();
-        if (userData.roles && Array.isArray(userData.roles)) {
-          if (userData.roles.includes("secretario")) {
+        let roles = Array.isArray(loginData?.roles) ? loginData.roles : [];
+        try {
+          const userData = await getCurrentUsuario();
+          if (userData?.roles && Array.isArray(userData.roles) && userData.roles.length > 0) {
+            roles = userData.roles;
+          }
+        } catch (err) {
+          // Primeiro acesso de farmacêutico criado no Keycloak ainda sem registro complementar no banco
+          if (!roles.includes("farmaceutico")) {
+            throw err;
+          }
+        }
+        if (roles.length > 0) {
+          if (roles.includes("secretario")) {
             router.push("/mainSecretario");
-          } else if (userData.roles.includes("medico")) {
+          } else if (roles.includes("medico")) {
             router.push("/mainMedico");
-          } else if (userData.roles.includes("tutor")) {
+          } else if (roles.includes("tutor")) {
             router.push("/mainTutor");
-          } else if (userData.roles.includes("patologista")) {
+          } else if (roles.includes("patologista")) {
             router.push("/lapa/telaprincipallaudos");
-          } else if (userData.roles.includes("admin_lapa")) {
+          } else if (roles.includes("admin_lapa")) {
             router.push("/lapa/homeAdmin");
-          } else if (userData.roles.includes("farmaceutico")) {
+          } else if (roles.includes("farmaceutico")) {
             router.push("/sfar/farmaceutico");
           }
         }
       } catch (error) {
-        if (error.response.status === 401) {
+        if (error?.response?.status === 401) {
           toast.error("Email e/ou senha inválidos!");
         } else {
           toast.error(

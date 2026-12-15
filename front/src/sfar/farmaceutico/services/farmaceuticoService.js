@@ -5,6 +5,11 @@ export async function getMeuPerfilFarmaceutico() {
   return response.data;
 }
 
+export async function completarPrimeiroAcessoFarmaceutico(payload) {
+  const response = await api.post("/sfar/farmaceuticos/primeiro-acesso", payload);
+  return response.data;
+}
+
 export async function listarFarmaceuticos() {
   const response = await api.get("/sfar/farmaceuticos");
   return response.data;
