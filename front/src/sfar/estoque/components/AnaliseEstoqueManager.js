@@ -580,7 +580,7 @@ function AnaliseEstoqueManager() {
           }}
         />
         <KpiCard
-          label="Vencendo em até 60 dias"
+          label={`Vencendo em até ${indicadores.diasAlertaVencimento ?? 60} dias`}
           value={loadingIndicadores ? "..." : indicadores.lotesVencendo60Dias}
           hint="Prioridade na dispensação por validade"
           icon="clock"

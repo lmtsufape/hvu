@@ -40,11 +40,61 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
 
     @Override
     public List<MedicoResumoSfar> listarTodos() {
-        return medicoRepository.findAll().stream()
-                .filter(m -> !Boolean.TRUE.equals(m.getDeleted()))
-                .sorted(Comparator.comparing(Medico::getNome, String.CASE_INSENSITIVE_ORDER))
+        return listarEntidadesAtivas().stream()
                 .map(this::toResumo)
                 .toList();
+    }
+
+    @Override
+    public List<Medico> listarEntidadesAtivas() {
+        return medicoRepository.findByDeletedFalse().stream()
+                .sorted(Comparator.comparing(
+                        m -> m.getNome() == null ? "" : m.getNome(),
+                        String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    @Override
+    public boolean existeEmailEmUso(String email) {
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+        String alvo = email.trim().toLowerCase();
+        return medicoRepository.findByDeletedFalse().stream()
+                .anyMatch(m -> m.getEmail() != null && m.getEmail().trim().toLowerCase().equals(alvo));
+    }
+
+    @Override
+    public boolean existeCpfEmUso(String cpf) {
+        if (cpf == null || cpf.isBlank()) {
+            return false;
+        }
+        String digitosAlvo = cpf.replaceAll("\\D", "");
+        return medicoRepository.findByDeletedFalse().stream()
+                .anyMatch(m -> {
+                    if (m.getCpf() == null) {
+                        return false;
+                    }
+                    String digitosExistente = m.getCpf().replaceAll("\\D", "");
+                    return !digitosAlvo.isEmpty()
+                            ? digitosExistente.equals(digitosAlvo)
+                            : m.getCpf().trim().equalsIgnoreCase(cpf.trim());
+                });
+    }
+
+    @Override
+    public boolean existeCrmvEmUso(String crmv) {
+        if (crmv == null || crmv.isBlank()) {
+            return false;
+        }
+        String alvo = crmv.trim().toUpperCase();
+        return medicoRepository.findByDeletedFalse().stream()
+                .anyMatch(m -> m.getCrmv() != null && m.getCrmv().trim().toUpperCase().equals(alvo));
+    }
+
+    @Override
+    public Medico salvar(Medico medico) {
+        return medicoRepository.save(medico);
     }
 
     private MedicoResumoSfar toResumo(Medico medico) {

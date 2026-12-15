@@ -29,3 +29,16 @@ export async function atualizarFarmaceutico(id, payload) {
   const response = await api.patch(`/sfar/farmaceuticos/${id}`, payload);
   return response.data;
 }
+
+export async function alterarStatusFarmaceutico(id, ativo) {
+  const response = await api.patch(`/sfar/farmaceuticos/${id}/ativo`, { ativo });
+  return response.data;
+}
+
+export async function redefinirSenhaFarmaceutico(id, novaSenha) {
+  await api.post(`/sfar/farmaceuticos/${id}/redefinir-senha`, { novaSenha });
+}
+
+export async function alterarMinhaSenha({ senhaAtual, novaSenha }) {
+  await api.post("/sfar/conta/alterar-senha", { senhaAtual, novaSenha });
+}

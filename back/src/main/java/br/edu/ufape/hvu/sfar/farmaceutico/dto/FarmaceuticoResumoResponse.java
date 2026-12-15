@@ -4,6 +4,8 @@ public record FarmaceuticoResumoResponse(
         long id,
         String nome,
         String email,
-        String crf
+        String telefone,
+        String crf,
+        boolean ativo
 ) {
 }

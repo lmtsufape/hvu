@@ -12,6 +12,8 @@ public interface KeycloakServiceInterface {
     TokenResponse refreshToken(String refreshToken);
     void createUser(String username, String email, String password, String role) throws KeycloakAuthenticationException;
     void updateUser(String userId, String email);
+    void setUserEnabled(String userId, boolean enabled);
+    void resetUserPassword(String userId, String newPassword);
     void deleteUser(String userId);
     String getUserId(String username);
     boolean hasRoleSecretario(String accessToken);

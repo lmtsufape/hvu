@@ -10,8 +10,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosProvider;
+import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosSnapshot;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
 import br.edu.ufape.hvu.model.Usuario;
@@ -53,6 +56,19 @@ public class EstoqueService {
     private final EstoqueMapper mapper;
     private final NotificacaoService notificacaoService;
 
+    private SfarParametrosProvider parametrosProvider = SfarParametrosProvider.padrao();
+
+    @Autowired(required = false)
+    public void setParametrosProvider(SfarParametrosProvider parametrosProvider) {
+        if (parametrosProvider != null) {
+            this.parametrosProvider = parametrosProvider;
+        }
+    }
+
+    private SfarParametrosSnapshot obterParametros() {
+        return parametrosProvider != null ? parametrosProvider.obterParametros() : SfarParametrosSnapshot.padrao();
+    }
+
     @Transactional(readOnly = true)
     public List<LoteEstoqueResumoResponse> listarLotes(
             String termo,
@@ -84,8 +100,9 @@ public class EstoqueService {
 
     @Transactional(readOnly = true)
     public List<LoteEstoqueResumoResponse> listarOciososOuInserviveis(Integer diasSemMovimentacao) {
+        int diasPadrao = obterParametros().diasItemOcioso();
         int dias = (diasSemMovimentacao == null || diasSemMovimentacao <= 0)
-                ? DIAS_PADRAO_OCIOSIDADE
+                ? diasPadrao
                 : diasSemMovimentacao;
         LocalDateTime corte = LocalDateTime.now().minusDays(dias);
         LocalDate hoje = LocalDate.now();
@@ -101,9 +118,10 @@ public class EstoqueService {
 
     @Transactional(readOnly = true)
     public IndicadoresEstoqueResponse calcularIndicadores() {
+        SfarParametrosSnapshot parametros = obterParametros();
         LocalDate hoje = LocalDate.now();
-        LocalDate limite60Dias = hoje.plusDays(DIAS_ALERTA_VENCIMENTO);
-        LocalDateTime corteOciosos = LocalDateTime.now().minusDays(DIAS_PADRAO_OCIOSIDADE);
+        LocalDate limiteAlerta = hoje.plusDays(parametros.diasAlertaVencimento());
+        LocalDateTime corteOciosos = LocalDateTime.now().minusDays(parametros.diasItemOcioso());
 
         List<Lote> todosLotes = loteRepository.pesquisarComDetalhes("", "", null);
         Map<Long, Integer> saldoPorProduto = mapearSaldoDisponivel(hoje);
@@ -126,7 +144,7 @@ public class EstoqueService {
                 .filter(l -> l.getQuantidadeAtual() > 0
                         && l.getSituacao() == SituacaoLote.DISPONIVEL
                         && !l.getDataValidade().isBefore(hoje)
-                        && !l.getDataValidade().isAfter(limite60Dias))
+                        && !l.getDataValidade().isAfter(limiteAlerta))
                 .count();
 
         long produtosAbaixoMinimo = produtoRepository.findAll().stream()
@@ -142,7 +160,9 @@ public class EstoqueService {
                 lotesVencidos,
                 lotesVencendo60Dias,
                 produtosAbaixoMinimo,
-                lotesOciosos
+                lotesOciosos,
+                parametros.diasAlertaVencimento(),
+                parametros.diasItemOcioso()
         );
     }
 
@@ -489,7 +509,7 @@ public class EstoqueService {
     @Transactional
     public int gerarAlertasLotesVencendo() {
         LocalDate hoje = LocalDate.now();
-        LocalDate limite = hoje.plusDays(DIAS_ALERTA_VENCIMENTO);
+        LocalDate limite = hoje.plusDays(obterParametros().diasAlertaVencimento());
         List<Lote> lotes = loteRepository.pesquisarComDetalhes("", "", SituacaoLote.DISPONIVEL);
         int alertados = 0;
         for (Lote lote : lotes) {
@@ -505,6 +525,23 @@ public class EstoqueService {
                         lote.getId(),
                         true);
                 alertados++;
+            }
+        }
+        return alertados;
+    }
+
+    @Transactional
+    public int gerarAlertasEstoqueBaixo() {
+        LocalDate hoje = LocalDate.now();
+        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        int alertados = 0;
+        for (Produto produto : produtoRepository.findAll()) {
+            if (produto.isAtivo() && produto.getEstoqueMinimo() > 0) {
+                int saldoAtual = saldos.getOrDefault(produto.getId(), 0);
+                if (saldoAtual < produto.getEstoqueMinimo()) {
+                    verificarENotificarEstoqueBaixo(produto, saldos);
+                    alertados++;
+                }
             }
         }
         return alertados;

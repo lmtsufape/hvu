@@ -222,7 +222,9 @@ node --test front/src/sfar/produto/utils/__tests__/produtoUtils.test.js \
             front/src/sfar/farmaceutico/utils/__tests__/farmaceuticoUtils.test.js \
             front/src/sfar/estoque/utils/__tests__/estoqueUtils.test.js \
             front/src/sfar/solicitacao/utils/__tests__/solicitacaoUtils.test.js \
-            front/src/sfar/relatorio/utils/__tests__/relatorioUtils.test.js
+            front/src/sfar/relatorio/utils/__tests__/relatorioUtils.test.js \
+            front/src/sfar/medico/utils/__tests__/medicoSfarUtils.test.js \
+            front/src/sfar/configuracao/utils/__tests__/configuracaoSfarUtils.test.js
 
 # Build de produção do frontend (Pages Router)
 cd front && npm run build
@@ -232,17 +234,20 @@ cd front && npm run build
 
 ## Módulo Farmácia Hospitalar (SFAR)
 
-O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V43`).
+O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V44`).
 
 ### Organização e Interface
-* **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,fornecedor,produto,estoque,solicitacao,notificacao,relatorio}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`), motor de expediente e prazos úteis (`ExpedienteSfarPolicy` / `PrazoUtilCalculator`), modelos padronizados de kit (`ModeloKitService`), reservas sem baixa duplicada (`ReservaKitItem`), conferência de devolução (`ConferenciaDevolucaoItem`), alertas automáticos (`NotificacaoService`), relatórios read-only e livro de controlados (`RelatorioSfarService`), storage seguro de PDFs de nota fiscal (`NotaFiscalPdfStorage`), rotinas agendadas (`SfarSchedulingConfig`, `EstoqueScheduler`, `SolicitacaoScheduler`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
-* **Frontend:** `front/src/sfar/` e `front/pages/sfar/` (`/sfar/farmaceutico`, `/solicitacoes`, `/solicitacoes/[id]`, `/contingencia`, `/kits/[id]/conferencia`, `/modelos-kit`, `/produtos`, `/fornecedores`, `/notas-entrada`, `/notas-entrada/nova`, `/estoque`, `/acessos`, `/notificacoes`, `/relatorios`, `/equipe`, `/sfar/medico`, `/nova-solicitacao`, `/controlados`, `/contingencia`, `/novo-kit`, `/devolucao`, `/sfar/medico/solicitacoes`, `/sfar/medico/solicitacoes/[id]`, `/sfar/medico/notificacoes`), integrados à sidebar vertical retrátil unificada (`AppSidebar`) com fundo branco, sino de notificações (`NotificacaoDropdown`), gráficos `recharts`, `PdfViewerModal`, exportação PDF/Excel/impressão e 100% ícones FontAwesome.
+* **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,medico,configuracao,fornecedor,produto,estoque,solicitacao,notificacao,relatorio}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`), motor de expediente/prazos/feriados configuráveis pela interface (`ConfiguracaoSfarService`, `ExpedienteSfarPolicy`, `PrazoUtilCalculator`), gestão autônoma de médicos solicitantes e redefinição direta de senhas (`MedicoSfarService`, `ContaSfarController`), execução manual de rotinas (`RotinasSfarService`), modelos padronizados de kit (`ModeloKitService`), reservas sem baixa duplicada (`ReservaKitItem`), conferência de devolução (`ConferenciaDevolucaoItem`), alertas automáticos (`NotificacaoService`), relatórios read-only e livro de controlados (`RelatorioSfarService`), storage seguro de PDFs de nota fiscal (`NotaFiscalPdfStorage`), rotinas agendadas (`SfarSchedulingConfig`, `EstoqueScheduler`, `SolicitacaoScheduler`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
+* **Frontend:** `front/src/sfar/` e `front/pages/sfar/` (`/sfar/farmaceutico`, `/solicitacoes`, `/solicitacoes/[id]`, `/contingencia`, `/kits/[id]/conferencia`, `/modelos-kit`, `/produtos`, `/fornecedores`, `/notas-entrada`, `/notas-entrada/nova`, `/estoque`, `/acessos`, `/notificacoes`, `/relatorios`, `/equipe`, `/medicos`, `/configuracoes`, `/sfar/medico`, `/nova-solicitacao`, `/controlados`, `/contingencia`, `/novo-kit`, `/devolucao`, `/sfar/medico/solicitacoes`, `/sfar/medico/solicitacoes/[id]`, `/sfar/medico/notificacoes`), integrados à sidebar vertical retrátil unificada (`AppSidebar`) com fundo branco, modal *"Alterar senha"*, sino de notificações (`NotificacaoDropdown`), gráficos `recharts`, `PdfViewerModal`, exportação PDF/Excel/impressão e 100% ícones FontAwesome.
 
 ### Endpoints e Controle de Acesso
 
 | Endpoint | Perfis autorizados | Finalidade |
 |---|---|---|
-| `GET/POST/PATCH /api/v1/sfar/farmaceuticos/**` | `FARMACEUTICO` | Perfil próprio (`/me`), listagem, cadastro e edição da equipe farmacêutica |
+| `GET/POST/PATCH /api/v1/sfar/farmaceuticos/**` | `FARMACEUTICO` | Perfil próprio (`/me`), primeiro acesso autenticado (`/primeiro-acesso`), listagem, cadastro, edição, ativação/inativação (`/{id}/ativo`) e redefinição direta de senha (`/{id}/redefinir-senha`) |
+| `GET/POST /api/v1/sfar/medicos/**` | `FARMACEUTICO` | Listagem unificada, cadastro autônomo de médicos veterinários/residentes e redefinição direta de senha (`/{id}/redefinir-senha`), sem permissão de exclusão |
+| `POST /api/v1/sfar/conta/alterar-senha` | `FARMACEUTICO`, `MEDICO` | Alteração da própria senha com validação da credencial atual no Keycloak (sem depender de SMTP) |
+| `GET/PUT/POST/DELETE /api/v1/sfar/configuracoes/**` | `FARMACEUTICO` (`GET /expediente` também `MEDICO`) | Parâmetros editáveis de expediente/prazos/alertas (`/restaurar-padroes`), calendário de feriados locais/recessos (`/feriados`) e execução manual sob demanda de alertas/prazos (`/executar-rotinas`) |
 | `GET/POST/PATCH/DELETE /api/v1/sfar/fornecedores/**` | `FARMACEUTICO` | Gestão completa de fornecedores, validação de CNPJ e `/opcoes` |
 | `GET/POST/PATCH/DELETE /api/v1/sfar/produtos/**` | `FARMACEUTICO` | Gestão completa de produtos, limites de estoque, controle especial e ativação/inativação |
 | `GET /api/v1/sfar/produtos/opcoes` | `FARMACEUTICO`, `MEDICO` | Lista leve de itens ativos (sem métricas ou limites de estoque) para solicitações |

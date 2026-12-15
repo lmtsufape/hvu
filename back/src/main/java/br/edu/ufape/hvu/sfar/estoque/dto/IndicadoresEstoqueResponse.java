@@ -6,6 +6,8 @@ public record IndicadoresEstoqueResponse(
         long lotesVencidos,
         long lotesVencendo60Dias,
         long produtosAbaixoMinimo,
-        long lotesOciosos
+        long lotesOciosos,
+        int diasAlertaVencimento,
+        int diasItemOcioso
 ) {
 }

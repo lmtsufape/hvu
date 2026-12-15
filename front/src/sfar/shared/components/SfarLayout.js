@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/router";
 import { Slide, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -7,6 +7,7 @@ import Footer from "../../../components/Footer";
 import "../styles/sfarTokens.css";
 import { useSfarAuth } from "../hooks/useSfarAuth";
 import SfarIcon from "./SfarIcon";
+import AlterarMinhaSenhaModal from "./AlterarMinhaSenhaModal";
 import NotificacaoDropdown from "../../notificacao/components/NotificacaoDropdown";
 import styles from "./SfarLayout.module.css";
 
@@ -17,6 +18,7 @@ function SfarLayout({
 }) {
   const router = useRouter();
   const auth = useSfarAuth(allowedRoles);
+  const [senhaModalOpen, setSenhaModalOpen] = useState(false);
   const showSidebar = auth.authenticated && auth.authorized;
 
   const renderContent = () => {
@@ -93,14 +95,42 @@ function SfarLayout({
             style={{
               display: "flex",
               justifyContent: "flex-end",
+              alignItems: "center",
+              gap: 10,
               marginBottom: 12,
             }}
           >
+            <button
+              type="button"
+              onClick={() => setSenhaModalOpen(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "7px 12px",
+                borderRadius: "var(--sfar-radius-md)",
+                border: "1px solid var(--sfar-border)",
+                background: "var(--sfar-bg-surface)",
+                color: "var(--sfar-text-secondary)",
+                fontSize: "0.82rem",
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+              title="Alterar minha senha de acesso"
+            >
+              <SfarIcon name="key" size={13} />
+              <span>Alterar senha</span>
+            </button>
             <NotificacaoDropdown role={navRole} />
           </div>
         )}
         {renderContent()}
       </main>
+
+      <AlterarMinhaSenhaModal
+        open={senhaModalOpen}
+        onClose={() => setSenhaModalOpen(false)}
+      />
 
       <div className={styles.footerWrap}>
         <Footer />

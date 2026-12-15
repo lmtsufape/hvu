@@ -15,11 +15,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import br.edu.ufape.hvu.sfar.farmaceutico.application.FarmaceuticoService;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.AlterarStatusFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.AtualizarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CompletarPrimeiroAcessoFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoResumoResponse;
+import br.edu.ufape.hvu.sfar.shared.dto.RedefinirSenhaRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -68,6 +70,23 @@ public class FarmaceuticoController {
             @PathVariable Long id,
             @Valid @RequestBody AtualizarFarmaceuticoRequest request) {
         return farmaceuticoService.atualizar(id, request);
+    }
+
+    @PreAuthorize("hasRole('FARMACEUTICO')")
+    @PatchMapping("/{id}/ativo")
+    public FarmaceuticoPerfilResponse alterarStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody AlterarStatusFarmaceuticoRequest request) {
+        return farmaceuticoService.alterarStatus(id, request.ativo(), obterIdSessao());
+    }
+
+    @PreAuthorize("hasRole('FARMACEUTICO')")
+    @PostMapping("/{id}/redefinir-senha")
+    public ResponseEntity<Void> redefinirSenha(
+            @PathVariable Long id,
+            @Valid @RequestBody RedefinirSenhaRequest request) {
+        farmaceuticoService.redefinirSenha(id, request.novaSenha());
+        return ResponseEntity.noContent().build();
     }
 
     private String obterIdSessao() {

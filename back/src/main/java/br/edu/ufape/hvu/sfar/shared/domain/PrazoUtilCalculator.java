@@ -26,6 +26,7 @@ public class PrazoUtilCalculator {
         if (diasUteis < 0) {
             throw new IllegalArgumentException("Quantidade de dias úteis não pode ser negativa.");
         }
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
         LocalDate data = referencia.toLocalDate();
         int restantes = diasUteis;
         while (restantes > 0) {
@@ -33,33 +34,47 @@ public class PrazoUtilCalculator {
             restantes--;
         }
         LocalTime horario = referencia.toLocalTime();
-        if (horario.isAfter(ExpedienteSfarPolicy.FIM_TARDE)) {
-            horario = ExpedienteSfarPolicy.FIM_TARDE;
+        if (horario.isAfter(p.fimTarde())) {
+            horario = p.fimTarde();
         }
         return LocalDateTime.of(data, horario);
     }
 
     public LocalDateTime calcularPrazoRetirada(LocalDateTime dataDisponibilizacao) {
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
         LocalDate dataLimite = dataDisponibilizacao.toLocalDate();
-        int restantes = DIAS_UTEIS_RETIRADA;
+        int restantes = p.diasUteisRetirada();
         while (restantes > 0) {
             dataLimite = expedientePolicy.proximoDiaUtil(dataLimite);
             restantes--;
         }
-        return LocalDateTime.of(dataLimite, ExpedienteSfarPolicy.FIM_TARDE);
+        return LocalDateTime.of(dataLimite, p.fimTarde());
     }
 
     public LocalDateTime prorrogarPrazoRetirada(LocalDateTime limiteAtual, LocalDateTime referenciaAgora) {
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
         LocalDateTime base = (limiteAtual != null && limiteAtual.isAfter(referenciaAgora))
                 ? limiteAtual
                 : referenciaAgora;
         LocalDate dataLimite = base.toLocalDate();
-        int restantes = DIAS_UTEIS_PRORROGACAO_RETIRADA;
+        int restantes = p.diasUteisProrrogacaoRetirada();
         while (restantes > 0) {
             dataLimite = expedientePolicy.proximoDiaUtil(dataLimite);
             restantes--;
         }
-        return LocalDateTime.of(dataLimite, ExpedienteSfarPolicy.FIM_TARDE);
+        return LocalDateTime.of(dataLimite, p.fimTarde());
+    }
+
+    public LocalDateTime calcularPrazoRegularizacaoContingencia(LocalDateTime abertura) {
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
+        return adicionarHorasUteis(abertura, p.horasUteisContingencia());
+    }
+
+    public LocalDateTime calcularPrazoDevolucaoExcepcionalKit(LocalDateTime referenciaBase) {
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
+        return adicionarDiasUteis(referenciaBase, p.diasUteisDevolucaoKit())
+                .toLocalDate()
+                .atTime(p.fimTarde());
     }
 
     /**
@@ -70,9 +85,10 @@ public class PrazoUtilCalculator {
         if (horasUteis < 0) {
             throw new IllegalArgumentException("Quantidade de horas úteis não pode ser negativa.");
         }
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
         LocalDateTime cursor = expedientePolicy.isDiaUtil(referencia.toLocalDate())
                 ? referencia
-                : LocalDateTime.of(expedientePolicy.proximoDiaUtil(referencia.toLocalDate()), ExpedienteSfarPolicy.INICIO_MANHA);
+                : LocalDateTime.of(expedientePolicy.proximoDiaUtil(referencia.toLocalDate()), p.inicioManha());
 
         int diasInteiros = horasUteis / 24;
         int horasRestantes = horasUteis % 24;
@@ -89,14 +105,15 @@ public class PrazoUtilCalculator {
     }
 
     public LocalDateTime calcularPrazoMontagemKit(LocalDateTime dataAbertura) {
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
         if (expedientePolicy.estaNaJanelaMontagemKit(dataAbertura)) {
             return adicionarHorasUteis(dataAbertura, 24);
         }
         LocalDate proximoUtil = expedientePolicy.isDiaUtil(dataAbertura.toLocalDate())
-                && dataAbertura.toLocalTime().isBefore(ExpedienteSfarPolicy.JANELA_KIT_INICIO)
+                && dataAbertura.toLocalTime().isBefore(p.janelaKitInicio())
                 ? dataAbertura.toLocalDate()
                 : expedientePolicy.proximoDiaUtil(dataAbertura.toLocalDate());
-        LocalDateTime inicioJanela = LocalDateTime.of(proximoUtil, ExpedienteSfarPolicy.JANELA_KIT_INICIO);
+        LocalDateTime inicioJanela = LocalDateTime.of(proximoUtil, p.janelaKitInicio());
         return adicionarHorasUteis(inicioJanela, 24);
     }
 
@@ -104,6 +121,7 @@ public class PrazoUtilCalculator {
         if (dataAbertura == null || dataProcedimento == null) {
             return false;
         }
-        return Duration.between(dataAbertura, dataProcedimento).toHours() >= HORAS_ANTECEDENCIA_KIT;
+        SfarParametrosSnapshot p = expedientePolicy.obterParametros();
+        return Duration.between(dataAbertura, dataProcedimento).toHours() >= p.horasAntecedenciaKit();
     }
 }

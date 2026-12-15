@@ -23,4 +23,8 @@ public interface FarmaceuticoRepository extends JpaRepository<Farmaceutico, Long
     boolean existsByCpf(String cpf);
 
     List<Farmaceutico> findByDeletedFalseOrderByNomeAscIdAsc();
+
+    List<Farmaceutico> findByDeletedFalseAndAtivoTrueOrderByNomeAscIdAsc();
+
+    long countByDeletedFalseAndAtivoTrue();
 }

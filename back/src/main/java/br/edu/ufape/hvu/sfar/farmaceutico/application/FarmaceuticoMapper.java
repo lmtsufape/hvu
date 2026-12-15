@@ -20,6 +20,7 @@ public class FarmaceuticoMapper {
         entity.setCrf(normalizarCrf(request.crf()));
         entity.setUserId(userId);
         entity.setDeleted(false);
+        entity.setAtivo(true);
         return entity;
     }
 
@@ -42,7 +43,8 @@ public class FarmaceuticoMapper {
                 entity.getEmail(),
                 entity.getCpf(),
                 entity.getTelefone(),
-                entity.getCrf()
+                entity.getCrf(),
+                entity.isAtivo()
         );
     }
 
@@ -54,7 +56,9 @@ public class FarmaceuticoMapper {
                 entity.getId(),
                 entity.getNome(),
                 entity.getEmail(),
-                entity.getCrf()
+                entity.getTelefone(),
+                entity.getCrf(),
+                entity.isAtivo()
         );
     }
 

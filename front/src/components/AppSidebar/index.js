@@ -15,6 +15,7 @@ import {
   faClockRotateLeft,
   faFileInvoice,
   faFolderOpen,
+  faGear,
   faHouse,
   faKitMedical,
   faLayerGroup,
@@ -114,6 +115,8 @@ function buildNavGroups(role, usuarioId, pathname) {
           { label: "Notificações", href: "/sfar/farmaceutico/notificacoes", icon: faBell },
           { label: "Relatórios", href: "/sfar/farmaceutico/relatorios", icon: faChartColumn },
           { label: "Equipe SFAR", href: "/sfar/farmaceutico/equipe", icon: faUserDoctor },
+          { label: "Médicos", href: "/sfar/farmaceutico/medicos", icon: faStethoscope },
+          { label: "Configurações", href: "/sfar/farmaceutico/configuracoes", icon: faGear },
         ],
       },
     ];

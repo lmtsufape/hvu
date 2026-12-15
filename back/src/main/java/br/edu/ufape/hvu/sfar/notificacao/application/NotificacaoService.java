@@ -70,6 +70,9 @@ public class NotificacaoService {
         List<Farmaceutico> farmaceuticos = farmaceuticoRepository.findAll();
         LocalDateTime agora = LocalDateTime.now();
         for (Farmaceutico farma : farmaceuticos) {
+            if (!farma.isAtivo() || Boolean.TRUE.equals(farma.getDeleted())) {
+                continue;
+            }
             if (deduplicarNaoLida
                     && referenciaId != null
                     && notificacaoRepository.existsByDestinatarioIdAndTipoReferenciaAndReferenciaIdAndLidaFalse(

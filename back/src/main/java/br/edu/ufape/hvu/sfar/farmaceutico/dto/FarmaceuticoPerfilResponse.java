@@ -6,6 +6,7 @@ public record FarmaceuticoPerfilResponse(
         String email,
         String cpf,
         String telefone,
-        String crf
+        String crf,
+        boolean ativo
 ) {
 }

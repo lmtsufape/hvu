@@ -8,28 +8,42 @@ import {
   StatusBadge,
 } from "../../../src/sfar/shared/components/SfarUi";
 import { consultarRestricoesMedico } from "../../../src/sfar/solicitacao/services/solicitacaoService";
+import { buscarResumoExpedienteSfar } from "../../../src/sfar/configuracao/services/configuracaoSfarService";
+import { formatHoraPtBr } from "../../../src/sfar/configuracao/utils/configuracaoSfarUtils";
 import styles from "../../../src/sfar/shared/components/SfarDashboard.module.css";
 
 function HubMedicoContent({ usuario }) {
   const router = useRouter();
   const [restricoes, setRestricoes] = useState(null);
+  const [expediente, setExpediente] = useState(null);
 
   useEffect(() => {
     let active = true;
-    consultarRestricoesMedico()
-      .then((data) => {
-        if (active) setRestricoes(data);
-      })
-      .catch(() => {});
+    Promise.all([
+      consultarRestricoesMedico().catch(() => null),
+      buscarResumoExpedienteSfar().catch(() => null),
+    ]).then(([restricoesData, expedienteData]) => {
+      if (!active) return;
+      if (restricoesData) setRestricoes(restricoesData);
+      if (expedienteData) setExpediente(expedienteData);
+    });
     return () => {
       active = false;
     };
   }, []);
 
+  const inicioManha = formatHoraPtBr(expediente?.inicioManha, "07h30");
+  const fimManha = formatHoraPtBr(expediente?.fimManha, "12h00");
+  const inicioTarde = formatHoraPtBr(expediente?.inicioTarde, "13h00");
+  const fimTarde = formatHoraPtBr(expediente?.fimTarde, "16h30");
+  const diasRetirada = expediente?.diasUteisRetirada ?? 4;
+  const horasContingencia = expediente?.horasUteisContingencia ?? 48;
+  const horasKit = expediente?.horasAntecedenciaKit ?? 24;
+
   const novasRequisicoes = [
     {
       title: "Solicitação Geral",
-      description: "Requisite medicamentos e materiais para atendimento clínico (retirada em até 4 dias úteis).",
+      description: `Requisite medicamentos e materiais para atendimento clínico (retirada em até ${diasRetirada} dias úteis).`,
       icon: "clipboardList",
       tone: "primary",
       href: "/sfar/medico/nova-solicitacao",
@@ -37,7 +51,7 @@ function HubMedicoContent({ usuario }) {
     },
     {
       title: "Kit Cirúrgico",
-      description: "Envie lista personalizada ou modelo básico com 24h de antecedência vinculada à data do procedimento.",
+      description: `Envie lista personalizada ou modelo básico com ${horasKit}h de antecedência vinculada à data do procedimento.`,
       icon: "kitMedical",
       tone: "purple",
       href: "/sfar/medico/novo-kit",
@@ -53,7 +67,7 @@ function HubMedicoContent({ usuario }) {
     },
     {
       title: "Solicitação em Contingência",
-      description: "Atendimento imediato em urgência assistencial com regularização em até 48h úteis.",
+      description: `Atendimento imediato em urgência assistencial com regularização em até ${horasContingencia}h úteis.`,
       icon: "warning",
       tone: "warning",
       href: "/sfar/medico/contingencia",
@@ -116,7 +130,7 @@ function HubMedicoContent({ usuario }) {
       <div className={styles.bannerInfo}>
         <SfarIcon name="circleInfo" size={18} />
         <span>
-          <strong>Expediente da Farmácia:</strong> segunda a sexta-feira, das 07h30 às 12h00 e das 13h00 às 16h30.
+          <strong>Expediente da Farmácia:</strong> segunda a sexta-feira, das {inicioManha} às {fimManha} e das {inicioTarde} às {fimTarde}.
           Solicitações fora do expediente são encaminhadas para o próximo dia útil, salvo urgência justificada.
         </span>
       </div>

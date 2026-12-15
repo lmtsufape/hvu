@@ -14,4 +14,14 @@ public interface MedicoLookupPort {
     Optional<Medico> buscarEntidadePorId(long medicoId);
 
     List<MedicoResumoSfar> listarTodos();
+
+    List<Medico> listarEntidadesAtivas();
+
+    boolean existeEmailEmUso(String email);
+
+    boolean existeCpfEmUso(String cpf);
+
+    boolean existeCrmvEmUso(String crmv);
+
+    Medico salvar(Medico medico);
 }

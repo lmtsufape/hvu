@@ -13,6 +13,7 @@ import br.edu.ufape.hvu.sfar.farmaceutico.dto.CompletarPrimeiroAcessoFarmaceutic
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoResumoResponse;
+import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
 import lombok.RequiredArgsConstructor;
 
@@ -143,8 +144,44 @@ public class FarmaceuticoService {
         novo.setCrf(crfNormalizado);
         novo.setUserId(userId);
         novo.setDeleted(false);
+        novo.setAtivo(true);
 
         Farmaceutico salvo = farmaceuticoRepository.save(novo);
         return farmaceuticoMapper.toPerfilResponse(salvo);
+    }
+
+    @Transactional
+    public FarmaceuticoPerfilResponse alterarStatus(long id, boolean ativo, String userIdSessao) {
+        Farmaceutico existente = farmaceuticoRepository.findById(id)
+                .orElseThrow(() -> new IdNotFoundException(id, "Farmacêutico"));
+
+        if (!ativo) {
+            if (userIdSessao != null && userIdSessao.equals(existente.getUserId())) {
+                throw new SfarDomainException("Você não pode inativar o seu próprio usuário.");
+            }
+            if (existente.isAtivo() && farmaceuticoRepository.countByDeletedFalseAndAtivoTrue() <= 1) {
+                throw new SfarDomainException("Não é possível inativar o último farmacêutico ativo do sistema.");
+            }
+        }
+
+        if (existente.getUserId() != null && !existente.getUserId().isBlank()) {
+            keycloakFarmaciaPort.alterarStatusUsuario(existente.getUserId(), ativo);
+        }
+
+        existente.alterarStatusAtivo(ativo);
+        Farmaceutico salvo = farmaceuticoRepository.save(existente);
+        return farmaceuticoMapper.toPerfilResponse(salvo);
+    }
+
+    @Transactional
+    public void redefinirSenha(long id, String novaSenha) {
+        Farmaceutico existente = farmaceuticoRepository.findById(id)
+                .orElseThrow(() -> new IdNotFoundException(id, "Farmacêutico"));
+
+        if (existente.getUserId() == null || existente.getUserId().isBlank()) {
+            throw new SfarDomainException("Farmacêutico não possui vínculo ativo no provedor de autenticação.");
+        }
+
+        keycloakFarmaciaPort.redefinirSenhaUsuario(existente.getUserId(), novaSenha);
     }
 }
