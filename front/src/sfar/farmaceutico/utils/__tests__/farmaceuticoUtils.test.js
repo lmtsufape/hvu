@@ -6,6 +6,9 @@ import {
   validateFarmaceuticoForm,
   buildCriarFarmaceuticoPayload,
   buildAtualizarFarmaceuticoPayload,
+  validatePrimeiroAcessoFarmaceuticoForm,
+  buildPrimeiroAcessoFarmaceuticoPayload,
+  extractEmailFromJwt,
   extractApiErrorMessage,
 } from "../farmaceuticoUtils.js";
 
@@ -81,4 +84,39 @@ test("extractApiErrorMessage prioriza mensagem da API e usa fallback", () => {
     "CRF já cadastrado."
   );
   assert.equal(extractApiErrorMessage({}, "Erro padrão"), "Erro padrão");
+});
+
+test("primeiro acesso valida campos sem senha, normaliza payload e extrai email do JWT", () => {
+  const errs = validatePrimeiroAcessoFarmaceuticoForm({ nome: "", email: "x", cpf: "123", crf: "" });
+  assert.ok(errs.nome);
+  assert.ok(errs.email);
+  assert.ok(errs.cpf);
+  assert.ok(errs.crf);
+
+  const okErrs = validatePrimeiroAcessoFarmaceuticoForm({
+    nome: "Farmaceutico Testes",
+    email: "farmaceutico@gmail.com",
+    cpf: "74660922847",
+    crf: "CRF-PE 99999",
+  });
+  assert.deepEqual(okErrs, {});
+
+  const payload = buildPrimeiroAcessoFarmaceuticoPayload({
+    nome: "  Farmaceutico Testes ",
+    email: " farmaceutico@gmail.com ",
+    cpf: "74660922847",
+    telefone: "(79) 98248-9556",
+    crf: " CRF-PE 99999 ",
+  });
+  assert.deepEqual(payload, {
+    nome: "Farmaceutico Testes",
+    email: "farmaceutico@gmail.com",
+    cpf: "746.609.228-47",
+    telefone: "(79) 98248-9556",
+    crf: "CRF-PE 99999",
+  });
+
+  const fakePayload = Buffer.from(JSON.stringify({ sub: "u1", email: "farmaceutico@gmail.com" })).toString("base64");
+  assert.equal(extractEmailFromJwt(`hdr.${fakePayload}.sig`), "farmaceutico@gmail.com");
+  assert.equal(extractEmailFromJwt("invalido"), "");
 });

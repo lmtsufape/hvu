@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import br.edu.ufape.hvu.sfar.farmaceutico.application.FarmaceuticoService;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.AtualizarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.CompletarPrimeiroAcessoFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoResumoResponse;
@@ -33,6 +34,14 @@ public class FarmaceuticoController {
     @GetMapping("/me")
     public FarmaceuticoPerfilResponse buscarMeuPerfil() {
         return farmaceuticoService.buscarMeuPerfil(obterIdSessao());
+    }
+
+    @PreAuthorize("hasRole('FARMACEUTICO')")
+    @PostMapping("/primeiro-acesso")
+    public ResponseEntity<FarmaceuticoPerfilResponse> completarPrimeiroAcesso(
+            @Valid @RequestBody CompletarPrimeiroAcessoFarmaceuticoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(farmaceuticoService.completarPrimeiroAcesso(obterIdSessao(), obterEmailSessao(), request));
     }
 
     @PreAuthorize("hasRole('FARMACEUTICO')")
@@ -67,5 +76,13 @@ public class FarmaceuticoController {
             return jwt.getSubject();
         }
         return authentication != null ? authentication.getName() : null;
+    }
+
+    private String obterEmailSessao() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
+            return jwt.getClaimAsString("email");
+        }
+        return null;
     }
 }

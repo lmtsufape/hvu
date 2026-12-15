@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import SfarLayout from "../../../src/sfar/shared/components/SfarLayout";
 import SfarIcon from "../../../src/sfar/shared/components/SfarIcon";
@@ -7,6 +7,7 @@ import {
   SfarButton,
   KpiCard,
 } from "../../../src/sfar/shared/components/SfarUi";
+import PrimeiroAcessoFarmaceuticoCard from "../../../src/sfar/farmaceutico/components/PrimeiroAcessoFarmaceuticoCard";
 import { getMeuPerfilFarmaceutico } from "../../../src/sfar/farmaceutico/services/farmaceuticoService";
 import { listarProdutos } from "../../../src/sfar/produto/services/produtoService";
 import { listarFornecedores } from "../../../src/sfar/fornecedor/services/fornecedorService";
@@ -17,6 +18,7 @@ import styles from "../../../src/sfar/shared/components/SfarDashboard.module.css
 function DashboardFarmaceuticoContent() {
   const router = useRouter();
   const [perfil, setPerfil] = useState(null);
+  const [precisaPrimeiroAcesso, setPrecisaPrimeiroAcesso] = useState(false);
   const [metricas, setMetricas] = useState({
     produtosAtivos: 0,
     fornecedoresAtivos: 0,
@@ -29,45 +31,65 @@ function DashboardFarmaceuticoContent() {
     carregando: true,
   });
 
+  const carregarMetricas = useCallback(async () => {
+    const [produtosData, fornecedoresData, estoqueData, solicitacoesData] = await Promise.all([
+      listarProdutos().catch(() => []),
+      listarFornecedores().catch(() => []),
+      buscarIndicadoresEstoque().catch(() => null),
+      buscarIndicadoresSolicitacoes().catch(() => null),
+    ]);
+    const produtos = Array.isArray(produtosData) ? produtosData : [];
+    const fornecedores = Array.isArray(fornecedoresData) ? fornecedoresData : [];
+
+    setMetricas({
+      produtosAtivos: produtos.filter((p) => p.ativo).length,
+      fornecedoresAtivos: fornecedores.filter((f) => f.ativo).length,
+      lotesVencidos: estoqueData?.lotesVencidos ?? 0,
+      lotesVencendo60Dias: estoqueData?.lotesVencendo60Dias ?? 0,
+      produtosAbaixoMinimo: estoqueData?.produtosAbaixoMinimo ?? 0,
+      totalLotesAtivos: estoqueData?.totalLotesAtivos ?? 0,
+      solicitacoesPendentes: (solicitacoesData?.abertas ?? 0) + (solicitacoesData?.emAnalise ?? 0),
+      solicitacoesDisponiveisRetirada: solicitacoesData?.disponiveisRetirada ?? 0,
+      carregando: false,
+    });
+  }, []);
+
   useEffect(() => {
     let active = true;
     async function loadDashboard() {
       try {
-        const [perfilData, produtosData, fornecedoresData, estoqueData, solicitacoesData] = await Promise.all([
-          getMeuPerfilFarmaceutico().catch(() => null),
-          listarProdutos().catch(() => []),
-          listarFornecedores().catch(() => []),
-          buscarIndicadoresEstoque().catch(() => null),
-          buscarIndicadoresSolicitacoes().catch(() => null),
-        ]);
+        const perfilData = await getMeuPerfilFarmaceutico();
         if (!active) return;
-
-        const produtos = Array.isArray(produtosData) ? produtosData : [];
-        const fornecedores = Array.isArray(fornecedoresData) ? fornecedoresData : [];
-
         setPerfil(perfilData);
-        setMetricas({
-          produtosAtivos: produtos.filter((p) => p.ativo).length,
-          fornecedoresAtivos: fornecedores.filter((f) => f.ativo).length,
-          lotesVencidos: estoqueData?.lotesVencidos ?? 0,
-          lotesVencendo60Dias: estoqueData?.lotesVencendo60Dias ?? 0,
-          produtosAbaixoMinimo: estoqueData?.produtosAbaixoMinimo ?? 0,
-          totalLotesAtivos: estoqueData?.totalLotesAtivos ?? 0,
-          solicitacoesPendentes: (solicitacoesData?.abertas ?? 0) + (solicitacoesData?.emAnalise ?? 0),
-          solicitacoesDisponiveisRetirada: solicitacoesData?.disponiveisRetirada ?? 0,
-          carregando: false,
-        });
-      } catch {
-        if (active) {
+        setPrecisaPrimeiroAcesso(false);
+        await carregarMetricas();
+      } catch (error) {
+        if (!active) return;
+        if (error?.response?.status === 404) {
+          setPrecisaPrimeiroAcesso(true);
           setMetricas((prev) => ({ ...prev, carregando: false }));
+          return;
         }
+        await carregarMetricas();
       }
     }
     loadDashboard();
     return () => {
       active = false;
     };
-  }, []);
+  }, [carregarMetricas]);
+
+  if (precisaPrimeiroAcesso) {
+    return (
+      <PrimeiroAcessoFarmaceuticoCard
+        onConcluido={(perfilCriado) => {
+          setPerfil(perfilCriado);
+          setPrecisaPrimeiroAcesso(false);
+          carregarMetricas();
+        }}
+      />
+    );
+  }
 
   const operacoesAtivas = [
     {

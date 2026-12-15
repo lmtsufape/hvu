@@ -264,8 +264,17 @@ O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD i
 * Em `docker-compose.dev.yml`, `SFAR_SEED_ENABLED=true` executa o `SfarSeedOrchestrator` (idempotente) criando 1 farmacêutico dev (`CRF-PE 12345`), 3 fornecedores, 6 produtos, 2 notas fiscais, 6 lotes com cenários variados (normal, vencendo em 20 dias, abaixo do mínimo, vencido, ocioso e quarentena), 1 modelo padronizado de kit cirúrgico, 3 solicitações iniciais (`SFAR-SEED-0001` a `0003`: aberta, em análise e concluída) e 2 notificações iniciais.
 * Em `docker-compose.yaml` e `deploy/lmtstestes/compose.yml`, os PDFs das notas fiscais são persistidos no volume Docker `sfar_nf_pdfs` montado em `/var/lib/hvu/sfar/notas-fiscais` (`SFAR_STORAGE_NF_DIR`).
 
-### Bootstrap do 1º Farmacêutico em Produção
-Como o login exige o usuário sincronizado no Keycloak **e** na tabela `farmaceutico` do PostgreSQL, o `FarmaceuticoBootstrapRunner` permite provisionar o primeiro farmacêutico em produção de forma idempotente (executa **somente** quando `farmaceuticoRepository.count() == 0` e as variáveis abaixo estão preenchidas):
+### Bootstrap do 1º Farmacêutico em Produção / Homologação
+Como o login exige o usuário sincronizado no Keycloak **e** na tabela `farmaceutico` do PostgreSQL, há **duas formas seguras** de provisionar o primeiro farmacêutico:
+
+#### Opção 1 — Primeiro Acesso autenticado pelo Keycloak (sem mexer em `.env` ou secrets)
+1. No Keycloak do ambiente (realm `lmts`), garanta que a realm role **`farmaceutico`** exista, crie o usuário (e-mail, `Email verified = ON`, senha com `Temporary = OFF`) e atribua a realm role **`farmaceutico`**.
+2. Faça login normalmente na tela do GestãoHVU com esse e-mail e senha.
+3. Ao redirecionar para `/sfar/farmaceutico`, a tela exibirá o formulário **Primeiro Acesso** (`POST /api/v1/sfar/farmaceuticos/primeiro-acesso`, protegido por `hasRole('FARMACEUTICO')`), onde o próprio farmacêutico autenticado completa Nome, CPF, Telefone e CRF — vinculando automaticamente ao `userId` do JWT.
+4. Os próximos farmacêuticos já podem ser cadastrados normalmente pela tela `/sfar/farmaceutico/equipe`.
+
+#### Opção 2 — Automático via variáveis de ambiente (`FarmaceuticoBootstrapRunner`)
+Executa **somente** quando `farmaceuticoRepository.count() == 0` e as variáveis abaixo estão preenchidas:
 
 1. Garanta que a role de realm **`farmaceutico`** exista no Keycloak de produção.
 2. Adicione temporariamente no `.env` do servidor de produção:

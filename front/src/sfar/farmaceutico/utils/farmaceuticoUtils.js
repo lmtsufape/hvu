@@ -83,6 +83,61 @@ export function buildAtualizarFarmaceuticoPayload(form) {
   };
 }
 
+export function validatePrimeiroAcessoFarmaceuticoForm(form) {
+  const errors = {};
+  const nome = String(form.nome || "").trim();
+  const email = String(form.email || "").trim();
+  const cpfDigits = onlyDigits(form.cpf);
+  const crf = String(form.crf || "").trim();
+
+  if (!nome) {
+    errors.nome = "Informe o nome completo do farmacêutico.";
+  }
+  if (!email) {
+    errors.email = "Informe o e-mail.";
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errors.email = "Informe um e-mail válido.";
+  }
+  if (cpfDigits.length !== 11) {
+    errors.cpf = "Informe um CPF com 11 dígitos.";
+  }
+  if (!crf) {
+    errors.crf = "Informe o número do CRF.";
+  } else if (crf.length > 30) {
+    errors.crf = "CRF deve ter no máximo 30 caracteres.";
+  }
+
+  return errors;
+}
+
+export function buildPrimeiroAcessoFarmaceuticoPayload(form) {
+  const telefone = String(form.telefone || "").trim();
+  return {
+    nome: String(form.nome || "").trim(),
+    email: String(form.email || "").trim(),
+    cpf: formatCpf(form.cpf),
+    telefone: telefone || null,
+    crf: String(form.crf || "").trim(),
+  };
+}
+
+export function extractEmailFromJwt(token) {
+  if (!token || typeof token !== "string") return "";
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return "";
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const decoded =
+      typeof window !== "undefined" && typeof window.atob === "function"
+        ? window.atob(base64)
+        : Buffer.from(base64, "base64").toString("utf-8");
+    const json = JSON.parse(decoded);
+    return typeof json?.email === "string" ? json.email : "";
+  } catch {
+    return "";
+  }
+}
+
 export function extractApiErrorMessage(error, fallbackMessage) {
   const data = error?.response?.data;
   if (typeof data === "string" && data.trim()) {

@@ -31,6 +31,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.AtualizarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.CompletarPrimeiroAcessoFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
 
@@ -209,5 +210,64 @@ class FarmaceuticoIntegrationTest {
 
         mockMvc.perform(get("/api/v1/sfar/farmaceuticos/{id}", 999999L))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deveCompletarPrimeiroAcessoAutenticadoPeloKeycloakEBloquearRepeticaoEOutrosPerfis() throws Exception {
+        CompletarPrimeiroAcessoFarmaceuticoRequest req = new CompletarPrimeiroAcessoFarmaceuticoRequest(
+                "Farmacêutico Primeiro Acesso",
+                "outro-email@ignorado.com",
+                "746.609.228-47",
+                "(79) 98248-9556",
+                "CRF-PE 99999"
+        );
+
+        // Sem autenticação -> 401
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos/primeiro-acesso")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isUnauthorized());
+
+        // Outro perfil (MEDICO / SECRETARIO) -> 403
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos/primeiro-acesso")
+                        .with(jwt().jwt(j -> j.subject("sub-med-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_MEDICO")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos/primeiro-acesso")
+                        .with(jwt().jwt(j -> j.subject("sub-sec-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SECRETARIO")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isForbidden());
+
+        // Autenticado com ROLE_FARMACEUTICO no Keycloak -> 201 usando sub e email do JWT
+        var jwtFarma = jwt().jwt(j -> j.subject("kc-sub-primeiro-farma").claim("email", "farmaceutico@gmail.com"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
+
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos/me").with(jwtFarma))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos/primeiro-acesso")
+                        .with(jwtFarma)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("farmaceutico@gmail.com"))
+                .andExpect(jsonPath("$.crf").value("CRF-PE 99999"));
+
+        // GET /me agora funciona
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos/me").with(jwtFarma))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Farmacêutico Primeiro Acesso"));
+
+        // Segunda chamada pelo mesmo usuário -> 409 Conflict
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos/primeiro-acesso")
+                        .with(jwtFarma)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isConflict());
     }
 }

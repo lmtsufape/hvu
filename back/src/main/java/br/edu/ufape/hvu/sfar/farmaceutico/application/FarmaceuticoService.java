@@ -9,6 +9,7 @@ import br.edu.ufape.hvu.exception.ResourceNotFoundException;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.AtualizarFarmaceuticoRequest;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.CompletarPrimeiroAcessoFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoResumoResponse;
@@ -104,5 +105,46 @@ public class FarmaceuticoService {
         }
 
         return farmaceuticoMapper.toPerfilResponse(atualizado);
+    }
+
+    @Transactional
+    public FarmaceuticoPerfilResponse completarPrimeiroAcesso(
+            String userId,
+            String emailJwt,
+            CompletarPrimeiroAcessoFarmaceuticoRequest request) {
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("Sessão de usuário inválida para completar o cadastro.");
+        }
+        if (farmaceuticoRepository.findByUserId(userId).isPresent()) {
+            throw new DuplicateAccountException("farmacêutico", "usuário");
+        }
+
+        String crfNormalizado = FarmaceuticoMapper.normalizarCrf(request.crf());
+        String emailOrigem = (emailJwt != null && !emailJwt.isBlank()) ? emailJwt : request.email();
+        String emailNormalizado = FarmaceuticoMapper.normalizarEmail(emailOrigem);
+        String cpfNormalizado = request.cpf().trim();
+        String telefone = request.telefone() == null ? null : request.telefone().trim();
+
+        if (farmaceuticoRepository.existsByCrf(crfNormalizado)) {
+            throw new DuplicateAccountException("farmacêutico", "CRF");
+        }
+        if (farmaceuticoRepository.existsByEmailIgnoreCase(emailNormalizado)) {
+            throw new DuplicateAccountException("farmacêutico", "e-mail");
+        }
+        if (farmaceuticoRepository.existsByCpf(cpfNormalizado)) {
+            throw new DuplicateAccountException("farmacêutico", "CPF");
+        }
+
+        Farmaceutico novo = new Farmaceutico();
+        novo.setNome(request.nome().trim());
+        novo.setEmail(emailNormalizado);
+        novo.setCpf(cpfNormalizado);
+        novo.setTelefone(telefone != null && telefone.isEmpty() ? null : telefone);
+        novo.setCrf(crfNormalizado);
+        novo.setUserId(userId);
+        novo.setDeleted(false);
+
+        Farmaceutico salvo = farmaceuticoRepository.save(novo);
+        return farmaceuticoMapper.toPerfilResponse(salvo);
     }
 }
