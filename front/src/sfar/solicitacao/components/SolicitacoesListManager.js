@@ -16,7 +16,10 @@ import {
   listarTodasSolicitacoes,
   listarMedicosSfar,
   buscarIndicadoresSolicitacoes,
+  buscarDetalheSolicitacaoFarmaceutico,
+  buscarDetalheSolicitacaoMedico,
 } from "../services/solicitacaoService";
+import { gerarSolicitacaoCompletaPdf } from "../utils/kitDocumentosPdf";
 import {
   SETORES_HVU,
   STATUS_SOLICITACAO_META,
@@ -59,6 +62,7 @@ function SolicitacoesListManager({ role = "medico" }) {
   const [medicoId, setMedicoId] = useState("");
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+  const [downloadingPdfId, setDownloadingPdfId] = useState(null);
 
   useEffect(() => {
     if (!isFarmaceutico) return;
@@ -112,6 +116,23 @@ function SolicitacoesListManager({ role = "medico" }) {
         ? `/sfar/farmaceutico/solicitacoes/${id}`
         : `/sfar/medico/solicitacoes/${id}`
     );
+  };
+
+  const handleBaixarPdfRapido = async (row) => {
+    if (downloadingPdfId) return;
+    setDownloadingPdfId(row.id);
+    try {
+      const detalhe = isFarmaceutico
+        ? await buscarDetalheSolicitacaoFarmaceutico(row.id)
+        : await buscarDetalheSolicitacaoMedico(row.id);
+      gerarSolicitacaoCompletaPdf(detalhe);
+    } catch (error) {
+      toast.error(
+        extractApiErrorMessage(error, "Não foi possível gerar o PDF da solicitação.")
+      );
+    } finally {
+      setDownloadingPdfId(null);
+    }
   };
 
   const columns = [
@@ -224,6 +245,16 @@ function SolicitacoesListManager({ role = "medico" }) {
       align: "right",
       render: (row) => (
         <div className={ui.actionsCell}>
+          <button
+            type="button"
+            className={ui.iconBtn}
+            title="Baixar PDF completo da solicitação"
+            aria-label={`Baixar PDF da solicitação ${row.numeroProtocolo}`}
+            disabled={downloadingPdfId === row.id}
+            onClick={() => handleBaixarPdfRapido(row)}
+          >
+            <SfarIcon name="filePdf" size={14} />
+          </button>
           <SfarButton
             size="sm"
             variant="secondary"

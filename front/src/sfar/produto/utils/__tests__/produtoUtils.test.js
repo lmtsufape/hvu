@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const {
+  CATEGORIAS_PADRAO_PRODUTO,
+  mergeOpcoesTexto,
   validateProdutoForm,
   buildProdutoPayload,
   formatCurrencyBRL,
@@ -129,4 +131,21 @@ test("extractApiErrorMessage deve retornar mensagem da API ou fallback em erro d
     "Não pode ser excluído."
   );
   assert.equal(msgFk, "Não pode ser excluído.");
+});
+
+test("mergeOpcoesTexto mescla opcoes padrao e existentes sem duplicatas case-insensitive", () => {
+  const resultado = mergeOpcoesTexto(CATEGORIAS_PADRAO_PRODUTO, [
+    "  vacina ",
+    "medicamento",
+    "Biológico",
+    "",
+    null,
+  ]);
+  assert.ok(resultado.includes("Medicamento"));
+  assert.ok(resultado.includes("vacina"));
+  assert.ok(resultado.includes("Biológico"));
+  assert.equal(
+    resultado.filter((item) => item.toLowerCase() === "medicamento").length,
+    1
+  );
 });

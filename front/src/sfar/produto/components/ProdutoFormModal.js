@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import SfarIcon from "../../shared/components/SfarIcon";
 import { SfarButton, sfarUiStyles as ui } from "../../shared/components/SfarUi";
@@ -8,6 +8,9 @@ import {
   atualizarProduto,
 } from "../services/produtoService";
 import {
+  CATEGORIAS_PADRAO_PRODUTO,
+  UNIDADES_PADRAO_PRODUTO,
+  mergeOpcoesTexto,
   validateProdutoForm,
   buildProdutoPayload,
   extractApiErrorMessage,
@@ -28,12 +31,29 @@ const INITIAL_FORM = {
   ativo: true,
 };
 
-function ProdutoFormModal({ open, produtoId, onClose, onSaved }) {
+function ProdutoFormModal({
+  open,
+  produtoId,
+  categoriasExistentes = [],
+  unidadesExistentes = [],
+  onClose,
+  onSaved,
+}) {
   const isEditing = Boolean(produtoId);
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [loadingDetalhe, setLoadingDetalhe] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const opcoesCategoria = useMemo(
+    () => mergeOpcoesTexto(CATEGORIAS_PADRAO_PRODUTO, categoriasExistentes),
+    [categoriasExistentes]
+  );
+
+  const opcoesUnidade = useMemo(
+    () => mergeOpcoesTexto(UNIDADES_PADRAO_PRODUTO, unidadesExistentes),
+    [unidadesExistentes]
+  );
 
   useEffect(() => {
     if (!open) {
@@ -191,11 +211,9 @@ function ProdutoFormModal({ open, produtoId, onClose, onSaved }) {
                     onChange={(e) => handleFieldChange("categoria", e.target.value)}
                   />
                   <datalist id="sfar-categorias-list">
-                    <option value="Medicamento" />
-                    <option value="Material Hospitalar" />
-                    <option value="Insumo Cirúrgico" />
-                    <option value="Solução" />
-                    <option value="Antisséptico" />
+                    {opcoesCategoria.map((cat) => (
+                      <option key={cat} value={cat} />
+                    ))}
                   </datalist>
                   {errors.categoria && (
                     <span className={ui.formErrorText}>{errors.categoria}</span>
@@ -233,14 +251,9 @@ function ProdutoFormModal({ open, produtoId, onClose, onSaved }) {
                     onChange={(e) => handleFieldChange("unidadeMedida", e.target.value)}
                   />
                   <datalist id="sfar-unidades-list">
-                    <option value="UN" />
-                    <option value="CX" />
-                    <option value="FR" />
-                    <option value="AMP" />
-                    <option value="COMP" />
-                    <option value="ML" />
-                    <option value="G" />
-                    <option value="PCT" />
+                    {opcoesUnidade.map((un) => (
+                      <option key={un} value={un} />
+                    ))}
                   </datalist>
                   {errors.unidadeMedida && (
                     <span className={ui.formErrorText}>{errors.unidadeMedida}</span>

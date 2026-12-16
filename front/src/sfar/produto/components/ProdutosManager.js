@@ -68,6 +68,16 @@ function ProdutosManager() {
     return { total: produtos.length, ativos, controlados };
   }, [produtos]);
 
+  const categoriasExistentes = useMemo(
+    () => produtos.map((p) => p.categoria).filter(Boolean),
+    [produtos]
+  );
+
+  const unidadesExistentes = useMemo(
+    () => produtos.map((p) => p.unidadeMedida).filter(Boolean),
+    [produtos]
+  );
+
   const abrirNovo = () => {
     setEditingId(null);
     setFormOpen(true);
@@ -355,6 +365,8 @@ function ProdutosManager() {
       <ProdutoFormModal
         open={formOpen}
         produtoId={editingId}
+        categoriasExistentes={categoriasExistentes}
+        unidadesExistentes={unidadesExistentes}
         onClose={() => setFormOpen(false)}
         onSaved={carregarProdutos}
       />

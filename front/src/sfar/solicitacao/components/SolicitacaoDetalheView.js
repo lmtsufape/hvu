@@ -36,6 +36,7 @@ import {
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
 import {
+  gerarSolicitacaoCompletaPdf,
   gerarEtiquetaKitPdf,
   gerarTermoRetiradaPdf,
   gerarTermoDevolucaoConferenciaPdf,
@@ -531,6 +532,14 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               </SfarButton>
             )}
 
+            <SfarButton
+              variant="secondary"
+              icon="filePdf"
+              onClick={() => gerarSolicitacaoCompletaPdf(detalhe)}
+            >
+              Baixar PDF
+            </SfarButton>
+
             {detalhe.categoria === "KIT_CIRURGICO" && (
               <SfarButton
                 variant="secondary"
@@ -938,7 +947,15 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
-              {detalhe.categoria === "KIT_CIRURGICO" && (
+              <SfarButton
+              variant="secondary"
+              icon="filePdf"
+              onClick={() => gerarSolicitacaoCompletaPdf(detalhe)}
+            >
+              Baixar PDF
+            </SfarButton>
+
+            {detalhe.categoria === "KIT_CIRURGICO" && (
                 <>
                   {(detalhe.itens || []).some((i) => i.quantidadeReservadaAtiva > 0) && (
                     <SfarButton
