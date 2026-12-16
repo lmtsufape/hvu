@@ -1,11 +1,15 @@
 package br.edu.ufape.hvu.sfar.medico.application;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.exception.DuplicateAccountException;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.model.Medico;
+import br.edu.ufape.hvu.sfar.medico.domain.PerfilSolicitanteSfar;
+import br.edu.ufape.hvu.sfar.medico.domain.PerfilSolicitanteSfarRepository;
 import br.edu.ufape.hvu.sfar.medico.dto.CriarMedicoSfarRequest;
 import br.edu.ufape.hvu.sfar.medico.dto.MedicoSfarResumoResponse;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
@@ -19,15 +23,22 @@ public class MedicoSfarService {
 
     private final MedicoLookupPort medicoLookupPort;
     private final KeycloakFarmaciaPort keycloakFarmaciaPort;
+    private final PerfilSolicitanteSfarRepository perfilSolicitanteRepository;
 
     @Transactional(readOnly = true)
     public List<MedicoSfarResumoResponse> listar(String termo) {
         String filtro = termo == null ? "" : termo.trim().toLowerCase();
         String filtroDigitos = filtro.replaceAll("\\D", "");
 
+        Map<Long, Boolean> escoposPorMedico = perfilSolicitanteRepository.findAll().stream()
+                .collect(Collectors.toMap(
+                        PerfilSolicitanteSfar::getMedicoId,
+                        PerfilSolicitanteSfar::isSomenteFarmacia,
+                        (a, b) -> b));
+
         return medicoLookupPort.listarEntidadesAtivas().stream()
                 .filter(m -> filtro.isEmpty() || correspondeAoFiltro(m, filtro, filtroDigitos))
-                .map(this::toResumo)
+                .map(m -> toResumo(m, escoposPorMedico.getOrDefault(m.getId(), false)))
                 .toList();
     }
 
@@ -64,7 +75,9 @@ public class MedicoSfarService {
             medico.setDeleted(false);
 
             Medico salvo = medicoLookupPort.salvar(medico);
-            return toResumo(salvo);
+            boolean somenteFarmacia = Boolean.TRUE.equals(request.somenteFarmacia());
+            perfilSolicitanteRepository.save(PerfilSolicitanteSfar.criar(salvo.getId(), somenteFarmacia));
+            return toResumo(salvo, somenteFarmacia);
         } catch (RuntimeException ex) {
             try {
                 keycloakFarmaciaPort.excluirUsuario(userId);
@@ -73,6 +86,33 @@ public class MedicoSfarService {
             }
             throw ex;
         }
+    }
+
+    @Transactional
+    public MedicoSfarResumoResponse alterarEscopoAcesso(long id, boolean somenteFarmacia) {
+        Medico medico = medicoLookupPort.buscarEntidadePorId(id)
+                .orElseThrow(() -> new IdNotFoundException(id, "Médico"));
+
+        PerfilSolicitanteSfar perfil = perfilSolicitanteRepository.findById(medico.getId())
+                .map(p -> {
+                    p.atualizarEscopo(somenteFarmacia);
+                    return p;
+                })
+                .orElseGet(() -> PerfilSolicitanteSfar.criar(medico.getId(), somenteFarmacia));
+
+        perfilSolicitanteRepository.save(perfil);
+        return toResumo(medico, somenteFarmacia);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isSomenteFarmaciaPorUserId(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return false;
+        }
+        return medicoLookupPort.buscarEntidadePorUserId(userId)
+                .flatMap(m -> perfilSolicitanteRepository.findById(m.getId()))
+                .map(PerfilSolicitanteSfar::isSomenteFarmacia)
+                .orElse(false);
     }
 
     @Transactional
@@ -104,14 +144,15 @@ public class MedicoSfarService {
         return valor != null && valor.toLowerCase().contains(filtro);
     }
 
-    private MedicoSfarResumoResponse toResumo(Medico medico) {
+    private MedicoSfarResumoResponse toResumo(Medico medico, boolean somenteFarmacia) {
         return new MedicoSfarResumoResponse(
                 medico.getId(),
                 medico.getNome(),
                 medico.getEmail(),
                 medico.getCpf(),
                 medico.getTelefone(),
-                medico.getCrmv()
+                medico.getCrmv(),
+                somenteFarmacia
         );
     }
 }

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,6 +31,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import br.edu.ufape.hvu.repository.MedicoRepository;
+import br.edu.ufape.hvu.sfar.medico.domain.PerfilSolicitanteSfarRepository;
+import br.edu.ufape.hvu.sfar.medico.dto.AlterarEscopoAcessoMedicoRequest;
 import br.edu.ufape.hvu.sfar.medico.dto.CriarMedicoSfarRequest;
 import br.edu.ufape.hvu.sfar.shared.dto.RedefinirSenhaRequest;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
@@ -62,11 +66,15 @@ class MedicoSfarIntegrationTest {
     @Autowired
     private MedicoRepository medicoRepository;
 
+    @Autowired
+    private PerfilSolicitanteSfarRepository perfilSolicitanteSfarRepository;
+
     @MockitoBean
     private KeycloakFarmaciaPort keycloakFarmaciaPort;
 
     @BeforeEach
     void limpar() {
+        perfilSolicitanteSfarRepository.deleteAll();
         medicoRepository.deleteAll();
     }
 
@@ -123,6 +131,76 @@ class MedicoSfarIntegrationTest {
         // DELETE não existe / não permitido (404)
         mockMvc.perform(delete("/api/v1/sfar/medicos/{id}", medicoId))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deveCriarAlternarEConsultarEscopoSomenteFarmaciaComControleDeAcesso() throws Exception {
+        when(keycloakFarmaciaPort.criarUsuarioMedico(anyString(), anyString(), anyString()))
+                .thenReturn("kc-sub-med-sfar-only");
+
+        CriarMedicoSfarRequest request = new CriarMedicoSfarRequest(
+                "Prof. Renato Patologia",
+                "renato.patologia@hvu.edu.br",
+                "444.555.666-77",
+                "(87) 98777-6666",
+                "CRMV-PE 11223",
+                "SenhaSfar123",
+                true
+        );
+
+        MvcResult created = mockMvc.perform(post("/api/v1/sfar/medicos")
+                        .with(user("farmaceutico-sub").roles("FARMACEUTICO"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.somenteFarmacia").value(true))
+                .andReturn();
+
+        long medicoId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        // Listagem retorna somenteFarmacia = true
+        mockMvc.perform(get("/api/v1/sfar/medicos")
+                        .with(user("farmaceutico-sub").roles("FARMACEUTICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].somenteFarmacia").value(true));
+
+        // Proprio medico consulta seu escopo -> true
+        mockMvc.perform(get("/api/v1/sfar/conta/escopo")
+                        .with(user("kc-sub-med-sfar-only").roles("MEDICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.somenteFarmacia").value(true));
+
+        // Farmaceutico alterna para HVU Completo + Farmacia -> false
+        mockMvc.perform(patch("/api/v1/sfar/medicos/{id}/escopo-acesso", medicoId)
+                        .with(user("farmaceutico-sub").roles("FARMACEUTICO"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarEscopoAcessoMedicoRequest(false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.somenteFarmacia").value(false));
+
+        // Consulta do medico reflete imediatamente -> false
+        mockMvc.perform(get("/api/v1/sfar/conta/escopo")
+                        .with(user("kc-sub-med-sfar-only").roles("MEDICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.somenteFarmacia").value(false));
+
+        // Medico e Secretario nao podem alterar escopo (403)
+        mockMvc.perform(patch("/api/v1/sfar/medicos/{id}/escopo-acesso", medicoId)
+                        .with(user("kc-sub-med-sfar-only").roles("MEDICO"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarEscopoAcessoMedicoRequest(true))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/sfar/medicos/{id}/escopo-acesso", medicoId)
+                        .with(user("sec-sub").roles("SECRETARIO"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarEscopoAcessoMedicoRequest(true))))
+                .andExpect(status().isForbidden());
+
+        // Secretario nao pode consultar escopo da conta SFAR (403)
+        mockMvc.perform(get("/api/v1/sfar/conta/escopo")
+                        .with(user("sec-sub").roles("SECRETARIO")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

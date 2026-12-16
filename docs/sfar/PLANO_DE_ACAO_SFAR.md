@@ -81,8 +81,9 @@ back/src/main/java/br/edu/ufape/hvu/sfar/
 │   └── seed/                            # FarmaceuticoSfarSeeder
 │
 ├── medico/                              # Sub-módulo SFAR: Gestão autônoma de médicos solicitantes [IMPLEMENTADO — FASE 5]
-│   ├── application/                     # MedicoSfarService (lista, cadastra médico via ACL/Keycloak, redefine senha; sem DELETE)
-│   ├── dto/                             # CriarMedicoSfarRequest, MedicoSfarResumoResponse
+│   ├── domain/                          # PerfilSolicitanteSfar (sfar_perfil_solicitante — escopo Somente Farmácia) + Repository
+│   ├── application/                     # MedicoSfarService (lista, cadastra médico via ACL/Keycloak, alterna escopo, redefine senha; sem DELETE)
+│   ├── dto/                             # CriarMedicoSfarRequest, AlterarEscopoAcessoMedicoRequest, EscopoContaSfarResponse, MedicoSfarResumoResponse
 │   └── api/                             # MedicoSfarController (/api/v1/sfar/medicos) e ContaSfarController (/api/v1/sfar/conta)
 │
 ├── configuracao/                        # Sub-módulo SFAR: Parâmetros operacionais, feriados locais e rotinas sob demanda [IMPLEMENTADO — FASE 5]
@@ -819,6 +820,20 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
 - [x] **Backend (`sfar/solicitacao/` + `sfar/relatorio/`):** suporte a `pacienteAvulso` em todos os 4 fluxos (`Geral`, `Controlados`, `Contingência` e `Kit Cirúrgico`), projeção `COALESCE(a.nome, s.pacienteAvulso)` na fila/busca, repetição de solicitação anterior, devoluções e relatórios/livro de controlados.
 - [x] **Frontend (`front/src/sfar/solicitacao/`):** campo opcional nos formulários de abertura, exibição em `SolicitacaoDetalheView` e documentos/etiquetas de kit (`kitDocumentosPdf.js`).
 - [x] **Testes:** `SolicitacaoIntegrationTest` (`deveRegistrarBuscarERepetirSolicitacaoComPacienteAvulsoSemAnimalCadastrado`), `FlywayIntegrationTest` (`>= 45`) e `solicitacaoUtils.test.js` (**141/141** backend + **36/36** frontend + `npm run build`).
+
+#### 5.8 Controle de Escopo de Acesso de Solicitantes (`V46`) [Concluída]
+- [x] **Decisão arquitetural (sem nova role no Keycloak e sem alterar `Medico.java`):** atende a patologistas, residentes, docentes ou outros profissionais que precisam requisitar insumos na SFAR sem visualizar a parte clínica de Agendamentos e Fichas do HVU. Todos mantêm a role `medico` no Keycloak e o farmacêutico controla a flag pela interface.
+- [x] **Migration `V46__criar_perfil_solicitante_sfar.sql`:** tabela isolada `sfar_perfil_solicitante (medico_id BIGINT PRIMARY KEY REFERENCES medico(id) ON DELETE CASCADE, somente_farmacia BOOLEAN NOT NULL DEFAULT FALSE, atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)` — retrocompatível (médicos existentes sem registro assumem `somente_farmacia = false`).
+- [x] **Backend (`sfar/medico/`):**
+  - Entidade `PerfilSolicitanteSfar` e `PerfilSolicitanteSfarRepository`.
+  - `POST /api/v1/sfar/medicos` aceita `somenteFarmacia` opcional; `GET /api/v1/sfar/medicos` retorna `somenteFarmacia` sem N+1.
+  - `PATCH /api/v1/sfar/medicos/{id}/escopo-acesso` (`@PreAuthorize("hasRole('FARMACEUTICO')")`): permite alternar a qualquer momento entre **HVU Completo + Farmácia** e **Somente Farmácia (SFAR)**.
+  - `GET /api/v1/sfar/conta/escopo` (`@PreAuthorize("hasAnyRole('FARMACEUTICO', 'MEDICO')")`): retorna `EscopoContaSfarResponse(somenteFarmacia)` para a conta autenticada.
+- [x] **Frontend:**
+  - `MedicoSfarFormModal` (`/sfar/farmaceutico/medicos`): seleção explícita do escopo de acesso no cadastro (**HVU Completo + Farmácia** × **Somente Farmácia**).
+  - `MedicosSfarManager`: KPIs por escopo, filtro de acesso, badge na listagem e botão de alternância imediata com `ConfirmModal`.
+  - `LoginForm`, `AppSidebar`, `/sfar/medico` e `/mainMedico`: quando `somenteFarmacia = true`, redireciona direto para `/sfar/medico`, oculta o grupo **Clínica HVU** (Agendamentos, Pacientes e Fichas) na sidebar e oculta o botão **"Voltar ao HVU"** no painel da farmácia.
+- [x] **Testes:** `MedicoSfarIntegrationTest`, `FlywayIntegrationTest` (`>= 46`) e `medicoSfarUtils.test.js`.
 
 #### Pontos Opcionais para Alinhamento com o Farmacêutico (Pós-Reunião)
 - [x] **Edição de cabeçalho de Nota de Entrada (`PATCH /api/v1/sfar/notas-entrada/{id}`):** implementada (`AtualizarNotaEntradaRequest`, `NotaEntradaService.atualizarCabecalho`, `EditarNotaEntradaModal` + botões na listagem e detalhe de `/sfar/farmaceutico/notas-entrada`), permitindo corrigir erro de digitação nos metadados da nota fiscal (fornecedor, número, série, datas, valor total, processo vinculado, ateste técnico, observação), mantendo ajustes de quantidade de lote exclusivamente via **Ajuste de Inventário** (trilha imutável em `MovimentacaoEstoque`).

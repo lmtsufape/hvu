@@ -8,6 +8,7 @@ import {
   StatusBadge,
 } from "../../../src/sfar/shared/components/SfarUi";
 import { consultarRestricoesMedico } from "../../../src/sfar/solicitacao/services/solicitacaoService";
+import { consultarEscopoContaSfar } from "../../../src/sfar/medico/services/medicoSfarService";
 import { buscarResumoExpedienteSfar } from "../../../src/sfar/configuracao/services/configuracaoSfarService";
 import { formatHoraPtBr } from "../../../src/sfar/configuracao/utils/configuracaoSfarUtils";
 import styles from "../../../src/sfar/shared/components/SfarDashboard.module.css";
@@ -16,16 +17,36 @@ function HubMedicoContent({ usuario }) {
   const router = useRouter();
   const [restricoes, setRestricoes] = useState(null);
   const [expediente, setExpediente] = useState(null);
+  const [somenteFarmacia, setSomenteFarmacia] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("sfar_somente_farmacia") === "true";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     let active = true;
     Promise.all([
       consultarRestricoesMedico().catch(() => null),
       buscarResumoExpedienteSfar().catch(() => null),
-    ]).then(([restricoesData, expedienteData]) => {
+      consultarEscopoContaSfar().catch(() => null),
+    ]).then(([restricoesData, expedienteData, escopoData]) => {
       if (!active) return;
       if (restricoesData) setRestricoes(restricoesData);
       if (expedienteData) setExpediente(expedienteData);
+      if (escopoData && typeof escopoData.somenteFarmacia === "boolean") {
+        setSomenteFarmacia(escopoData.somenteFarmacia);
+        try {
+          window.localStorage.setItem(
+            "sfar_somente_farmacia",
+            String(escopoData.somenteFarmacia)
+          );
+        } catch {
+          // Ignora erro de storage
+        }
+      }
     });
     return () => {
       active = false;
@@ -113,17 +134,21 @@ function HubMedicoContent({ usuario }) {
         title="Farmácia Hospitalar (SFAR)"
         subtitle={
           usuario?.nome
-            ? `Painel do Médico · Dr(a). ${usuario.nome}`
-            : "Painel do Médico — Requisições, kits cirúrgicos, controlados e devoluções"
+            ? somenteFarmacia
+              ? `Painel de Solicitações · ${usuario.nome}`
+              : `Painel do Médico · Dr(a). ${usuario.nome}`
+            : "Painel de Solicitações — Requisições, kits cirúrgicos, controlados e devoluções"
         }
         actions={
-          <SfarButton
-            variant="secondary"
-            icon="arrowLeft"
-            onClick={() => router.push("/mainMedico")}
-          >
-            Voltar ao HVU
-          </SfarButton>
+          !somenteFarmacia ? (
+            <SfarButton
+              variant="secondary"
+              icon="arrowLeft"
+              onClick={() => router.push("/mainMedico")}
+            >
+              Voltar ao HVU
+            </SfarButton>
+          ) : null
         }
       />
 

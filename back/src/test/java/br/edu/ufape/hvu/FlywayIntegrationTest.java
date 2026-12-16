@@ -48,7 +48,7 @@ class FlywayIntegrationTest {
         assertThat(migracoesAplicadas)
                 .as("Quantidade de migrações Flyway aplicadas com sucesso")
                 .isNotNull()
-                .isGreaterThanOrEqualTo(45);
+                .isGreaterThanOrEqualTo(46);
     }
 
     @Test
@@ -183,6 +183,16 @@ class FlywayIntegrationTest {
                 """,
                 Integer.class);
         assertThat(colunaPacienteAvulso).isEqualTo(1);
+
+        Integer tabelaPerfilSolicitante = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name = 'sfar_perfil_solicitante'
+                """,
+                Integer.class);
+        assertThat(tabelaPerfilSolicitante).isEqualTo(1);
     }
 
     @Test

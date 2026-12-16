@@ -6,6 +6,7 @@ public record MedicoSfarResumoResponse(
         String email,
         String cpf,
         String telefone,
-        String crmv
+        String crmv,
+        boolean somenteFarmacia
 ) {
 }

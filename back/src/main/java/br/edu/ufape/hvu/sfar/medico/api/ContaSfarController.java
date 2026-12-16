@@ -5,11 +5,14 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.medico.application.MedicoSfarService;
+import br.edu.ufape.hvu.sfar.medico.dto.EscopoContaSfarResponse;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
 import br.edu.ufape.hvu.sfar.shared.dto.AlterarPropriaSenhaRequest;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
@@ -25,6 +28,14 @@ public class ContaSfarController {
     private final KeycloakFarmaciaPort keycloakFarmaciaPort;
     private final FarmaceuticoRepository farmaceuticoRepository;
     private final MedicoLookupPort medicoLookupPort;
+    private final MedicoSfarService medicoSfarService;
+
+    @PreAuthorize("hasAnyRole('FARMACEUTICO', 'MEDICO')")
+    @GetMapping("/escopo")
+    public EscopoContaSfarResponse consultarEscopoAcesso() {
+        boolean somenteFarmacia = medicoSfarService.isSomenteFarmaciaPorUserId(obterIdSessao());
+        return new EscopoContaSfarResponse(somenteFarmacia);
+    }
 
     @PreAuthorize("hasAnyRole('FARMACEUTICO', 'MEDICO')")
     @PostMapping("/alterar-senha")

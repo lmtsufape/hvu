@@ -49,7 +49,19 @@ test("validateMedicoSfarForm valida obrigatorios, CPF e confirmacao de senha", (
     telefone: null,
     crmv: "CRMV-PE 4321",
     senha: "SenhaSegura123",
+    somenteFarmacia: false,
   });
+
+  const payloadSomenteFarmacia = buildCriarMedicoSfarPayload({
+    nome: "Dra. Patologista",
+    email: "patologia@ufape.edu.br",
+    cpf: "123.456.789-01",
+    telefone: "(87) 99999-1111",
+    crmv: "crmv-pe 9000",
+    senha: "SenhaSegura123",
+    somenteFarmacia: true,
+  });
+  assert.equal(payloadSomenteFarmacia.somenteFarmacia, true);
 });
 
 test("validateRedefinirSenhaForm e validateAlterarPropriaSenhaForm aplicam regras de senha", () => {
