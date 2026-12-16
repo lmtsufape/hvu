@@ -78,4 +78,25 @@ public class NotaEntrada {
         this.arquivoPdfPath = path;
         this.arquivoPdfNome = nomeOriginal;
     }
+
+    public void atualizarCabecalho(
+            Fornecedor fornecedor,
+            String numeroNotaFiscal,
+            String serie,
+            LocalDate dataEmissao,
+            LocalDate dataRecebimento,
+            BigDecimal valorTotal,
+            String processoVinculado,
+            String atesteTecnico,
+            String observacao) {
+        this.fornecedor = fornecedor;
+        this.numeroNotaFiscal = numeroNotaFiscal;
+        this.serie = serie;
+        this.dataEmissao = dataEmissao;
+        this.dataRecebimento = dataRecebimento;
+        this.valorTotal = valorTotal;
+        this.processoVinculado = processoVinculado;
+        this.atesteTecnico = atesteTecnico;
+        this.observacao = observacao;
+    }
 }

@@ -20,6 +20,7 @@ import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoqueRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.NotaEntrada;
 import br.edu.ufape.hvu.sfar.estoque.domain.NotaEntradaRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao;
+import br.edu.ufape.hvu.sfar.estoque.dto.AtualizarNotaEntradaRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.ItemNotaEntradaRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.NotaEntradaDetalheResponse;
 import br.edu.ufape.hvu.sfar.estoque.dto.NotaEntradaResumoResponse;
@@ -161,6 +162,49 @@ public class NotaEntradaService {
         }
 
         return mapper.toNotaDetalheResponse(notaSalva, lotesCriados);
+    }
+
+    @Transactional
+    public NotaEntradaDetalheResponse atualizarCabecalho(Long id, AtualizarNotaEntradaRequest request) {
+        if (request.dataRecebimento().isBefore(request.dataEmissao())) {
+            throw new SfarDomainException("A data de recebimento não pode ser anterior à data de emissão da nota fiscal.");
+        }
+
+        NotaEntrada nota = notaEntradaRepository.findByIdWithDetalhes(id)
+                .orElseThrow(() -> new IdNotFoundException(id, "Nota de Entrada"));
+
+        Fornecedor fornecedor = nota.getFornecedor();
+        if (fornecedor.getId() != request.fornecedorId()) {
+            fornecedor = fornecedorRepository.findById(request.fornecedorId())
+                    .orElseThrow(() -> new IdNotFoundException(request.fornecedorId(), "Fornecedor"));
+            if (!fornecedor.isAtivo()) {
+                throw new SfarDomainException("Não é possível vincular a nota fiscal a um fornecedor inativo.");
+            }
+        }
+
+        String numeroNf = request.numeroNotaFiscal().trim();
+        String serie = request.serie() == null ? "" : request.serie().trim();
+        if (notaEntradaRepository.existsByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCaseAndIdNot(
+                fornecedor.getId(), numeroNf, serie, id)) {
+            throw new SfarDomainException(
+                    "Já existe outra nota fiscal cadastrada com este número e série para o fornecedor selecionado.");
+        }
+
+        nota.atualizarCabecalho(
+                fornecedor,
+                numeroNf,
+                serie,
+                request.dataEmissao(),
+                request.dataRecebimento(),
+                request.valorTotal(),
+                normalizarOpcional(request.processoVinculado()),
+                request.atesteTecnico().trim(),
+                normalizarOpcional(request.observacao())
+        );
+
+        NotaEntrada atualizada = notaEntradaRepository.save(nota);
+        List<Lote> lotes = loteRepository.findAllByNotaEntradaIdWithProduto(id);
+        return mapper.toNotaDetalheResponse(atualizada, lotes);
     }
 
     @Transactional

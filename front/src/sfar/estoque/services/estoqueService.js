@@ -15,6 +15,11 @@ export async function buscarNotaEntradaPorId(id) {
   return response.data;
 }
 
+export async function atualizarCabecalhoNotaEntrada(id, payload) {
+  const response = await api.patch(`/sfar/notas-entrada/${id}`, payload);
+  return response.data;
+}
+
 export async function registrarNotaEntrada(dados, arquivoPdf = null) {
   const formData = new FormData();
   formData.append(

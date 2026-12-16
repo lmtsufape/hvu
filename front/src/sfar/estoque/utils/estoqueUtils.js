@@ -185,6 +185,43 @@ export function validateBaixaEspecialForm(form, saldoAtual) {
   return errors;
 }
 
+export function validateAtualizarNotaEntradaForm(form) {
+  const errors = {};
+  if (!form?.fornecedorId) errors.fornecedorId = "Selecione o fornecedor.";
+  if (!String(form?.numeroNotaFiscal || "").trim()) {
+    errors.numeroNotaFiscal = "Informe o número da nota fiscal.";
+  }
+  if (!form?.dataEmissao) errors.dataEmissao = "Informe a data de emissão.";
+  if (!form?.dataRecebimento) errors.dataRecebimento = "Informe a data de recebimento.";
+  if (form?.dataEmissao && form?.dataRecebimento && form.dataRecebimento < form.dataEmissao) {
+    errors.dataRecebimento = "A data de recebimento não pode ser anterior à data de emissão.";
+  }
+  const valor = Number(form?.valorTotal);
+  if (form?.valorTotal === "" || form?.valorTotal === null || Number.isNaN(valor) || valor < 0) {
+    errors.valorTotal = "Informe um valor total maior ou igual a zero.";
+  }
+  if (!String(form?.atesteTecnico || "").trim()) {
+    errors.atesteTecnico = "Informe o ateste técnico.";
+  }
+  return errors;
+}
+
+export function buildAtualizarNotaEntradaPayload(form) {
+  const processo = String(form?.processoVinculado || "").trim();
+  const observacao = String(form?.observacao || "").trim();
+  return {
+    fornecedorId: Number(form.fornecedorId),
+    numeroNotaFiscal: String(form.numeroNotaFiscal || "").trim(),
+    serie: String(form.serie || "").trim(),
+    dataEmissao: form.dataEmissao,
+    dataRecebimento: form.dataRecebimento,
+    valorTotal: Number(form.valorTotal),
+    processoVinculado: processo || null,
+    atesteTecnico: String(form.atesteTecnico || "").trim(),
+    observacao: observacao || null,
+  };
+}
+
 export function extractApiErrorMessage(error, fallbackMessage) {
   const data = error?.response?.data;
   if (typeof data === "string" && data.trim()) return data.trim();

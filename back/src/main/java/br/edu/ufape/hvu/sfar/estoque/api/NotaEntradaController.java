@@ -15,8 +15,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import br.edu.ufape.hvu.sfar.estoque.application.NotaEntradaService;
 import br.edu.ufape.hvu.sfar.estoque.application.NotaEntradaService.PdfDownloadResult;
+import br.edu.ufape.hvu.sfar.estoque.dto.AtualizarNotaEntradaRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.NotaEntradaDetalheResponse;
 import br.edu.ufape.hvu.sfar.estoque.dto.NotaEntradaResumoResponse;
 import br.edu.ufape.hvu.sfar.estoque.dto.RegistrarNotaEntradaRequest;
@@ -58,6 +61,13 @@ public class NotaEntradaController {
             @RequestPart(value = "arquivoPdf", required = false) MultipartFile arquivoPdf) {
         NotaEntradaDetalheResponse criada = notaEntradaService.registrar(request, arquivoPdf, getAuthenticatedUserId());
         return ResponseEntity.status(HttpStatus.CREATED).body(criada);
+    }
+
+    @PatchMapping("/{id}")
+    public NotaEntradaDetalheResponse atualizarCabecalho(
+            @PathVariable Long id,
+            @Valid @RequestBody AtualizarNotaEntradaRequest request) {
+        return notaEntradaService.atualizarCabecalho(id, request);
     }
 
     @PostMapping(value = "/{id}/pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

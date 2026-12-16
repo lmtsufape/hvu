@@ -7,6 +7,8 @@ import {
   validatePdfFile,
   validateNotaEntradaForm,
   buildNotaEntradaPayload,
+  validateAtualizarNotaEntradaForm,
+  buildAtualizarNotaEntradaPayload,
   validateEntradaAvulsaForm,
   validateAjusteInventarioForm,
   validateBaixaEspecialForm,
@@ -99,4 +101,44 @@ test("validateEntradaAvulsaForm, validateAjusteInventarioForm e validateBaixaEsp
     validateBaixaEspecialForm({ tipoBaixa: "DOACAO", quantidade: 5, justificativa: "Doação oficial" }, 10),
     {}
   );
+});
+
+test("validateAtualizarNotaEntradaForm e buildAtualizarNotaEntradaPayload validam edição de cabeçalho da NF", () => {
+  const erros = validateAtualizarNotaEntradaForm({
+    fornecedorId: "",
+    numeroNotaFiscal: " ",
+    dataEmissao: "2026-12-10",
+    dataRecebimento: "2026-12-08",
+    valorTotal: -5,
+    atesteTecnico: "",
+  });
+  assert.ok(erros.fornecedorId);
+  assert.ok(erros.numeroNotaFiscal);
+  assert.ok(erros.dataRecebimento);
+  assert.ok(erros.valorTotal);
+  assert.ok(erros.atesteTecnico);
+
+  const okForm = {
+    fornecedorId: "4",
+    numeroNotaFiscal: " NF-900 ",
+    serie: " 2 ",
+    dataEmissao: "2026-12-05",
+    dataRecebimento: "2026-12-06",
+    valorTotal: "320.75",
+    processoVinculado: "  23000.999/2026  ",
+    atesteTecnico: " Conferido pelo farmacêutico ",
+    observacao: "   ",
+  };
+  assert.deepEqual(validateAtualizarNotaEntradaForm(okForm), {});
+  assert.deepEqual(buildAtualizarNotaEntradaPayload(okForm), {
+    fornecedorId: 4,
+    numeroNotaFiscal: "NF-900",
+    serie: "2",
+    dataEmissao: "2026-12-05",
+    dataRecebimento: "2026-12-06",
+    valorTotal: 320.75,
+    processoVinculado: "23000.999/2026",
+    atesteTecnico: "Conferido pelo farmacêutico",
+    observacao: null,
+  });
 });

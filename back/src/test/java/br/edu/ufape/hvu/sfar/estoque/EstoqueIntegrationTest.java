@@ -57,6 +57,7 @@ import br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoBaixaEspecial;
 import br.edu.ufape.hvu.sfar.estoque.dto.AjusteInventarioRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.AlterarSituacaoLoteRequest;
+import br.edu.ufape.hvu.sfar.estoque.dto.AtualizarNotaEntradaRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.BaixaEspecialLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.ItemNotaEntradaRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.RegistrarAcessoFisicoRequest;
@@ -508,6 +509,78 @@ class EstoqueIntegrationTest {
                         .with(roleJwt(role))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(acessoValido)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deveAtualizarCabecalhoDaNotaEntradaEValidarDuplicidadeEData() throws Exception {
+        LocalDate hoje = LocalDate.now();
+        RegistrarNotaEntradaRequest nf1 = new RegistrarNotaEntradaRequest(
+                fornecedor.getId(), "NF-EDIT-01", "1", hoje.minusDays(2), hoje.minusDays(1),
+                new BigDecimal("100.00"), "PROC-01", "Ateste inicial", "Obs inicial",
+                List.of(new ItemNotaEntradaRequest(
+                        produto.getId(), "LOT-ED-01", "Lab Ed", null, hoje.plusMonths(8),
+                        10, new BigDecimal("10.00"), "Estante A")));
+        MvcResult r1 = mockMvc.perform(multipart("/api/v1/sfar/notas-entrada")
+                        .file(new MockMultipartFile("dados", "", MediaType.APPLICATION_JSON_VALUE,
+                                objectMapper.writeValueAsBytes(nf1)))
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long nota1Id = objectMapper.readTree(r1.getResponse().getContentAsString()).get("id").asLong();
+
+        RegistrarNotaEntradaRequest nf2 = new RegistrarNotaEntradaRequest(
+                fornecedor.getId(), "NF-EDIT-02", "1", hoje.minusDays(2), hoje.minusDays(1),
+                new BigDecimal("200.00"), null, "Ateste 2", null,
+                List.of(new ItemNotaEntradaRequest(
+                        produto.getId(), "LOT-ED-02", "Lab Ed", null, hoje.plusMonths(8),
+                        5, new BigDecimal("40.00"), "Estante B")));
+        mockMvc.perform(multipart("/api/v1/sfar/notas-entrada")
+                        .file(new MockMultipartFile("dados", "", MediaType.APPLICATION_JSON_VALUE,
+                                objectMapper.writeValueAsBytes(nf2)))
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isCreated());
+
+        // Edição válida do cabeçalho -> 200
+        AtualizarNotaEntradaRequest updateOk = new AtualizarNotaEntradaRequest(
+                fornecedor.getId(), "NF-EDIT-01-CORRIGIDA", "2", hoje.minusDays(3), hoje,
+                new BigDecimal("125.50"), "PROC-999", "Ateste corrigido", "Observação corrigida");
+        mockMvc.perform(patch("/api/v1/sfar/notas-entrada/{id}", nota1Id)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateOk)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numeroNotaFiscal").value("NF-EDIT-01-CORRIGIDA"))
+                .andExpect(jsonPath("$.serie").value("2"))
+                .andExpect(jsonPath("$.processoVinculado").value("PROC-999"))
+                .andExpect(jsonPath("$.atesteTecnico").value("Ateste corrigido"))
+                .andExpect(jsonPath("$.itens.length()").value(1));
+
+        // Conflito com número+série da NF2 -> 400
+        AtualizarNotaEntradaRequest updateDup = new AtualizarNotaEntradaRequest(
+                fornecedor.getId(), "NF-EDIT-02", "1", hoje.minusDays(2), hoje,
+                new BigDecimal("125.50"), null, "Ateste", null);
+        mockMvc.perform(patch("/api/v1/sfar/notas-entrada/{id}", nota1Id)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateDup)))
+                .andExpect(status().isBadRequest());
+
+        // Data de recebimento anterior à emissão -> 400
+        AtualizarNotaEntradaRequest updateDataInvalida = new AtualizarNotaEntradaRequest(
+                fornecedor.getId(), "NF-EDIT-03", "1", hoje, hoje.minusDays(1),
+                new BigDecimal("125.50"), null, "Ateste", null);
+        mockMvc.perform(patch("/api/v1/sfar/notas-entrada/{id}", nota1Id)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateDataInvalida)))
+                .andExpect(status().isBadRequest());
+
+        // Médico não pode editar NF -> 403
+        mockMvc.perform(patch("/api/v1/sfar/notas-entrada/{id}", nota1Id)
+                        .with(roleJwt("MEDICO"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateOk)))
                 .andExpect(status().isForbidden());
     }
 }
