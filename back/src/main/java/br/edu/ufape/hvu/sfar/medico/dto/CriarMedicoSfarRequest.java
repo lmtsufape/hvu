@@ -23,8 +23,7 @@ public record CriarMedicoSfarRequest(
         @Size(max = 30, message = "O telefone deve ter no máximo 30 caracteres.")
         String telefone,
 
-        @NotBlank(message = "O CRMV é obrigatório.")
-        @Size(max = 40, message = "O CRMV deve ter no máximo 40 caracteres.")
+        @Size(max = 40, message = "O registro profissional deve ter no máximo 40 caracteres.")
         String crmv,
 
         @NotBlank(message = "A senha inicial é obrigatória.")
