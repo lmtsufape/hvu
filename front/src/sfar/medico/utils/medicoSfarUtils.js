@@ -51,6 +51,7 @@ export function buildCriarMedicoSfarPayload(values) {
     telefone: telefone || null,
     crmv: String(values?.crmv || "").trim().toUpperCase(),
     senha: String(values?.senha || ""),
+    somenteFarmacia: Boolean(values?.somenteFarmacia),
   };
 }
 

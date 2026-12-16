@@ -29,6 +29,17 @@ public record CriarMedicoSfarRequest(
 
         @NotBlank(message = "A senha inicial é obrigatória.")
         @Size(min = 8, max = 128, message = "A senha deve ter entre 8 e 128 caracteres.")
-        String senha
+        String senha,
+
+        Boolean somenteFarmacia
 ) {
+    public CriarMedicoSfarRequest(
+            String nome,
+            String email,
+            String cpf,
+            String telefone,
+            String crmv,
+            String senha) {
+        this(nome, email, cpf, telefone, crmv, senha, false);
+    }
 }

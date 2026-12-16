@@ -234,7 +234,7 @@ cd front && npm run build
 
 ## Módulo Farmácia Hospitalar (SFAR)
 
-O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V45`).
+O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD isolada** sobre o monólito do GestãoHVU, sem acoplamento à `Facade.java` legada e com migrations Flyway incrementais (`V35`–`V46`).
 
 ### Organização e Interface
 * **Backend:** `back/src/main/java/br/edu/ufape/hvu/sfar/{shared,farmaceutico,medico,configuracao,fornecedor,produto,estoque,solicitacao,notificacao,relatorio}` com mappers manuais `@Component`, DTOs `record` mínimos (`@JsonIgnoreProperties(ignoreUnknown = false)`), motor de expediente/prazos/feriados configuráveis pela interface (`ConfiguracaoSfarService`, `ExpedienteSfarPolicy`, `PrazoUtilCalculator`), gestão autônoma de médicos solicitantes e redefinição direta de senhas (`MedicoSfarService`, `ContaSfarController`), execução manual de rotinas (`RotinasSfarService`), modelos padronizados de kit (`ModeloKitService`), reservas sem baixa duplicada (`ReservaKitItem`), conferência de devolução (`ConferenciaDevolucaoItem`), alertas automáticos (`NotificacaoService`), relatórios read-only e livro de controlados (`RelatorioSfarService`), storage seguro de PDFs de nota fiscal (`NotaFiscalPdfStorage`), rotinas agendadas (`SfarSchedulingConfig`, `EstoqueScheduler`, `SolicitacaoScheduler`) e camada anticorrupção (`KeycloakFarmaciaPort`, `MedicoLookupPort`, `AnimalLookupPort`).
@@ -245,8 +245,8 @@ O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD i
 | Endpoint | Perfis autorizados | Finalidade |
 |---|---|---|
 | `GET/POST/PATCH /api/v1/sfar/farmaceuticos/**` | `FARMACEUTICO` | Perfil próprio (`/me`), primeiro acesso autenticado (`/primeiro-acesso`), listagem, cadastro, edição, ativação/inativação (`/{id}/ativo`) e redefinição direta de senha (`/{id}/redefinir-senha`) |
-| `GET/POST /api/v1/sfar/medicos/**` | `FARMACEUTICO` | Listagem unificada, cadastro autônomo de médicos veterinários/residentes e redefinição direta de senha (`/{id}/redefinir-senha`), sem permissão de exclusão |
-| `POST /api/v1/sfar/conta/alterar-senha` | `FARMACEUTICO`, `MEDICO` | Alteração da própria senha com validação da credencial atual no Keycloak (sem depender de SMTP) |
+| `GET/POST/PATCH /api/v1/sfar/medicos/**` | `FARMACEUTICO` | Listagem unificada, cadastro autônomo de médicos/solicitantes, alternância de escopo **HVU Completo + Farmácia × Somente Farmácia** (`/{id}/escopo-acesso`) e redefinição direta de senha (`/{id}/redefinir-senha`), sem permissão de exclusão |
+| `GET/POST /api/v1/sfar/conta/{escopo,alterar-senha}` | `FARMACEUTICO`, `MEDICO` | Consulta do escopo de acesso da conta (`somenteFarmacia`) e alteração da própria senha com validação da credencial atual no Keycloak (sem depender de SMTP) |
 | `GET/PUT/POST/DELETE /api/v1/sfar/configuracoes/**` | `FARMACEUTICO` (`GET /expediente` também `MEDICO`) | Parâmetros editáveis de expediente/prazos/alertas (`/restaurar-padroes`), calendário de feriados locais/recessos (`/feriados`) e execução manual sob demanda de alertas/prazos (`/executar-rotinas`) |
 | `GET/POST/PATCH/DELETE /api/v1/sfar/fornecedores/**` | `FARMACEUTICO` | Gestão completa de fornecedores, validação de CNPJ e `/opcoes` |
 | `GET/POST/PATCH/DELETE /api/v1/sfar/produtos/**` | `FARMACEUTICO` | Gestão completa de produtos, limites de estoque, controle especial e ativação/inativação |

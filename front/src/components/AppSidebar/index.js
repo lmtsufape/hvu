@@ -34,10 +34,12 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { getCurrentUsuario } from "../../../services/userService";
+import { consultarEscopoContaSfar } from "../../sfar/medico/services/medicoSfarService";
 import { logout } from "../../../common/logout";
 import styles from "./index.module.css";
 
 const STORAGE_COLLAPSED_KEY = "hvu_sidebar_collapsed";
+const STORAGE_SOMENTE_FARMACIA_KEY = "sfar_somente_farmacia";
 const EXPANDED_WIDTH = "260px";
 const COLLAPSED_WIDTH = "72px";
 
@@ -46,6 +48,7 @@ let cachedSession = {
   token: null,
   usuario: null,
   roles: [],
+  somenteFarmacia: null,
 };
 
 function getInitials(nome) {
@@ -76,11 +79,14 @@ function resolvePrimaryRole(roles = [], forcedRole = null, variant = "hvu") {
   return null;
 }
 
-function getRoleMeta(role) {
+function getRoleMeta(role, somenteFarmacia = false) {
   switch (role) {
     case "farmaceutico":
       return { label: "Farmacêutico", moduleTitle: "Farmácia SFAR", homeHref: "/sfar/farmaceutico" };
     case "medico":
+      if (somenteFarmacia) {
+        return { label: "Solicitante SFAR", moduleTitle: "Farmácia SFAR", homeHref: "/sfar/medico" };
+      }
       return { label: "Médico(a)", moduleTitle: "Clínica HVU", homeHref: "/mainMedico" };
     case "secretario":
       return { label: "Secretário(a)", moduleTitle: "Gestão HVU", homeHref: "/mainSecretario" };
@@ -95,7 +101,7 @@ function getRoleMeta(role) {
   }
 }
 
-function buildNavGroups(role, usuarioId, pathname) {
+function buildNavGroups(role, usuarioId, pathname, somenteFarmacia = false) {
   const inSfar = typeof pathname === "string" && pathname.startsWith("/sfar");
 
   if (role === "farmaceutico") {
@@ -123,7 +129,34 @@ function buildNavGroups(role, usuarioId, pathname) {
   }
 
   if (role === "medico") {
-    const groups = [
+    const sfarGroup = {
+      title: "Farmácia SFAR",
+      items: [
+        {
+          label: "Painel Farmácia",
+          href: "/sfar/medico",
+          icon: faPrescriptionBottleMedical,
+          exact: true,
+        },
+        ...(inSfar || somenteFarmacia
+          ? [
+              { label: "Nova Solicitação", href: "/sfar/medico/nova-solicitacao", icon: faClipboardList },
+              { label: "Kits Cirúrgicos", href: "/sfar/medico/novo-kit", icon: faKitMedical },
+              { label: "Controlados", href: "/sfar/medico/controlados", icon: faShieldHalved },
+              { label: "Contingência", href: "/sfar/medico/contingencia", icon: faTriangleExclamation },
+              { label: "Devoluções", href: "/sfar/medico/devolucao", icon: faRotateLeft },
+              { label: "Minhas Solicitações", href: "/sfar/medico/solicitacoes", icon: faClockRotateLeft },
+              { label: "Notificações", href: "/sfar/medico/notificacoes", icon: faBell },
+            ]
+          : []),
+      ],
+    };
+
+    if (somenteFarmacia) {
+      return [sfarGroup];
+    }
+
+    return [
       {
         title: "Clínica HVU",
         items: [
@@ -142,30 +175,8 @@ function buildNavGroups(role, usuarioId, pathname) {
           },
         ],
       },
-      {
-        title: "Farmácia SFAR",
-        items: [
-          {
-            label: "Painel Farmácia",
-            href: "/sfar/medico",
-            icon: faPrescriptionBottleMedical,
-            exact: true,
-          },
-          ...(inSfar
-            ? [
-                { label: "Nova Solicitação", href: "/sfar/medico/nova-solicitacao", icon: faClipboardList },
-                { label: "Kits Cirúrgicos", href: "/sfar/medico/novo-kit", icon: faKitMedical },
-                { label: "Controlados", href: "/sfar/medico/controlados", icon: faShieldHalved },
-                { label: "Contingência", href: "/sfar/medico/contingencia", icon: faTriangleExclamation },
-                { label: "Devoluções", href: "/sfar/medico/devolucao", icon: faRotateLeft },
-                { label: "Minhas Solicitações", href: "/sfar/medico/solicitacoes", icon: faClockRotateLeft },
-                { label: "Notificações", href: "/sfar/medico/notificacoes", icon: faBell },
-              ]
-            : []),
-        ],
-      },
+      sfarGroup,
     ];
-    return groups;
   }
 
   if (role === "secretario") {
@@ -237,6 +248,9 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roles, setRoles] = useState(() => cachedSession.roles || []);
   const [usuario, setUsuario] = useState(() => forcedUsuario || cachedSession.usuario || null);
+  const [somenteFarmacia, setSomenteFarmacia] = useState(() =>
+    Boolean(cachedSession.somenteFarmacia)
+  );
 
   // Carrega preferência visual de abrir/fechar no cliente
   useEffect(() => {
@@ -277,16 +291,21 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
     const token = typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
 
     if (!token) {
-      cachedSession = { token: null, usuario: null, roles: [] };
+      cachedSession = { token: null, usuario: null, roles: [], somenteFarmacia: null };
+      setSomenteFarmacia(false);
       return;
     }
 
-    // Leitura imediata das roles salvas no login para renderização sem atraso
+    // Leitura imediata das roles e do escopo salvos no login para renderização sem atraso
     try {
       const rawRoles = window.localStorage.getItem("roles");
       const parsed = rawRoles ? JSON.parse(rawRoles) : [];
       if (Array.isArray(parsed) && parsed.length > 0) {
         setRoles(parsed);
+      }
+      const savedSomenteFarmacia = window.localStorage.getItem(STORAGE_SOMENTE_FARMACIA_KEY);
+      if (savedSomenteFarmacia === "true" || savedSomenteFarmacia === "false") {
+        setSomenteFarmacia(savedSomenteFarmacia === "true");
       }
     } catch {
       // Ignora JSON inválido
@@ -297,6 +316,9 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
       if (cachedSession.roles?.length) {
         setRoles(cachedSession.roles);
       }
+      if (cachedSession.somenteFarmacia !== null) {
+        setSomenteFarmacia(Boolean(cachedSession.somenteFarmacia));
+      }
       return;
     }
 
@@ -306,9 +328,34 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
         if (!active || !data) return;
         const nextRoles = Array.isArray(data.roles) ? data.roles : [];
         const nextUsuario = data.usuario || null;
-        cachedSession = { token, usuario: nextUsuario, roles: nextRoles };
+        const resolved = resolvePrimaryRole(nextRoles, forcedRole, variant);
+        let nextSomenteFarmacia = false;
+        if (resolved === "medico") {
+          try {
+            const escopo = await consultarEscopoContaSfar();
+            nextSomenteFarmacia = Boolean(escopo?.somenteFarmacia);
+          } catch {
+            nextSomenteFarmacia = false;
+          }
+          try {
+            window.localStorage.setItem(
+              STORAGE_SOMENTE_FARMACIA_KEY,
+              String(nextSomenteFarmacia)
+            );
+          } catch {
+            // Ignora erro de storage
+          }
+        }
+        cachedSession = {
+          token,
+          usuario: nextUsuario,
+          roles: nextRoles,
+          somenteFarmacia: nextSomenteFarmacia,
+        };
+        if (!active) return;
         setRoles(nextRoles);
         setUsuario(forcedUsuario || nextUsuario);
+        setSomenteFarmacia(nextSomenteFarmacia);
       } catch {
         // Mantém fallback do localStorage
       }
@@ -318,18 +365,21 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
     return () => {
       active = false;
     };
-  }, [forcedUsuario]);
+  }, [forcedUsuario, forcedRole, variant]);
 
   const primaryRole = useMemo(
     () => resolvePrimaryRole(roles, forcedRole, variant),
     [roles, forcedRole, variant]
   );
 
-  const roleMeta = useMemo(() => getRoleMeta(primaryRole), [primaryRole]);
+  const roleMeta = useMemo(
+    () => getRoleMeta(primaryRole, somenteFarmacia),
+    [primaryRole, somenteFarmacia]
+  );
 
   const navGroups = useMemo(
-    () => buildNavGroups(primaryRole, usuario?.id, router.pathname),
-    [primaryRole, usuario?.id, router.pathname]
+    () => buildNavGroups(primaryRole, usuario?.id, router.pathname, somenteFarmacia),
+    [primaryRole, usuario?.id, router.pathname, somenteFarmacia]
   );
 
   const isCompact = collapsed && !mobileOpen;
@@ -370,7 +420,12 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
   };
 
   const handleLogoutClick = () => {
-    cachedSession = { token: null, usuario: null, roles: [] };
+    cachedSession = { token: null, usuario: null, roles: [], somenteFarmacia: null };
+    try {
+      window.localStorage.removeItem(STORAGE_SOMENTE_FARMACIA_KEY);
+    } catch {
+      // Ignora erro
+    }
     if (variant === "lapa" || primaryRole === "patologista" || primaryRole === "admin_lapa") {
       try {
         window.localStorage.removeItem("token");

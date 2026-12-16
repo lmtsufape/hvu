@@ -17,3 +17,15 @@ export async function cadastrarMedicoSfar(payload) {
 export async function redefinirSenhaMedicoSfar(id, novaSenha) {
   await api.post(`/sfar/medicos/${id}/redefinir-senha`, { novaSenha });
 }
+
+export async function alterarEscopoAcessoMedicoSfar(id, somenteFarmacia) {
+  const response = await api.patch(`/sfar/medicos/${id}/escopo-acesso`, {
+    somenteFarmacia: Boolean(somenteFarmacia),
+  });
+  return response.data;
+}
+
+export async function consultarEscopoContaSfar() {
+  const response = await api.get("/sfar/conta/escopo");
+  return response.data;
+}

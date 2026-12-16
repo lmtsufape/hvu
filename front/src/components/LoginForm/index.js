@@ -7,6 +7,7 @@ import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 import { getCurrentUsuario } from "../../../services/userService";
+import { consultarEscopoContaSfar } from "../../sfar/medico/services/medicoSfarService";
 import { toast } from "react-toastify";
 
 function FormularioLogin() {
@@ -58,7 +59,6 @@ function FormularioLogin() {
       try {
         setIsLoading(true);
         const loginData = await postLogin(login, senha);
-        setIsLoading(false);
         let roles = Array.isArray(loginData?.roles) ? loginData.roles : [];
         try {
           const userData = await getCurrentUsuario();
@@ -73,18 +73,43 @@ function FormularioLogin() {
         }
         if (roles.length > 0) {
           if (roles.includes("secretario")) {
+            setIsLoading(false);
             router.push("/mainSecretario");
           } else if (roles.includes("medico")) {
-            router.push("/mainMedico");
+            let somenteFarmacia = false;
+            try {
+              const escopo = await consultarEscopoContaSfar();
+              somenteFarmacia = Boolean(escopo?.somenteFarmacia);
+            } catch {
+              somenteFarmacia = false;
+            }
+            try {
+              window.localStorage.setItem(
+                "sfar_somente_farmacia",
+                String(somenteFarmacia)
+              );
+            } catch {
+              // Ignora erro de storage
+            }
+            setIsLoading(false);
+            router.push(somenteFarmacia ? "/sfar/medico" : "/mainMedico");
           } else if (roles.includes("tutor")) {
+            setIsLoading(false);
             router.push("/mainTutor");
           } else if (roles.includes("patologista")) {
+            setIsLoading(false);
             router.push("/lapa/telaprincipallaudos");
           } else if (roles.includes("admin_lapa")) {
+            setIsLoading(false);
             router.push("/lapa/homeAdmin");
           } else if (roles.includes("farmaceutico")) {
+            setIsLoading(false);
             router.push("/sfar/farmaceutico");
+          } else {
+            setIsLoading(false);
           }
+        } else {
+          setIsLoading(false);
         }
       } catch (error) {
         if (error?.response?.status === 401) {
