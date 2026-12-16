@@ -6,14 +6,16 @@ import { SubHeaderGeral } from "@/components/Lapa/SubHeader";
 import "@/styles/styles.css";
 
 function LapaUpdateMeuPerfilPage() {
-    return (
-        <div className="divPai">
-            < Header03 />
-            < SubHeaderGeral />
-            <UpdateMeuPerfil />
-            < Footer />
-        </div>
-    );
+  return (
+    <div className="divPai">
+      <Header03 />
+      <SubHeaderGeral />
+      <div className="flexStyle">
+        <UpdateMeuPerfil />
+      </div>
+      <Footer />
+    </div>
+  );
 }
 
 export default LapaUpdateMeuPerfilPage;
