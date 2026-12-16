@@ -247,6 +247,49 @@ class MedicoSfarIntegrationTest {
     }
 
     @Test
+    @WithMockUser(roles = "FARMACEUTICO")
+    void devePermitirCadastrarEstagiariosSemCrmvOuRegistroSemConflito() throws Exception {
+        when(keycloakFarmaciaPort.criarUsuarioMedico(anyString(), anyString(), anyString()))
+                .thenReturn("kc-sub-estagiario-1", "kc-sub-estagiario-2");
+
+        CriarMedicoSfarRequest estagiario1 = new CriarMedicoSfarRequest(
+                "Lucas Estagiário",
+                "lucas.estagiario@hvu.edu.br",
+                "666.777.888-99",
+                "(87) 98222-3333",
+                null,
+                "SenhaEstag123",
+                true
+        );
+
+        mockMvc.perform(post("/api/v1/sfar/medicos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(estagiario1)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value("Lucas Estagiário"))
+                .andExpect(jsonPath("$.crmv").doesNotExist())
+                .andExpect(jsonPath("$.somenteFarmacia").value(true));
+
+        CriarMedicoSfarRequest estagiario2 = new CriarMedicoSfarRequest(
+                "Marina Estagiária",
+                "marina.estagiaria@hvu.edu.br",
+                "777.888.999-00",
+                null,
+                "   ",
+                "SenhaEstag456",
+                true
+        );
+
+        mockMvc.perform(post("/api/v1/sfar/medicos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(estagiario2)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value("Marina Estagiária"))
+                .andExpect(jsonPath("$.crmv").doesNotExist())
+                .andExpect(jsonPath("$.somenteFarmacia").value(true));
+    }
+
+    @Test
     @WithMockUser(roles = "MEDICO")
     void medicoNaoDeveAcessarGestaoDeMedicosSfar() throws Exception {
         mockMvc.perform(get("/api/v1/sfar/medicos")).andExpect(status().isForbidden());

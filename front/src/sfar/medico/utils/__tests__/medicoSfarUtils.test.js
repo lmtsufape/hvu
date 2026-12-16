@@ -19,7 +19,7 @@ test("validateMedicoSfarForm valida obrigatorios, CPF e confirmacao de senha", (
   assert.ok(erros.nome);
   assert.ok(erros.email);
   assert.ok(erros.cpf);
-  assert.ok(erros.crmv);
+  assert.equal(erros.crmv, undefined);
   assert.ok(erros.senha);
   assert.ok(erros.confirmarSenha);
 
@@ -52,16 +52,17 @@ test("validateMedicoSfarForm valida obrigatorios, CPF e confirmacao de senha", (
     somenteFarmacia: false,
   });
 
-  const payloadSomenteFarmacia = buildCriarMedicoSfarPayload({
-    nome: "Dra. Patologista",
-    email: "patologia@ufape.edu.br",
+  const payloadEstagiario = buildCriarMedicoSfarPayload({
+    nome: "Estagiário HVU",
+    email: "estagiario@ufape.edu.br",
     cpf: "123.456.789-01",
     telefone: "(87) 99999-1111",
-    crmv: "crmv-pe 9000",
+    crmv: "   ",
     senha: "SenhaSegura123",
     somenteFarmacia: true,
   });
-  assert.equal(payloadSomenteFarmacia.somenteFarmacia, true);
+  assert.equal(payloadEstagiario.somenteFarmacia, true);
+  assert.equal(payloadEstagiario.crmv, null);
 });
 
 test("validateRedefinirSenhaForm e validateAlterarPropriaSenhaForm aplicam regras de senha", () => {

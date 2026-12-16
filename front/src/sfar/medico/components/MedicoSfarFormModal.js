@@ -114,13 +114,13 @@ function MedicoSfarFormModal({ open, onClose, onSaved }) {
 
               <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="sfar-med-crmv">
-                  CRMV ou SIAPE / Matrícula <span className={ui.requiredMark}>*</span>
+                  CRMV / Registro (opcional)
                 </label>
                 <input
                   id="sfar-med-crmv"
                   type="text"
                   className={`${ui.formControl} ${errors.crmv ? ui.formControlError : ""}`}
-                  placeholder="Ex.: CRMV-PE 54321 ou SIAPE 1234567"
+                  placeholder="Ex.: CRMV-PE 54321, SIAPE ou vazio (estagiário)"
                   value={values.crmv}
                   onChange={(e) => handleChange("crmv", e.target.value)}
                 />

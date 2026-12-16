@@ -105,12 +105,15 @@ function MedicosSfarManager() {
     },
     {
       key: "crmv",
-      label: "CRMV / SIAPE",
-      render: (row) => (
-        <StatusBadge tone="info" icon="stethoscope">
-          {row.crmv || "—"}
-        </StatusBadge>
-      ),
+      label: "CRMV / Registro",
+      render: (row) =>
+        row.crmv ? (
+          <StatusBadge tone="info" icon="stethoscope">
+            {row.crmv}
+          </StatusBadge>
+        ) : (
+          <StatusBadge tone="neutral">Sem registro</StatusBadge>
+        ),
     },
     {
       key: "escopo",

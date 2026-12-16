@@ -12,7 +12,6 @@ export function validateMedicoSfarForm(values) {
   const email = String(values?.email || "").trim();
   const cpf = String(values?.cpf || "").trim();
   const cpfDigits = cpf.replace(/\D/g, "");
-  const crmv = String(values?.crmv || "").trim();
   const senha = String(values?.senha || "");
   const confirmarSenha = String(values?.confirmarSenha || "");
 
@@ -29,9 +28,6 @@ export function validateMedicoSfarForm(values) {
   } else if (cpfDigits.length !== 11) {
     errors.cpf = "Informe um CPF com 11 dígitos.";
   }
-  if (!crmv) {
-    errors.crmv = "O CRMV ou registro (SIAPE/matrícula) é obrigatório.";
-  }
   if (!senha || senha.length < 8) {
     errors.senha = "A senha inicial deve ter no mínimo 8 caracteres.";
   }
@@ -44,12 +40,13 @@ export function validateMedicoSfarForm(values) {
 
 export function buildCriarMedicoSfarPayload(values) {
   const telefone = String(values?.telefone || "").trim();
+  const crmv = String(values?.crmv || "").trim();
   return {
     nome: String(values?.nome || "").trim(),
     email: String(values?.email || "").trim().toLowerCase(),
     cpf: String(values?.cpf || "").trim(),
     telefone: telefone || null,
-    crmv: String(values?.crmv || "").trim().toUpperCase(),
+    crmv: crmv ? crmv.toUpperCase() : null,
     senha: String(values?.senha || ""),
     somenteFarmacia: Boolean(values?.somenteFarmacia),
   };

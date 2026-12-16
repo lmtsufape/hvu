@@ -50,7 +50,9 @@ public class MedicoSfarService {
         String telefone = request.telefone() == null || request.telefone().isBlank()
                 ? null
                 : request.telefone().trim();
-        String crmv = request.crmv().trim().toUpperCase();
+        String crmv = request.crmv() == null || request.crmv().isBlank()
+                ? null
+                : request.crmv().trim().toUpperCase();
 
         if (medicoLookupPort.existeEmailEmUso(email)) {
             throw new DuplicateAccountException("médico", "e-mail");
@@ -58,7 +60,7 @@ public class MedicoSfarService {
         if (medicoLookupPort.existeCpfEmUso(cpf)) {
             throw new DuplicateAccountException("médico", "CPF");
         }
-        if (medicoLookupPort.existeCrmvEmUso(crmv)) {
+        if (crmv != null && medicoLookupPort.existeCrmvEmUso(crmv)) {
             throw new DuplicateAccountException("médico", "CRMV");
         }
 
