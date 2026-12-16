@@ -34,7 +34,10 @@ public record AbrirSolicitacaoContingenciaRequest(
         String setor,
 
         @Positive(message = "Médico responsável informado é inválido.")
-        Long medicoId
+        Long medicoId,
+
+        @Size(max = 180, message = "A identificação do paciente avulso deve ter no máximo 180 caracteres.")
+        String pacienteAvulso
 ) {
     public AbrirSolicitacaoContingenciaRequest(
             Long animalId,
@@ -43,7 +46,7 @@ public record AbrirSolicitacaoContingenciaRequest(
             String justificativaContingencia,
             String observacoesMedico,
             List<ItemSolicitacaoCreateRequest> itens) {
-        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, null, null);
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, null, null, null);
     }
 
     public AbrirSolicitacaoContingenciaRequest(
@@ -54,6 +57,18 @@ public record AbrirSolicitacaoContingenciaRequest(
             String observacoesMedico,
             List<ItemSolicitacaoCreateRequest> itens,
             String setor) {
-        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, null);
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, null, null);
+    }
+
+    public AbrirSolicitacaoContingenciaRequest(
+            Long animalId,
+            CategoriaSolicitacao categoria,
+            String motivoContingencia,
+            String justificativaContingencia,
+            String observacoesMedico,
+            List<ItemSolicitacaoCreateRequest> itens,
+            String setor,
+            Long medicoId) {
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, medicoId, null);
     }
 }

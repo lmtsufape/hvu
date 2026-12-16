@@ -35,6 +35,7 @@ function NovaSolicitacaoGeralForm({ usuario }) {
   const [buscaAnimal, setBuscaAnimal] = useState("");
   const [animaisEncontrados, setAnimaisEncontrados] = useState([]);
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
+  const [pacienteAvulso, setPacienteAvulso] = useState("");
   const [buscandoAnimais, setBuscandoAnimais] = useState(false);
 
   const [setorSelecionado, setSetorSelecionado] = useState("");
@@ -144,6 +145,10 @@ function NovaSolicitacaoGeralForm({ usuario }) {
           nome: ultima.animalNome,
           codigoProntuario: ultima.animalProntuario,
         });
+        setPacienteAvulso("");
+      } else if (ultima.pacienteAvulso) {
+        setAnimalSelecionado(null);
+        setPacienteAvulso(ultima.pacienteAvulso);
       }
       if (ultima.setor) {
         if (SETORES_HVU.includes(ultima.setor)) {
@@ -186,6 +191,7 @@ function NovaSolicitacaoGeralForm({ usuario }) {
     try {
       const payload = buildAbrirSolicitacaoGeralPayload({
         animalId: animalSelecionado?.id || null,
+        pacienteAvulso: animalSelecionado ? null : pacienteAvulso,
         setor: setorFinal,
         itens,
         observacoesMedico,
@@ -405,6 +411,7 @@ function NovaSolicitacaoGeralForm({ usuario }) {
                       type="button"
                       onClick={() => {
                         setAnimalSelecionado(animal);
+                        setPacienteAvulso("");
                         setAnimaisEncontrados([]);
                         setBuscaAnimal("");
                       }}
@@ -433,6 +440,22 @@ function NovaSolicitacaoGeralForm({ usuario }) {
                   ))}
                 </div>
               )}
+
+              <div className={ui.formGroup} style={{ marginTop: 14 }}>
+                <label className={ui.formLabel} htmlFor="sfar-geral-paciente-avulso">
+                  Ou informe paciente/caso avulso (opcional — sem cadastro no HVU)
+                </label>
+                <input
+                  id="sfar-geral-paciente-avulso"
+                  type="text"
+                  maxLength={180}
+                  className={ui.formControl}
+                  placeholder="Ex.: Canino SRD sem tutor — Necropsia #42, ou deixe vazio para uso do setor"
+                  value={pacienteAvulso}
+                  onChange={(e) => setPacienteAvulso(e.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
             </div>
           )}
         </section>

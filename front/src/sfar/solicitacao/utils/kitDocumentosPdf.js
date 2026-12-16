@@ -29,7 +29,11 @@ export function gerarEtiquetaKitPdf(detalhe) {
   }
   y += 6;
   doc.text(
-    `Paciente: ${detalhe.animal ? `${detalhe.animal.nome} (Prontuário ${detalhe.animal.codigoProntuario || "—"})` : "Não vinculado"}`,
+    `Paciente: ${
+      detalhe.animal
+        ? `${detalhe.animal.nome} (Prontuário ${detalhe.animal.codigoProntuario || "—"})`
+        : detalhe.pacienteAvulso || "Não vinculado"
+    }`,
     10,
     y
   );
@@ -80,7 +84,11 @@ export function gerarTermoRetiradaPdf(detalhe) {
   doc.text(`Farmacêutico Responsável: ${detalhe.farmaceuticoNome || "—"} (${detalhe.farmaceuticoCrf || "—"})`, 14, y);
   y += 6;
   doc.text(
-    `Paciente: ${detalhe.animal ? `${detalhe.animal.nome} (Prontuário ${detalhe.animal.codigoProntuario || "—"})` : "Não vinculado"}`,
+    `Paciente: ${
+      detalhe.animal
+        ? `${detalhe.animal.nome} (Prontuário ${detalhe.animal.codigoProntuario || "—"})`
+        : detalhe.pacienteAvulso || "Não vinculado"
+    }`,
     14,
     y
   );

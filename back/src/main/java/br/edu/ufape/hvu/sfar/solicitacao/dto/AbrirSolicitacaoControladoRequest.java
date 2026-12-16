@@ -25,7 +25,10 @@ public record AbrirSolicitacaoControladoRequest(
         String justificativaReservaPessoal,
 
         @Size(max = 120, message = "Setor deve ter no máximo 120 caracteres.")
-        String setor
+        String setor,
+
+        @Size(max = 180, message = "A identificação do paciente avulso deve ter no máximo 180 caracteres.")
+        String pacienteAvulso
 ) {
     public AbrirSolicitacaoControladoRequest(
             Long animalId,
@@ -33,6 +36,16 @@ public record AbrirSolicitacaoControladoRequest(
             String observacoesMedico,
             String justificativaForaExpediente,
             String justificativaReservaPessoal) {
-        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, null);
+        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, null, null);
+    }
+
+    public AbrirSolicitacaoControladoRequest(
+            Long animalId,
+            List<ItemSolicitacaoCreateRequest> itens,
+            String observacoesMedico,
+            String justificativaForaExpediente,
+            String justificativaReservaPessoal,
+            String setor) {
+        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, setor, null);
     }
 }

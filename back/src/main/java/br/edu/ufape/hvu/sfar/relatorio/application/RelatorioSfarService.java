@@ -65,7 +65,7 @@ public class RelatorioSfarService {
                     m.nome,
                     m.crmv,
                     s.setor,
-                    a.nome,
+                    COALESCE(a.nome, s.pacienteAvulso),
                     a.codigoProntuario,
                     (SELECT COUNT(i.id) FROM ItemSolicitacao i WHERE i.solicitacao.id = s.id)
                 )
@@ -406,7 +406,7 @@ public class RelatorioSfarService {
                     sol.getNumeroProtocolo(),
                     sol.getMedico().getNome(),
                     sol.getMedico().getCrmv(),
-                    sol.getAnimal() != null ? sol.getAnimal().getNome() : null,
+                    sol.obterIdentificacaoPaciente(),
                     sol.getAnimal() != null ? sol.getAnimal().getCodigoProntuario() : null,
                     d.getFarmaceutico().getNome(),
                     "Dispensação vinculada à solicitação " + sol.getNumeroProtocolo()
@@ -455,7 +455,7 @@ public class RelatorioSfarService {
                     sol.getNumeroProtocolo(),
                     sol.getMedico().getNome(),
                     sol.getMedico().getCrmv(),
-                    sol.getAnimal() != null ? sol.getAnimal().getNome() : null,
+                    sol.obterIdentificacaoPaciente(),
                     sol.getAnimal() != null ? sol.getAnimal().getCodigoProntuario() : null,
                     c.getFarmaceutico().getNome(),
                     c.getJustificativa() != null ? c.getJustificativa() : c.getObservacao()

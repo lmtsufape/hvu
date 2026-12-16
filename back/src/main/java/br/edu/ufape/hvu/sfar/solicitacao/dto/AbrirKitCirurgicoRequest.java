@@ -29,7 +29,10 @@ public record AbrirKitCirurgicoRequest(
         List<@Valid ItemSolicitacaoCreateRequest> itens,
 
         @Size(max = 120, message = "Setor deve ter no máximo 120 caracteres.")
-        String setor
+        String setor,
+
+        @Size(max = 180, message = "A identificação do paciente avulso deve ter no máximo 180 caracteres.")
+        String pacienteAvulso
 ) {
     public AbrirKitCirurgicoRequest(
             Long animalId,
@@ -38,6 +41,17 @@ public record AbrirKitCirurgicoRequest(
             String justificativaUrgenciaKit,
             String observacoesMedico,
             List<ItemSolicitacaoCreateRequest> itens) {
-        this(animalId, dataProcedimento, urgenciaKit, justificativaUrgenciaKit, observacoesMedico, itens, null);
+        this(animalId, dataProcedimento, urgenciaKit, justificativaUrgenciaKit, observacoesMedico, itens, null, null);
+    }
+
+    public AbrirKitCirurgicoRequest(
+            Long animalId,
+            LocalDateTime dataProcedimento,
+            boolean urgenciaKit,
+            String justificativaUrgenciaKit,
+            String observacoesMedico,
+            List<ItemSolicitacaoCreateRequest> itens,
+            String setor) {
+        this(animalId, dataProcedimento, urgenciaKit, justificativaUrgenciaKit, observacoesMedico, itens, setor, null);
     }
 }

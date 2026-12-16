@@ -48,12 +48,23 @@ test("buildAbrirSolicitacaoGeralPayload normaliza campos opcionais, setor e num�
 
   assert.deepEqual(payload, {
     animalId: 12,
+    pacienteAvulso: null,
     setor: "Centro Cirúrgico",
     itens: [{ produtoId: 3, quantidadeSolicitada: 5, observacao: "uso clinico" }],
     observacoesMedico: "Urgente",
     justificativaForaExpediente: null,
     justificativaReservaPessoal: null,
   });
+
+  const payloadAvulso = buildAbrirSolicitacaoGeralPayload({
+    animalId: null,
+    pacienteAvulso: "  Canino SRD sem tutor — Necropsia #42  ",
+    setor: "Necropsia / LAPA",
+    itens: [{ produtoId: "3", quantidadeSolicitada: "2", observacao: "" }],
+    observacoesMedico: "",
+  });
+  assert.equal(payloadAvulso.animalId, null);
+  assert.equal(payloadAvulso.pacienteAvulso, "Canino SRD sem tutor — Necropsia #42");
 
   assert.equal(resolverSetorFinal("Ambulatório", ""), "Ambulatório");
   assert.equal(resolverSetorFinal(OUTRO_SETOR_VALUE, "  UTI Felina  "), "UTI Felina");

@@ -79,6 +79,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
   const [buscaAnimal, setBuscaAnimal] = useState("");
   const [animaisEncontrados, setAnimaisEncontrados] = useState([]);
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
+  const [pacienteAvulso, setPacienteAvulso] = useState("");
   const [buscandoAnimais, setBuscandoAnimais] = useState(false);
 
   const [setorSelecionado, setSetorSelecionado] = useState(isKit ? "Centro Cirúrgico" : "");
@@ -260,6 +261,10 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
           nome: ultima.animalNome,
           codigoProntuario: ultima.animalProntuario,
         });
+        setPacienteAvulso("");
+      } else if (ultima.pacienteAvulso) {
+        setAnimalSelecionado(null);
+        setPacienteAvulso(ultima.pacienteAvulso);
       }
       if (ultima.setor) {
         if (SETORES_HVU.includes(ultima.setor)) {
@@ -297,6 +302,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
       try {
         const payload = buildAbrirSolicitacaoGeralPayload({
           animalId: animalSelecionado?.id,
+          pacienteAvulso: animalSelecionado ? null : pacienteAvulso,
           setor: setorFinal,
           itens,
           observacoesMedico,
@@ -325,6 +331,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
       try {
         created = await abrirSolicitacaoContingencia({
           animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
+          pacienteAvulso: animalSelecionado ? null : (pacienteAvulso.trim() || null),
           categoria: null,
           setor: setorFinal,
           medicoId: isFarmaceutico ? Number(medicoSelecionadoId) : null,
@@ -357,6 +364,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
       try {
         created = await abrirKitCirurgico({
           animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
+          pacienteAvulso: animalSelecionado ? null : (pacienteAvulso.trim() || null),
           setor: setorFinal,
           dataProcedimento: dataProcedimentoIso,
           urgenciaKit: Boolean(urgenciaKit || exigeUrgencia),
@@ -861,6 +869,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
                       type="button"
                       onClick={() => {
                         setAnimalSelecionado(a);
+                        setPacienteAvulso("");
                         setAnimaisEncontrados([]);
                       }}
                       style={{
@@ -879,6 +888,22 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
                   ))}
                 </div>
               )}
+
+              <div className={ui.formGroup} style={{ marginTop: 14 }}>
+                <label className={ui.formLabel} htmlFor="sfar-especial-paciente-avulso">
+                  Ou informe paciente/caso avulso (opcional — sem cadastro no HVU)
+                </label>
+                <input
+                  id="sfar-especial-paciente-avulso"
+                  type="text"
+                  maxLength={180}
+                  className={ui.formControl}
+                  placeholder="Ex.: Canino SRD sem tutor — Necropsia #42, ou deixe vazio para uso do setor"
+                  value={pacienteAvulso}
+                  onChange={(e) => setPacienteAvulso(e.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
             </>
           )}
         </section>
