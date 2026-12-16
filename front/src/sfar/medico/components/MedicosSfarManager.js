@@ -105,7 +105,7 @@ function MedicosSfarManager() {
     },
     {
       key: "crmv",
-      label: "CRMV / Registro",
+      label: "CRMV / SIAPE",
       render: (row) => (
         <StatusBadge tone="info" icon="stethoscope">
           {row.crmv || "—"}
@@ -225,7 +225,7 @@ function MedicosSfarManager() {
           <input
             type="text"
             className={ui.searchInput}
-            placeholder="Buscar por nome, CRMV, CPF ou e-mail..."
+            placeholder="Buscar por nome, CRMV/SIAPE, CPF ou e-mail..."
             value={termo}
             onChange={(e) => setTermo(e.target.value)}
             aria-label="Buscar médicos e solicitantes"

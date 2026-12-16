@@ -1,3 +1,35 @@
+const CATEGORIAS_PADRAO_PRODUTO = [
+  "Medicamento",
+  "Material Hospitalar",
+  "Insumo Cirúrgico",
+  "Solução",
+  "Antisséptico",
+];
+
+const UNIDADES_PADRAO_PRODUTO = [
+  "UN",
+  "CX",
+  "FR",
+  "AMP",
+  "COMP",
+  "ML",
+  "G",
+  "PCT",
+];
+
+function mergeOpcoesTexto(padroes = [], existentes = []) {
+  const mapa = new Map();
+  [...padroes, ...existentes].forEach((valor) => {
+    const limpo = String(valor || "").trim();
+    if (!limpo) return;
+    const chave = limpo.toLowerCase();
+    if (!mapa.has(chave)) {
+      mapa.set(chave, limpo);
+    }
+  });
+  return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
 function parseValorUnitario(valor) {
   if (valor === null || valor === undefined || valor === "") {
     return NaN;
@@ -141,6 +173,9 @@ function extractApiErrorMessage(error, fallbackMessage = "") {
 }
 
 module.exports = {
+  CATEGORIAS_PADRAO_PRODUTO,
+  UNIDADES_PADRAO_PRODUTO,
+  mergeOpcoesTexto,
   parseValorUnitario,
   parseInteiroOpcional,
   validateProdutoForm,

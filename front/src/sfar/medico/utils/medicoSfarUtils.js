@@ -30,7 +30,7 @@ export function validateMedicoSfarForm(values) {
     errors.cpf = "Informe um CPF com 11 dígitos.";
   }
   if (!crmv) {
-    errors.crmv = "O CRMV é obrigatório.";
+    errors.crmv = "O CRMV ou registro (SIAPE/matrícula) é obrigatório.";
   }
   if (!senha || senha.length < 8) {
     errors.senha = "A senha inicial deve ter no mínimo 8 caracteres.";

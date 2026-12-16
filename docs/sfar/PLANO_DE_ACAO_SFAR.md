@@ -265,7 +265,7 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 
 > **Regra obrigatória:** O Hibernate opera com `ddl-auto: validate`. **A cada criação ou alteração em qualquer `@Entity` / model, uma nova migration Flyway incremental (`V{n+1}__descricao_snake_case.sql`) DEVE ser criada na mesma entrega.** Nunca altere uma migration já aplicada em ambiente compartilhado/produção.
 
-### Migrations SFAR Aplicadas (`V35`–`V45` — Imutáveis)
+### Migrations SFAR Aplicadas (`V35`–`V46` — Imutáveis)
 - **`V35__criar_tabela_produto.sql`:** cria tabela `produto` (`id`, `codigo` UNIQUE, `nome`, `descricao`, `categoria VARCHAR(255)`, `unidade_medida VARCHAR(255)`, `valor_unitario DOUBLE PRECISION CHECK >= 0`, `documento_registro`).
 - **`V36__adicionar_ativo_em_produto.sql`:** adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `produto`.
 - **`V37__criar_tabela_fornecedor.sql`:** cria tabela `fornecedor` (`id`, `nome`, `cnpj VARCHAR(14)` UNIQUE, `contato`, `email`, `ativo BOOLEAN NOT NULL DEFAULT TRUE`).
@@ -277,7 +277,8 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 - **`V43__adicionar_setor_em_sfar_solicitacao.sql`:** adiciona coluna `setor VARCHAR(120)` + índice `idx_sfar_sol_setor` em `sfar_solicitacao` (sem alterar a entidade legada `Medico`).
 - **`V44__criar_autonomia_operacional_sfar.sql` *(aplicada — Fase 5)*:** cria tabela singleton `sfar_configuracao` (já populada com os padrões vigentes via `INSERT ... ON CONFLICT DO NOTHING`), cria tabela `sfar_feriado` (feriados locais/estaduais e recessos UFAPE com suporte a recorrência anual) e adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `farmaceutico` para ativação/inativação sincronizada com o Keycloak.
 - **`V45__adicionar_paciente_avulso_em_sfar_solicitacao.sql` *(aplicada)*:** adiciona coluna opcional `paciente_avulso VARCHAR(180)` em `sfar_solicitacao` para registrar identificação livre de paciente/caso (ex.: necropsia, animal sem tutor/prontuário) sem poluir ou duplicar registros de `animal`/`tutor` do HVU.
-- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V46__...`, sempre sincronizado com os models.
+- **`V46__criar_perfil_solicitante_sfar.sql` *(aplicada)*:** cria tabela isolada `sfar_perfil_solicitante (medico_id PK/FK → medico(id), somente_farmacia BOOLEAN NOT NULL DEFAULT FALSE, atualizado_em TIMESTAMP)` para controle de escopo **HVU Completo + Farmácia × Somente Farmácia** sem criar nova role no Keycloak e sem alterar `Medico.java`.
+- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V47__...`, sempre sincronizado com os models.
 
 ---
 
@@ -509,7 +510,10 @@ Em vez de jogar 6–7 cards da farmácia diretamente na tela inicial do médico 
 - **PRs `#1047`–`#1049` (Evoluções pós-auditoria na `develop`):**
   - **`V43`** adicionando campo `setor` em `sfar_solicitacao`, abertura de contingência iniciada pelo farmacêutico selecionando o médico solicitante, limpeza visual dos cards do dashboard e **Primeiro Acesso Autenticado pelo Keycloak** (`POST /api/v1/sfar/farmaceuticos/primeiro-acesso` + `PrimeiroAcessoFarmaceuticoCard`) permitindo provisionar o 1º farmacêutico em homologação/produção sem acesso a secrets de deploy.
 - **PR `#1050` — Fase 5 (Autonomia Operacional da Farmácia — Concluída):** migration **`V44`** + gestão autônoma de médicos (`/sfar/farmaceutico/medicos`), ativação/inativação de farmacêuticos e redefinição direta de senhas sem depender de SMTP (`Equipe SFAR`, `Médicos` e *"Alterar senha"*), feriados locais/recessos, parâmetros operacionais editáveis na tela e execução manual sob demanda de rotinas (`/sfar/farmaceutico/configuracoes`), validados com **140/140** testes backend (Testcontainers), **36/36** testes frontend e `npm run build`.
-- **PR `#1051` — Paciente Avulso nas Solicitações (Concluída):** migration **`V45`** adicionando coluna opcional `paciente_avulso VARCHAR(180)` em `sfar_solicitacao`, permitindo registrar casos sem cadastro no HVU (ex.: necropsia, animal sem tutor/prontuário) em todos os 4 fluxos, com busca unificada (`COALESCE`), repetição de solicitação anterior, exibição em detalhe, etiquetas/termos de kit e relatórios/livro de controlados (**141/141** testes backend, **36/36** testes frontend e `npm run build`).
+- **PR `#1051` — Paciente Avulso nas Solicitações (Concluída):** migration **`V45`** adicionando coluna opcional `paciente_avulso VARCHAR(180)` em `sfar_solicitacao`, permitindo registrar casos sem cadastro no HVU (ex.: necropsia, animal sem tutor/prontuário) em todos os 4 fluxos, com busca unificada (`COALESCE`), repetição de solicitação anterior, exibição em detalhe, etiquetas/termos de kit e relatórios/livro de controlados.
+- **PR `#1052` — Edição de Cabeçalho de Nota de Entrada (Concluída):** `PATCH /api/v1/sfar/notas-entrada/{id}` + `EditarNotaEntradaModal` para corrigir metadados fiscais sem quebrar a trilha imutável de estoque.
+- **PRs `#1053`–`#1054` — Controle de Escopo Somente Farmácia (`V46`), Médicos Legados e Novo Meu Perfil (Concluídas):** tabela `sfar_perfil_solicitante`, alternância a qualquer momento entre **HVU Completo + Farmácia** e **Somente Farmácia** (inclusive para médicos legados com `deleted IS NULL`), ocultação automática de Agendamentos/Fichas na `AppSidebar`/`LoginForm`/`/sfar/medico`/`/mainMedico`, e modernização completa das telas **Meu Perfil** e **Editar Meu Perfil** para todos os 6 perfis do HVU (**144/144** testes backend + **38/38** testes frontend + `npm run build`).
+- **Acabamento Final de Produção (Concluído):** botão universal **Baixar PDF** disponível em **todas** as solicitações (Geral, Controlados, Contingência e Kit Cirúrgico, em qualquer status, tanto na listagem quanto no detalhe), sugestões dinâmicas de categorias/unidades já usadas no catálogo (`ProdutoFormModal`) e rótulo explícito `CRMV ou SIAPE / Matrícula` para solicitantes sem CRMV.
 
 ---
 
@@ -690,12 +694,12 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
 - [x] Implementar `SfarSeedOrchestrator` + os 6 seeders determinísticos/idempotentes (`@Profile({"dev","docker"})` + `sfar.seed.enabled=true`) sincronizados com o `farmaceutico` do `realm-export-dev.json` — gerando dados realistas e coerentes entre todos os agregados.
 - [x] **Testes unitários de domínio:** regras de expediente, cálculo de prazos úteis, máquina de estados de `Solicitacao`, invariantes de `Lote` e `ConferenciaDevolucaoItem`.
 - [x] **Testes de integração (Testcontainers `postgres:16.0`):**
-  - Todas as migrations Flyway (`V1`–`V42`) aplicadas com sucesso (`FlywayIntegrationTest`).
+  - Todas as migrations Flyway (`V1`–`V46`) aplicadas com sucesso (`FlywayIntegrationTest`).
   - Concorrência de dispensação simultânea no mesmo `Lote` (lock pessimista impedindo saldo negativo).
   - Fluxo completo integrado entre agregados DDD (Fornecedor/Produto → Nota Fiscal PDF → Lote/Estoque → Solicitação/Dispensação → Devolução/Conferência → Notificações → Relatórios e Livro de Controlados), garantindo integridade de saldos, movimentações e histórico.
   - Fluxo completo de cada categoria (`GERAL`, `MEDICAMENTOS_CONTROLADOS`, `contingencia`, `KIT_CIRURGICO`), incluindo suspensões, devoluções e estornos.
   - Autorização (`medico` não acessa estoque/dispensação/relatórios; `farmaceutico` não acessa fichas clínicas; `tutor`/`secretario`/`patologista`/`admin_lapa` recebem `403` na SFAR).
-- [x] **Documentação Técnica (`README.md`):** atualizar o [README.md](file:///home/luishenrique/workspace/work/lmts/hvu/README.md) na raiz com tudo que foi incluído no módulo SFAR (arquitetura DDD isolada, novos endpoints `/api/v1/sfar/*`, perfil/usuário `farmaceutico` no Keycloak, migrations `V35`–`V42`, seeders `sfar.seed.enabled`, armazenamento de PDF de NF, notificações e relatórios).
+- [x] **Documentação Técnica (`README.md`):** atualizar o [README.md](file:///home/luishenrique/workspace/work/lmts/hvu/README.md) na raiz com tudo que foi incluído no módulo SFAR (arquitetura DDD isolada, novos endpoints `/api/v1/sfar/*`, perfil/usuário `farmaceutico` no Keycloak, migrations `V35`–`V46`, seeders `sfar.seed.enabled`, armazenamento de PDF de NF, notificações e relatórios).
 - [x] **Validação de build:** `cd back && ./mvnw test` e `cd front && npm run build` com exit code `0`.
 - [x] **Auditoria final de qualidade:** zero emojis na UI, zero citações legais na UI, zero vazamento de entidades, zero `ModelMapper` no pacote `sfar`, zero N+1 e 100% de paridade entre models e migrations Flyway.
 
@@ -834,6 +838,18 @@ Cada fatia entrega **Backend (DDD + Mapper manual + DTO mínimo + Testes Testcon
   - `MedicosSfarManager`: KPIs por escopo, filtro de acesso, badge na listagem e botão de alternância imediata com `ConfirmModal`.
   - `LoginForm`, `AppSidebar`, `/sfar/medico` e `/mainMedico`: quando `somenteFarmacia = true`, redireciona direto para `/sfar/medico`, oculta o grupo **Clínica HVU** (Agendamentos, Pacientes e Fichas) na sidebar e oculta o botão **"Voltar ao HVU"** no painel da farmácia.
 - [x] **Testes:** `MedicoSfarIntegrationTest`, `FlywayIntegrationTest` (`>= 46`) e `medicoSfarUtils.test.js`.
+
+#### 5.9 Acabamento de Produção, PDF Universal de Solicitações e Novo Meu Perfil [Concluída]
+- [x] **Listagem completa de médicos legados (`PR #1054`):** `MedicoLookupAdapter.listarEntidadesAtivas()` trata `!Boolean.TRUE.equals(m.getDeleted())` (incluindo registros legados com `deleted IS NULL`) + botão explícito **`Só Farmácia`** / **`Liberar HVU`** em `MedicosSfarManager` permitindo alternar o escopo de acesso a qualquer momento mesmo após o cadastro.
+- [x] **Modernização de Meu Perfil e Editar Meu Perfil em todos os 6 perfis do HVU (`PR #1054`):** novo design responsivo com fundo branco `#FFFFFF` integrado à `AppSidebar` vertical em `/meuPerfil/[id]`, `/lapa/meuPerfil/[id]`, `/updateMeuPerfil/[id]` e `/lapa/updateMeuPerfil/[id]`, liberando edição para `farmaceutico`, suporte seguro a endereço opcional, botão **Alterar senha** (para farmacêutico e médico) e correção de classes CSS Modules em `AlterarMinhaSenhaModal` e `RedefinirSenhaModal`.
+- [x] **PDF universal para todas as solicitações (`gerarSolicitacaoCompletaPdf`):** qualquer solicitação (**Geral**, **Medicamentos Controlados**, **Contingência** ou **Kit Cirúrgico**) em **qualquer status** pode ser baixada em PDF A4 completo (protocolo, categoria, status, solicitante, setor, paciente/avulso, prazos, justificativas, itens, dispensações/lotes/receituários, devoluções, timeline e assinaturas) tanto na fila/listagem (`SolicitacoesListManager`) quanto na tela de detalhe (`SolicitacaoDetalheView`), para médico e farmacêutico.
+- [x] **Autocompletar dinâmico de categorias e unidades de medida:** `ProdutoFormModal` combina as sugestões padrão com todas as categorias e unidades já cadastradas no catálogo (`mergeOpcoesTexto`), mantendo liberdade total para criar novas sem chamar TI e reduzindo duplicidades de digitação.
+- [x] **Clareza para solicitantes sem CRMV:** rótulo e placeholder atualizados para **`CRMV ou SIAPE / Matrícula`** em `/sfar/farmaceutico/medicos`.
+
+#### Checklist Único de Virada para Produção (Executar Uma Única Vez no Deploy `main`)
+- [ ] **Keycloak de produção (realm `lmts`):** criar a realm role **`farmaceutico`** e a 1ª conta de farmacêutico (e-mail, `Email verified = ON`, senha com `Temporary = OFF`, role `farmaceutico`); o próprio farmacêutico conclui o cadastro inicial pela tela `/primeiro-acesso` ao fazer o primeiro login.
+- [ ] **Docker Compose / `.env` de produção:** garantir o volume persistente nomeado `sfar_nf_pdfs` montado em `/var/lib/hvu/sfar/notas-fiscais`, `SFAR_STORAGE_NF_DIR=/var/lib/hvu/sfar/notas-fiscais` e `SFAR_SCHEDULER_ENABLED=true`.
+- [ ] **Deploy em produção:** validar homologação com o farmacêutico (Jener) e realizar o merge `develop` → `main` para disparo da pipeline de produção.
 
 #### Pontos Opcionais para Alinhamento com o Farmacêutico (Pós-Reunião)
 - [x] **Edição de cabeçalho de Nota de Entrada (`PATCH /api/v1/sfar/notas-entrada/{id}`):** implementada (`AtualizarNotaEntradaRequest`, `NotaEntradaService.atualizarCabecalho`, `EditarNotaEntradaModal` + botões na listagem e detalhe de `/sfar/farmaceutico/notas-entrada`), permitindo corrigir erro de digitação nos metadados da nota fiscal (fornecedor, número, série, datas, valor total, processo vinculado, ateste técnico, observação), mantendo ajustes de quantidade de lote exclusivamente via **Ajuste de Inventário** (trilha imutável em `MovimentacaoEstoque`).
