@@ -106,7 +106,8 @@ function ConfiguracoesSfarManager() {
       });
     } catch (error) {
       toast.error(
-        extractApiErrorMessage(error, "Não foi possível carregar as configurações da farmácia.")
+        extractApiErrorMessage(error, "Não foi possível carregar as configurações da farmácia."),
+        { toastId: "sfar-cfg-load-err" }
       );
     } finally {
       setLoadingConfig(false);
@@ -120,7 +121,8 @@ function ConfiguracoesSfarManager() {
       setFeriados(Array.isArray(data) ? data : []);
     } catch (error) {
       toast.error(
-        extractApiErrorMessage(error, "Não foi possível carregar o calendário de feriados.")
+        extractApiErrorMessage(error, "Não foi possível carregar o calendário de feriados."),
+        { toastId: "sfar-feriados-load-err" }
       );
     } finally {
       setLoadingFeriados(false);
@@ -132,8 +134,10 @@ function ConfiguracoesSfarManager() {
   }, [carregarConfiguracao]);
 
   useEffect(() => {
-    carregarFeriados(anoFeriados);
-  }, [anoFeriados, carregarFeriados]);
+    if (abaAtiva === "feriados") {
+      carregarFeriados(anoFeriados);
+    }
+  }, [abaAtiva, anoFeriados, carregarFeriados]);
 
   const handleFieldChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -399,14 +403,14 @@ function ConfiguracoesSfarManager() {
               <p style={{ color: "var(--sfar-text-muted)" }}>Carregando parâmetros...</p>
             ) : (
               <div className={ui.formGrid}>
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="cfg-inicio-manha">
-                    Início da manhã *
+                    Início da manhã<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="cfg-inicio-manha"
                     type="time"
-                    className={`${ui.formInput} ${formErrors.inicioManha ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${formErrors.inicioManha ? ui.formControlError : ""}`}
                     value={form.inicioManha}
                     onChange={(e) => handleFieldChange("inicioManha", e.target.value)}
                   />
@@ -415,14 +419,14 @@ function ConfiguracoesSfarManager() {
                   )}
                 </div>
 
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="cfg-fim-manha">
-                    Término da manhã *
+                    Término da manhã<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="cfg-fim-manha"
                     type="time"
-                    className={`${ui.formInput} ${formErrors.fimManha ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${formErrors.fimManha ? ui.formControlError : ""}`}
                     value={form.fimManha}
                     onChange={(e) => handleFieldChange("fimManha", e.target.value)}
                   />
@@ -431,14 +435,14 @@ function ConfiguracoesSfarManager() {
                   )}
                 </div>
 
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="cfg-inicio-tarde">
-                    Início da tarde *
+                    Início da tarde<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="cfg-inicio-tarde"
                     type="time"
-                    className={`${ui.formInput} ${formErrors.inicioTarde ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${formErrors.inicioTarde ? ui.formControlError : ""}`}
                     value={form.inicioTarde}
                     onChange={(e) => handleFieldChange("inicioTarde", e.target.value)}
                   />
@@ -447,14 +451,14 @@ function ConfiguracoesSfarManager() {
                   )}
                 </div>
 
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="cfg-fim-tarde">
-                    Término da tarde *
+                    Término da tarde<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="cfg-fim-tarde"
                     type="time"
-                    className={`${ui.formInput} ${formErrors.fimTarde ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${formErrors.fimTarde ? ui.formControlError : ""}`}
                     value={form.fimTarde}
                     onChange={(e) => handleFieldChange("fimTarde", e.target.value)}
                   />
@@ -463,14 +467,14 @@ function ConfiguracoesSfarManager() {
                   )}
                 </div>
 
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="cfg-kit-inicio">
-                    Início da janela de montagem de kit *
+                    Início da janela de montagem de kit<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="cfg-kit-inicio"
                     type="time"
-                    className={`${ui.formInput} ${formErrors.janelaKitInicio ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${formErrors.janelaKitInicio ? ui.formControlError : ""}`}
                     value={form.janelaKitInicio}
                     onChange={(e) => handleFieldChange("janelaKitInicio", e.target.value)}
                   />
@@ -479,14 +483,14 @@ function ConfiguracoesSfarManager() {
                   )}
                 </div>
 
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="cfg-kit-fim">
-                    Término da janela de montagem de kit *
+                    Término da janela de montagem de kit<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="cfg-kit-fim"
                     type="time"
-                    className={`${ui.formInput} ${formErrors.janelaKitFim ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${formErrors.janelaKitFim ? ui.formControlError : ""}`}
                     value={form.janelaKitFim}
                     onChange={(e) => handleFieldChange("janelaKitFim", e.target.value)}
                   />
@@ -504,16 +508,16 @@ function ConfiguracoesSfarManager() {
             </h2>
 
             <div className={ui.formGrid}>
-              <div className={ui.formField}>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="cfg-dias-retirada">
-                  Prazo de retirada (dias úteis) *
+                  Prazo de retirada (dias úteis)<span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="cfg-dias-retirada"
                   type="number"
                   min={1}
                   max={30}
-                  className={`${ui.formInput} ${formErrors.diasUteisRetirada ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${formErrors.diasUteisRetirada ? ui.formControlError : ""}`}
                   value={form.diasUteisRetirada}
                   onChange={(e) => handleFieldChange("diasUteisRetirada", e.target.value)}
                 />
@@ -522,16 +526,16 @@ function ConfiguracoesSfarManager() {
                 )}
               </div>
 
-              <div className={ui.formField}>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="cfg-dias-prorrogacao">
-                  Prorrogação de retirada (dias úteis) *
+                  Prorrogação de retirada (dias úteis)<span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="cfg-dias-prorrogacao"
                   type="number"
                   min={1}
                   max={30}
-                  className={`${ui.formInput} ${formErrors.diasUteisProrrogacaoRetirada ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${formErrors.diasUteisProrrogacaoRetirada ? ui.formControlError : ""}`}
                   value={form.diasUteisProrrogacaoRetirada}
                   onChange={(e) =>
                     handleFieldChange("diasUteisProrrogacaoRetirada", e.target.value)
@@ -544,16 +548,16 @@ function ConfiguracoesSfarManager() {
                 )}
               </div>
 
-              <div className={ui.formField}>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="cfg-horas-contingencia">
-                  Regularização de contingência (horas úteis) *
+                  Regularização de contingência (horas úteis)<span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="cfg-horas-contingencia"
                   type="number"
                   min={12}
                   max={240}
-                  className={`${ui.formInput} ${formErrors.horasUteisContingencia ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${formErrors.horasUteisContingencia ? ui.formControlError : ""}`}
                   value={form.horasUteisContingencia}
                   onChange={(e) =>
                     handleFieldChange("horasUteisContingencia", e.target.value)
@@ -566,16 +570,16 @@ function ConfiguracoesSfarManager() {
                 )}
               </div>
 
-              <div className={ui.formField}>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="cfg-horas-kit">
-                  Antecedência mínima de kit cirúrgico (horas) *
+                  Antecedência mínima de kit cirúrgico (horas)<span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="cfg-horas-kit"
                   type="number"
                   min={1}
                   max={168}
-                  className={`${ui.formInput} ${formErrors.horasAntecedenciaKit ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${formErrors.horasAntecedenciaKit ? ui.formControlError : ""}`}
                   value={form.horasAntecedenciaKit}
                   onChange={(e) =>
                     handleFieldChange("horasAntecedenciaKit", e.target.value)
@@ -586,16 +590,16 @@ function ConfiguracoesSfarManager() {
                 )}
               </div>
 
-              <div className={ui.formField}>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="cfg-dias-devolucao">
-                  Devolução excepcional de kit (dias úteis) *
+                  Devolução excepcional de kit (dias úteis)<span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="cfg-dias-devolucao"
                   type="number"
                   min={1}
                   max={30}
-                  className={`${ui.formInput} ${formErrors.diasUteisDevolucaoKit ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${formErrors.diasUteisDevolucaoKit ? ui.formControlError : ""}`}
                   value={form.diasUteisDevolucaoKit}
                   onChange={(e) =>
                     handleFieldChange("diasUteisDevolucaoKit", e.target.value)
@@ -606,16 +610,16 @@ function ConfiguracoesSfarManager() {
                 )}
               </div>
 
-              <div className={ui.formField}>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="cfg-dias-vencimento">
-                  Janela de alerta de validade (dias) *
+                  Janela de alerta de validade (dias)<span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="cfg-dias-vencimento"
                   type="number"
                   min={7}
                   max={365}
-                  className={`${ui.formInput} ${formErrors.diasAlertaVencimento ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${formErrors.diasAlertaVencimento ? ui.formControlError : ""}`}
                   value={form.diasAlertaVencimento}
                   onChange={(e) =>
                     handleFieldChange("diasAlertaVencimento", e.target.value)
@@ -626,16 +630,16 @@ function ConfiguracoesSfarManager() {
                 )}
               </div>
 
-              <div className={ui.formField}>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel} htmlFor="cfg-dias-ocioso">
-                  Período para item ocioso no estoque (dias) *
+                  Período para item ocioso no estoque (dias)<span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="cfg-dias-ocioso"
                   type="number"
                   min={15}
                   max={730}
-                  className={`${ui.formInput} ${formErrors.diasItemOcioso ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${formErrors.diasItemOcioso ? ui.formControlError : ""}`}
                   value={form.diasItemOcioso}
                   onChange={(e) => handleFieldChange("diasItemOcioso", e.target.value)}
                 />
@@ -690,14 +694,14 @@ function ConfiguracoesSfarManager() {
 
             <form onSubmit={handleAdicionarFeriado} noValidate>
               <div className={ui.formGrid}>
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="feriado-data">
-                    Data *
+                    Data<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="feriado-data"
                     type="date"
-                    className={`${ui.formInput} ${feriadoErrors.data ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${feriadoErrors.data ? ui.formControlError : ""}`}
                     value={novoFeriado.data}
                     onChange={(e) => {
                       setNovoFeriado((prev) => ({ ...prev, data: e.target.value }));
@@ -709,14 +713,14 @@ function ConfiguracoesSfarManager() {
                   )}
                 </div>
 
-                <div className={ui.formField}>
+                <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="feriado-descricao">
-                    Descrição *
+                    Descrição<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="feriado-descricao"
                     type="text"
-                    className={`${ui.formInput} ${feriadoErrors.descricao ? ui.formInputError : ""}`}
+                    className={`${ui.formControl} ${feriadoErrors.descricao ? ui.formControlError : ""}`}
                     placeholder="Ex.: São João / Recesso UFAPE / Padroeiro de Garanhuns"
                     value={novoFeriado.descricao}
                     onChange={(e) => {
@@ -729,17 +733,8 @@ function ConfiguracoesSfarManager() {
                   )}
                 </div>
 
-                <div className={`${ui.formField} ${ui.formFieldFull}`}>
-                  <label
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 8,
-                      cursor: "pointer",
-                      fontSize: "0.88rem",
-                      color: "var(--sfar-text-primary)",
-                    }}
-                  >
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+                  <label className={ui.checkboxRow}>
                     <input
                       type="checkbox"
                       checked={novoFeriado.recorrenteAnual}
@@ -886,9 +881,9 @@ function ConfiguracoesSfarManager() {
       <ConfirmModal
         open={confirmRestaurarOpen}
         title="Restaurar Padrões Iniciais"
-        message="Deseja restaurar todos os horários de expediente, prazos operacionais e janelas de alerta para os valores iniciais padrão?"
+        description="Deseja restaurar todos os horários de expediente, prazos operacionais e janelas de alerta para os valores iniciais padrão?"
         confirmLabel="Restaurar"
-        confirmVariant="primary"
+        danger={false}
         isSubmitting={savingConfig}
         onConfirm={handleRestaurarPadroes}
         onClose={() => setConfirmRestaurarOpen(false)}
@@ -897,9 +892,9 @@ function ConfiguracoesSfarManager() {
       <ConfirmModal
         open={Boolean(feriadoRemover)}
         title="Remover Feriado Local"
-        message={`Deseja remover "${feriadoRemover?.descricao}" (${formatDateLocalBr(feriadoRemover?.data)}) do calendário de dias úteis da farmácia?`}
+        description={`Deseja remover "${feriadoRemover?.descricao}" (${formatDateLocalBr(feriadoRemover?.data)}) do calendário de dias úteis da farmácia?`}
         confirmLabel="Remover"
-        confirmVariant="danger"
+        danger={true}
         isSubmitting={removendoFeriado}
         onConfirm={handleConfirmarRemoverFeriado}
         onClose={() => setFeriadoRemover(null)}

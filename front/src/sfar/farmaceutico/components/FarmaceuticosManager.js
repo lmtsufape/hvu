@@ -303,13 +303,13 @@ function FarmaceuticosManager() {
             ? "Reativar Farmacêutico"
             : "Inativar Farmacêutico"
         }
-        message={
+        description={
           statusTarget?.ativo === false
             ? `Deseja reativar ${statusTarget?.nome} (${statusTarget?.crf}) e liberar novamente o acesso ao sistema?`
             : `Deseja inativar ${statusTarget?.nome} (${statusTarget?.crf})? O login deste usuário será bloqueado imediatamente.`
         }
         confirmLabel={statusTarget?.ativo === false ? "Reativar" : "Inativar"}
-        confirmVariant={statusTarget?.ativo === false ? "primary" : "danger"}
+        danger={statusTarget?.ativo !== false}
         isSubmitting={isTogglingStatus}
         onConfirm={confirmarAlterarStatus}
         onClose={() => setStatusTarget(null)}

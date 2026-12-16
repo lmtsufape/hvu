@@ -118,12 +118,12 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
       aria-modal="true"
       aria-label="Editar dados da nota fiscal"
     >
-      <div className={ui.modalCard} style={{ maxWidth: 680 }}>
+      <div className={`${ui.modalDialog} ${ui.modalDialogLg}`}>
         <div className={ui.modalHeader}>
-          <h2 className={ui.modalTitle}>
+          <div className={ui.modalTitleWrap}>
             <SfarIcon name="edit" size={18} />
-            <span>Editar Dados da Nota Fiscal</span>
-          </h2>
+            <h2 className={ui.modalTitle}>Editar Dados da Nota Fiscal</h2>
+          </div>
           <button
             type="button"
             className={ui.modalCloseBtn}
@@ -147,13 +147,13 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                 </p>
 
                 <div className={ui.formGrid}>
-                  <div className={`${ui.formField} ${ui.formFieldFull}`}>
+                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                     <label className={ui.formLabel} htmlFor="edit-nf-fornecedor">
-                      Fornecedor *
+                      Fornecedor<span className={ui.requiredMark}>*</span>
                     </label>
                     <select
                       id="edit-nf-fornecedor"
-                      className={`${ui.formInput} ${errors.fornecedorId ? ui.formInputError : ""}`}
+                      className={`${ui.formControl} ${errors.fornecedorId ? ui.formControlError : ""}`}
                       value={form.fornecedorId}
                       onChange={(e) => handleChange("fornecedorId", e.target.value)}
                     >
@@ -174,15 +174,15 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                     )}
                   </div>
 
-                  <div className={ui.formField}>
+                  <div className={ui.formGroup}>
                     <label className={ui.formLabel} htmlFor="edit-nf-numero">
-                      Número da NF *
+                      Número da NF<span className={ui.requiredMark}>*</span>
                     </label>
                     <input
                       id="edit-nf-numero"
                       type="text"
                       maxLength={60}
-                      className={`${ui.formInput} ${errors.numeroNotaFiscal ? ui.formInputError : ""}`}
+                      className={`${ui.formControl} ${errors.numeroNotaFiscal ? ui.formControlError : ""}`}
                       value={form.numeroNotaFiscal}
                       onChange={(e) => handleChange("numeroNotaFiscal", e.target.value)}
                     />
@@ -191,7 +191,7 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                     )}
                   </div>
 
-                  <div className={ui.formField}>
+                  <div className={ui.formGroup}>
                     <label className={ui.formLabel} htmlFor="edit-nf-serie">
                       Série
                     </label>
@@ -199,20 +199,20 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                       id="edit-nf-serie"
                       type="text"
                       maxLength={20}
-                      className={ui.formInput}
+                      className={ui.formControl}
                       value={form.serie}
                       onChange={(e) => handleChange("serie", e.target.value)}
                     />
                   </div>
 
-                  <div className={ui.formField}>
+                  <div className={ui.formGroup}>
                     <label className={ui.formLabel} htmlFor="edit-nf-emissao">
-                      Data de emissão *
+                      Data de emissão<span className={ui.requiredMark}>*</span>
                     </label>
                     <input
                       id="edit-nf-emissao"
                       type="date"
-                      className={`${ui.formInput} ${errors.dataEmissao ? ui.formInputError : ""}`}
+                      className={`${ui.formControl} ${errors.dataEmissao ? ui.formControlError : ""}`}
                       value={form.dataEmissao}
                       onChange={(e) => handleChange("dataEmissao", e.target.value)}
                     />
@@ -221,14 +221,14 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                     )}
                   </div>
 
-                  <div className={ui.formField}>
+                  <div className={ui.formGroup}>
                     <label className={ui.formLabel} htmlFor="edit-nf-recebimento">
-                      Data de recebimento *
+                      Data de recebimento<span className={ui.requiredMark}>*</span>
                     </label>
                     <input
                       id="edit-nf-recebimento"
                       type="date"
-                      className={`${ui.formInput} ${errors.dataRecebimento ? ui.formInputError : ""}`}
+                      className={`${ui.formControl} ${errors.dataRecebimento ? ui.formControlError : ""}`}
                       value={form.dataRecebimento}
                       onChange={(e) => handleChange("dataRecebimento", e.target.value)}
                     />
@@ -237,16 +237,16 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                     )}
                   </div>
 
-                  <div className={ui.formField}>
+                  <div className={ui.formGroup}>
                     <label className={ui.formLabel} htmlFor="edit-nf-valor">
-                      Valor total (R$) *
+                      Valor total (R$)<span className={ui.requiredMark}>*</span>
                     </label>
                     <input
                       id="edit-nf-valor"
                       type="number"
                       min="0"
                       step="0.01"
-                      className={`${ui.formInput} ${errors.valorTotal ? ui.formInputError : ""}`}
+                      className={`${ui.formControl} ${errors.valorTotal ? ui.formControlError : ""}`}
                       value={form.valorTotal}
                       onChange={(e) => handleChange("valorTotal", e.target.value)}
                     />
@@ -255,7 +255,7 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                     )}
                   </div>
 
-                  <div className={ui.formField}>
+                  <div className={ui.formGroup}>
                     <label className={ui.formLabel} htmlFor="edit-nf-processo">
                       Processo vinculado
                     </label>
@@ -263,22 +263,22 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                       id="edit-nf-processo"
                       type="text"
                       maxLength={120}
-                      className={ui.formInput}
+                      className={ui.formControl}
                       placeholder="Ex.: 23000.000123/2026-00"
                       value={form.processoVinculado}
                       onChange={(e) => handleChange("processoVinculado", e.target.value)}
                     />
                   </div>
 
-                  <div className={`${ui.formField} ${ui.formFieldFull}`}>
+                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                     <label className={ui.formLabel} htmlFor="edit-nf-ateste">
-                      Ateste técnico *
+                      Ateste técnico<span className={ui.requiredMark}>*</span>
                     </label>
                     <input
                       id="edit-nf-ateste"
                       type="text"
                       maxLength={255}
-                      className={`${ui.formInput} ${errors.atesteTecnico ? ui.formInputError : ""}`}
+                      className={`${ui.formControl} ${errors.atesteTecnico ? ui.formControlError : ""}`}
                       value={form.atesteTecnico}
                       onChange={(e) => handleChange("atesteTecnico", e.target.value)}
                     />
@@ -287,7 +287,7 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                     )}
                   </div>
 
-                  <div className={`${ui.formField} ${ui.formFieldFull}`}>
+                  <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                     <label className={ui.formLabel} htmlFor="edit-nf-obs">
                       Observações
                     </label>
@@ -295,7 +295,7 @@ function EditarNotaEntradaModal({ open, notaId, fornecedores = [], onClose, onSa
                       id="edit-nf-obs"
                       rows={3}
                       maxLength={2000}
-                      className={ui.formInput}
+                      className={`${ui.formControl} ${ui.formTextarea}`}
                       value={form.observacao}
                       onChange={(e) => handleChange("observacao", e.target.value)}
                     />
