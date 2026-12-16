@@ -251,7 +251,7 @@ O módulo **SFAR (Seção de Farmácia)** foi estruturado em **arquitetura DDD i
 | `GET/POST/PATCH/DELETE /api/v1/sfar/fornecedores/**` | `FARMACEUTICO` | Gestão completa de fornecedores, validação de CNPJ e `/opcoes` |
 | `GET/POST/PATCH/DELETE /api/v1/sfar/produtos/**` | `FARMACEUTICO` | Gestão completa de produtos, limites de estoque, controle especial e ativação/inativação |
 | `GET /api/v1/sfar/produtos/opcoes` | `FARMACEUTICO`, `MEDICO` | Lista leve de itens ativos (sem métricas ou limites de estoque) para solicitações |
-| `GET/POST /api/v1/sfar/notas-entrada/**` | `FARMACEUTICO` | Registro atômico de NF + lotes + anexo/streaming de PDF (`GET /{id}/pdf`, somente armazenamento/visualização) |
+| `GET/POST/PATCH /api/v1/sfar/notas-entrada/**` | `FARMACEUTICO` | Registro atômico de NF + lotes, edição de cabeçalho da NF (`PATCH /{id}`) e anexo/streaming de PDF (`GET /{id}/pdf`, somente armazenamento/visualização) |
 | `GET/POST/PATCH /api/v1/sfar/estoque/**` | `FARMACEUTICO` | Lotes, FEFO (`/lotes/disponiveis`), indicadores, movimentações, entrada avulsa, ajuste de inventário, situação, ociosos e baixas especiais (`DESCARTE`/`DOACAO`/`PERMUTA`) |
 | `GET/POST/PATCH /api/v1/sfar/acessos-fisicos/**` | `FARMACEUTICO` | Registro eletrônico de entrada e saída física de terceiros na farmácia |
 | `GET /api/v1/sfar/solicitacoes/{expediente,animais}` | `MEDICO`, `FARMACEUTICO` | Consulta de expediente/próximo horário útil e busca rápida de paciente (nome/prontuário) |

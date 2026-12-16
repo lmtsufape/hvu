@@ -28,6 +28,7 @@ import {
   SITUACAO_LOTE_META,
 } from "../utils/estoqueUtils";
 import EntradaAvulsaModal from "./EntradaAvulsaModal";
+import EditarNotaEntradaModal from "./EditarNotaEntradaModal";
 
 function NotasEntradaManager() {
   const router = useRouter();
@@ -43,6 +44,7 @@ function NotasEntradaManager() {
   const [detalhe, setDetalhe] = useState(null);
   const [loadingDetalhe, setLoadingDetalhe] = useState(false);
   const [avulsaOpen, setAvulsaOpen] = useState(false);
+  const [editNotaId, setEditNotaId] = useState(null);
 
   const [pdfModal, setPdfModal] = useState({ open: false, notaId: null, titulo: "", nome: "" });
   const [uploadingNotaId, setUploadingNotaId] = useState(null);
@@ -230,6 +232,15 @@ function NotasEntradaManager() {
             onClick={() => abrirDetalhe(row.id)}
           >
             <SfarIcon name="eye" size={14} />
+          </button>
+          <button
+            type="button"
+            className={ui.iconBtn}
+            title="Editar dados da Nota Fiscal"
+            aria-label={`Editar NF ${row.numeroNotaFiscal}`}
+            onClick={() => setEditNotaId(row.id)}
+          >
+            <SfarIcon name="edit" size={14} />
           </button>
           {row.possuiPdf ? (
             <button
@@ -535,6 +546,16 @@ function NotasEntradaManager() {
             </div>
 
             <div className={ui.modalFooter}>
+              {detalhe && (
+                <SfarButton
+                  variant="secondary"
+                  icon="edit"
+                  disabled={uploadingNotaId !== null}
+                  onClick={() => setEditNotaId(detalhe.id)}
+                >
+                  Editar Dados
+                </SfarButton>
+              )}
               {detalhe?.possuiPdf ? (
                 <SfarButton
                   variant="secondary"
@@ -578,6 +599,19 @@ function NotasEntradaManager() {
       <EntradaAvulsaModal
         open={avulsaOpen}
         onClose={() => setAvulsaOpen(false)}
+      />
+
+      <EditarNotaEntradaModal
+        open={editNotaId !== null}
+        notaId={editNotaId}
+        fornecedores={fornecedores}
+        onClose={() => setEditNotaId(null)}
+        onSaved={(atualizada) => {
+          if (detalhe?.id === atualizada?.id) {
+            setDetalhe(atualizada);
+          }
+          carregarNotas();
+        }}
       />
     </>
   );

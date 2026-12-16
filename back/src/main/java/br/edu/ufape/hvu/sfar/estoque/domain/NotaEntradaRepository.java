@@ -15,6 +15,12 @@ public interface NotaEntradaRepository extends JpaRepository<NotaEntrada, Long> 
             String numeroNotaFiscal,
             String serie);
 
+    boolean existsByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCaseAndIdNot(
+            Long fornecedorId,
+            String numeroNotaFiscal,
+            String serie,
+            Long id);
+
     Optional<NotaEntrada> findByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCase(
             Long fornecedorId,
             String numeroNotaFiscal,
