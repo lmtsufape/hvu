@@ -64,7 +64,23 @@ export function useSfarAuth(allowedRoles = ["farmaceutico", "medico"]) {
           setUsuario(userData?.usuario || null);
           setAuthorized(hasAccess);
         }
-      } catch {
+      } catch (error) {
+        if (error?.response?.status === 401) {
+          try {
+            localStorage.removeItem("token");
+            localStorage.removeItem("roles");
+            localStorage.removeItem("sfar_somente_farmacia");
+          } catch {
+            // Ignora erro de storage
+          }
+          if (active) {
+            setAuthenticated(false);
+            setAuthorized(false);
+            setRoles([]);
+            setUsuario(null);
+          }
+          return;
+        }
         const allowedList = allowedKey ? allowedKey.split(",") : [];
         const hasAccess = allowedList.some((r) => storedRoles.includes(r));
         if (active) {
