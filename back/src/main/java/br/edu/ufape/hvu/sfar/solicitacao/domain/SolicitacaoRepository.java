@@ -47,7 +47,7 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
                 m.nome,
                 m.crmv,
                 s.setor,
-                a.nome,
+                COALESCE(a.nome, s.pacienteAvulso),
                 a.codigoProntuario,
                 (SELECT COUNT(i.id) FROM ItemSolicitacao i WHERE i.solicitacao.id = s.id)
             )
@@ -72,6 +72,7 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
                    LOWER(COALESCE(m.crmv, '')) LIKE :termoPattern OR
                    LOWER(COALESCE(s.setor, '')) LIKE :termoPattern OR
                    LOWER(COALESCE(a.nome, '')) LIKE :termoPattern OR
+                   LOWER(COALESCE(s.pacienteAvulso, '')) LIKE :termoPattern OR
                    LOWER(COALESCE(a.codigoProntuario, '')) LIKE :termoPattern)
             ORDER BY s.dataCriacao DESC, s.id DESC
             """)

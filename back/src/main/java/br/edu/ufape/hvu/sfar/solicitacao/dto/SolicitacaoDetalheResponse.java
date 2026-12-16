@@ -47,6 +47,7 @@ public record SolicitacaoDetalheResponse(
         String farmaceuticoNome,
         String farmaceuticoCrf,
         AnimalResumoSfar animal,
+        String pacienteAvulso,
         String observacoesMedico,
         String observacoesFarmaceutico,
         String motivoCancelamento,

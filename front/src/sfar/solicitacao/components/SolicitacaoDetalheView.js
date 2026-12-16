@@ -656,8 +656,15 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                   {detalhe.animal.especieNome ? ` · ${detalhe.animal.especieNome}` : ""}
                   {detalhe.animal.racaNome ? ` (${detalhe.animal.racaNome})` : ""}
                 </>
+              ) : detalhe.pacienteAvulso ? (
+                <>
+                  <strong>{detalhe.pacienteAvulso}</strong>
+                  <span style={{ marginLeft: 8, fontSize: 12, color: "var(--sfar-text-muted)" }}>
+                    (sem cadastro no HVU)
+                  </span>
+                </>
               ) : (
-                "Não vinculado a paciente específico"
+                "Não vinculado a paciente específico (uso do setor)"
               )}
             </div>
           </div>

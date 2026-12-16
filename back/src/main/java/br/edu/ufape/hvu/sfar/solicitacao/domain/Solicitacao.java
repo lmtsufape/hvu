@@ -158,6 +158,9 @@ public class Solicitacao {
     @Column(name = "setor", length = 120)
     private String setor;
 
+    @Column(name = "paciente_avulso", length = 180)
+    private String pacienteAvulso;
+
     @OneToMany(mappedBy = "solicitacao", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<ItemSolicitacao> itens = new ArrayList<>();
@@ -704,6 +707,21 @@ public class Solicitacao {
         HistoricoSolicitacao evento = HistoricoSolicitacao.criar(
                 this, usuario, statusAnterior, statusNovo, descricao, dataHora);
         this.historico.add(evento);
+    }
+
+    public void definirPacienteAvulso(String valor) {
+        if (this.animal != null) {
+            this.pacienteAvulso = null;
+            return;
+        }
+        this.pacienteAvulso = normalizar(valor);
+    }
+
+    public String obterIdentificacaoPaciente() {
+        if (this.animal != null) {
+            return this.animal.getNome();
+        }
+        return this.pacienteAvulso;
     }
 
     private static String normalizar(String value) {

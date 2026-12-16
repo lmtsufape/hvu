@@ -204,14 +204,17 @@ export function validateConferenciaDevolucaoForm(linhas = []) {
 
 export function buildAbrirSolicitacaoGeralPayload({
   animalId,
+  pacienteAvulso,
   setor,
   itens = [],
   observacoesMedico,
   justificativaForaExpediente,
   justificativaReservaPessoal,
 }) {
+  const animalIdNum = animalId ? Number(animalId) : null;
   return {
-    animalId: animalId ? Number(animalId) : null,
+    animalId: animalIdNum,
+    pacienteAvulso: animalIdNum ? null : String(pacienteAvulso || "").trim() || null,
     setor: String(setor || "").trim() || null,
     itens: itens.map((item) => ({
       produtoId: Number(item.produtoId),

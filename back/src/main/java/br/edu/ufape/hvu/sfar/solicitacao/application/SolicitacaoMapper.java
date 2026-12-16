@@ -189,6 +189,7 @@ public class SolicitacaoMapper {
                 sol.getFarmaceutico() != null ? sol.getFarmaceutico().getNome() : null,
                 sol.getFarmaceutico() != null ? sol.getFarmaceutico().getCrf() : null,
                 toAnimalResumo(sol.getAnimal()),
+                sol.getPacienteAvulso(),
                 sol.getObservacoesMedico(),
                 sol.getObservacoesFarmaceutico(),
                 sol.getMotivoCancelamento(),

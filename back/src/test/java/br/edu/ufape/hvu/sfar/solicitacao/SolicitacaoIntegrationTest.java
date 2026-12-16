@@ -590,4 +590,42 @@ class SolicitacaoIntegrationTest {
                         .content(objectMapper.writeValueAsString(reqValida)))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void deveRegistrarBuscarERepetirSolicitacaoComPacienteAvulsoSemAnimalCadastrado() throws Exception {
+        AbrirSolicitacaoGeralRequest reqAvulso = new AbrirSolicitacaoGeralRequest(
+                null,
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 2, "Material para necropsia")),
+                "Sem vínculo com cadastro de tutor/animal",
+                null,
+                null,
+                "Patologia / Necropsia",
+                "Canino SRD sem tutor — Necropsia #42"
+        );
+
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/geral")
+                        .with(medicoJwt(MEDICO_A_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reqAvulso)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.animal").doesNotExist())
+                .andExpect(jsonPath("$.pacienteAvulso").value("Canino SRD sem tutor — Necropsia #42"))
+                .andExpect(jsonPath("$.setor").value("Patologia / Necropsia"));
+
+        // Busca pelo termo do paciente avulso funciona na listagem do farmacêutico
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes")
+                        .with(farmaJwt())
+                        .param("termo", "Necropsia #42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].animalNome").value("Canino SRD sem tutor — Necropsia #42"));
+
+        // Repetir última solicitação retorna pacienteAvulso preenchido
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes/minhas/ultima")
+                        .with(medicoJwt(MEDICO_A_USER_ID))
+                        .param("categoria", "GERAL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.animalId").doesNotExist())
+                .andExpect(jsonPath("$.pacienteAvulso").value("Canino SRD sem tutor — Necropsia #42"));
+    }
 }

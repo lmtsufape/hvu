@@ -278,6 +278,7 @@ public class SolicitacaoService {
                 origem.getAnimal() != null ? origem.getAnimal().getId() : null,
                 origem.getAnimal() != null ? origem.getAnimal().getNome() : null,
                 origem.getAnimal() != null ? origem.getAnimal().getCodigoProntuario() : null,
+                origem.getPacienteAvulso(),
                 origem.getSetor(),
                 origem.getObservacoesMedico(),
                 itensAtivos
@@ -336,7 +337,7 @@ public class SolicitacaoService {
                     sol.getDataProcedimento(),
                     sol.getDataLimiteDevolucaoKit(),
                     sol.getSetor(),
-                    sol.getAnimal() != null ? sol.getAnimal().getNome() : null,
+                    sol.obterIdentificacaoPaciente(),
                     sol.getAnimal() != null ? sol.getAnimal().getCodigoProntuario() : null,
                     itensDto
             ));
@@ -362,6 +363,7 @@ public class SolicitacaoService {
                 foraExpediente, request.justificativaForaExpediente(),
                 alertaReserva, request.justificativaReservaPessoal(), agora);
         sol.definirSetor(request.setor());
+        sol.definirPacienteAvulso(request.pacienteAvulso());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -392,6 +394,7 @@ public class SolicitacaoService {
                 foraExpediente, request.justificativaForaExpediente(),
                 alertaReserva, request.justificativaReservaPessoal(), agora);
         sol.definirSetor(request.setor());
+        sol.definirPacienteAvulso(request.pacienteAvulso());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -474,6 +477,7 @@ public class SolicitacaoService {
                 autorRegistro,
                 farmaceuticoResponsavel);
         sol.definirSetor(request.setor());
+        sol.definirPacienteAvulso(request.pacienteAvulso());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -566,6 +570,7 @@ public class SolicitacaoService {
                 foraExpediente,
                 agora);
         sol.definirSetor(request.setor());
+        sol.definirPacienteAvulso(request.pacienteAvulso());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);

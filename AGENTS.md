@@ -23,7 +23,7 @@ Sistema web de gestão de atendimentos clínicos veterinários, laboratório de 
 - **`ddl-auto: validate`**: nunca use `create`, `create-drop` ou `update`.
 - **Seeders (`common.seeders` / `repository.seeders`)**: apenas desenvolvimento local, nunca em produção.
 - **Testes de integração**: usam exclusivamente Testcontainers (`postgres:16.0`); nunca aponte para bancos compartilhados/produção.
-- **Migration mais recente**: `V44__criar_autonomia_operacional_sfar.sql` (próxima será `V45`).
+- **Migration mais recente**: `V45__adicionar_paciente_avulso_em_sfar_solicitacao.sql` (próxima será `V46`).
 
 ---
 
@@ -114,7 +114,7 @@ Referências em `docs/sfar/`: `docs/sfar/resolucao-sfar.md` (Resolução do Cons
 | `VagaAgendamentoIntegrationTest` (7) | Concorrência de publicação semanal/turno, advisory lock, duplicidade, lock pessimista em agendamento e ciclo Disponível ↔ Agendado ↔ Cancelado. |
 | `CodigoProntuarioIntegrationTest` (5) | Geração atômica COMUM/SILVESTRE, concorrência, alteração de tipo e independência de agendamento histórico. |
 | `AnimalServiceTest` (4) | Unitários de busca/erro de animal e `findPacientesFlat` (com/sem origem). |
-| `FlywayIntegrationTest` (4) | Contexto, aplicação das `>= 44` migrations (`farmaceutico` com `ativo`, `sfar_configuracao`, `sfar_feriado`, `produto`, `fornecedor`, `sfar_nota_entrada`, `sfar_lote`, `sfar_movimentacao_estoque`, `sfar_acesso_fisico`, `sfar_protocolo_contador`, `sfar_solicitacao` com `setor`, `sfar_item_solicitacao`, `sfar_dispensacao_item`, `sfar_historico_solicitacao`, `sfar_reserva_kit_item`, `sfar_modelo_kit`, `sfar_modelo_kit_item`, `sfar_devolucao_item_medico`, `sfar_conferencia_devolucao_item`, `sfar_notificacao`) e integridade de `ficha`. |
+| `FlywayIntegrationTest` (4) | Contexto, aplicação das `>= 45` migrations (`farmaceutico` com `ativo`, `sfar_configuracao`, `sfar_feriado`, `produto`, `fornecedor`, `sfar_nota_entrada`, `sfar_lote`, `sfar_movimentacao_estoque`, `sfar_acesso_fisico`, `sfar_protocolo_contador`, `sfar_solicitacao` com `setor` e `paciente_avulso`, `sfar_item_solicitacao`, `sfar_dispensacao_item`, `sfar_historico_solicitacao`, `sfar_reserva_kit_item`, `sfar_modelo_kit`, `sfar_modelo_kit_item`, `sfar_devolucao_item_medico`, `sfar_conferencia_devolucao_item`, `sfar_notificacao`) e integridade de `ficha`. |
 | `FichaResponseIntegrationTest` (1) + `HvuApplicationTests` (1) | Serialização de `FichaResponse` e sanidade do contexto Spring Boot. |
 | **Testes SFAR Unitários** (`sfar/**`) | `FarmaceuticoServiceTest`, `FarmaceuticoMapperTest`, `FarmaceuticoBootstrapRunnerTest`, `FornecedorServiceTest`, `FornecedorMapperTest`, `ProdutoServiceTest`, `ProdutoMapperTest`, `CnpjValidatorTest`, `SfarSeedOrchestratorTest`, `NotaFiscalPdfStorageTest`, `EstoqueServiceTest`, `ExpedienteEPrazoCalculatorTest`, `SolicitacaoDomainTest`, `ConfiguracaoSfarDomainTest`. |
 | **Testes SFAR Integração** (`sfar/**`) | `FarmaceuticoIntegrationTest`, `MedicoSfarIntegrationTest`, `ConfiguracaoSfarIntegrationTest`, `FornecedorIntegrationTest`, `ProdutoIntegrationTest`, `EstoqueIntegrationTest`, `SolicitacaoIntegrationTest`, `SolicitacaoEspecialEDevolucaoIntegrationTest`, `NotificacaoERelatorioIntegrationTest` (CRUD, primeiro acesso Keycloak, gestão de médicos/senhas, configurações/feriados/rotinas manuais, PDF, ciclo completo de solicitações/controlados/contingência/kits/devoluções, notificações automáticas, relatórios gerenciais e livro de controlados, concorrência real com `PESSIMISTIC_WRITE`, matriz `403` entre todos os 6 perfis). |

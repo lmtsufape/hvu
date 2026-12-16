@@ -260,11 +260,11 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 
 ---
 
-## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V44` aplicadas; próximas `V45+`)
+## 6. Modelagem de Banco e Regra Obrigatória de Migrations (`V35`–`V45` aplicadas; próximas `V46+`)
 
 > **Regra obrigatória:** O Hibernate opera com `ddl-auto: validate`. **A cada criação ou alteração em qualquer `@Entity` / model, uma nova migration Flyway incremental (`V{n+1}__descricao_snake_case.sql`) DEVE ser criada na mesma entrega.** Nunca altere uma migration já aplicada em ambiente compartilhado/produção.
 
-### Migrations SFAR Aplicadas (`V35`–`V44` — Imutáveis)
+### Migrations SFAR Aplicadas (`V35`–`V45` — Imutáveis)
 - **`V35__criar_tabela_produto.sql`:** cria tabela `produto` (`id`, `codigo` UNIQUE, `nome`, `descricao`, `categoria VARCHAR(255)`, `unidade_medida VARCHAR(255)`, `valor_unitario DOUBLE PRECISION CHECK >= 0`, `documento_registro`).
 - **`V36__adicionar_ativo_em_produto.sql`:** adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `produto`.
 - **`V37__criar_tabela_fornecedor.sql`:** cria tabela `fornecedor` (`id`, `nome`, `cnpj VARCHAR(14)` UNIQUE, `contato`, `email`, `ativo BOOLEAN NOT NULL DEFAULT TRUE`).
@@ -275,7 +275,8 @@ Os seeders legados do HVU (`repository/seeders/*`) usam `Faker` aleatório, `cou
 - **`V42__criar_modulo_sfar_notificacoes.sql`:** cria `sfar_notificacao` e 2 índices compostos (`idx_sfar_notif_dest_lida_data`, `idx_sfar_notif_dedup`).
 - **`V43__adicionar_setor_em_sfar_solicitacao.sql`:** adiciona coluna `setor VARCHAR(120)` + índice `idx_sfar_sol_setor` em `sfar_solicitacao` (sem alterar a entidade legada `Medico`).
 - **`V44__criar_autonomia_operacional_sfar.sql` *(aplicada — Fase 5)*:** cria tabela singleton `sfar_configuracao` (já populada com os padrões vigentes via `INSERT ... ON CONFLICT DO NOTHING`), cria tabela `sfar_feriado` (feriados locais/estaduais e recessos UFAPE com suporte a recorrência anual) e adiciona `ativo BOOLEAN NOT NULL DEFAULT TRUE` em `farmaceutico` para ativação/inativação sincronizada com o Keycloak.
-- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V45__...`, sempre sincronizado com os models.
+- **`V45__adicionar_paciente_avulso_em_sfar_solicitacao.sql` *(aplicada)*:** adiciona coluna opcional `paciente_avulso VARCHAR(180)` em `sfar_solicitacao` para registrar identificação livre de paciente/caso (ex.: necropsia, animal sem tutor/prontuário) sem poluir ou duplicar registros de `animal`/`tutor` do HVU.
+- **Evoluções futuras:** qualquer ajuste posterior em colunas/índices/constraints das entidades gera `V46__...`, sempre sincronizado com os models.
 
 ---
 
