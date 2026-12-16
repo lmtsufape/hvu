@@ -59,12 +59,12 @@ function AlterarMinhaSenhaModal({ open, onClose }) {
 
   return (
     <div className={ui.modalBackdrop} role="dialog" aria-modal="true" aria-label="Alterar minha senha">
-      <div className={ui.modalCard}>
+      <div className={ui.modalDialog}>
         <div className={ui.modalHeader}>
-          <h2 className={ui.modalTitle}>
+          <div className={ui.modalTitleWrap}>
             <SfarIcon name="lock" size={18} />
-            <span>Alterar Minha Senha</span>
-          </h2>
+            <h2 className={ui.modalTitle}>Alterar Minha Senha</h2>
+          </div>
           <button
             type="button"
             className={ui.modalCloseBtn}
@@ -79,15 +79,15 @@ function AlterarMinhaSenhaModal({ open, onClose }) {
         <form onSubmit={handleSubmit} noValidate>
           <div className={ui.modalBody}>
             <div className={ui.formGrid}>
-              <div className={`${ui.formField} ${ui.formFieldFull}`}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel} htmlFor="sfar-own-senha-atual">
-                  Senha atual *
+                  Senha atual <span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="sfar-own-senha-atual"
                   type="password"
                   autoComplete="current-password"
-                  className={`${ui.formInput} ${errors.senhaAtual ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${errors.senhaAtual ? ui.formControlError : ""}`}
                   placeholder="Digite sua senha atual"
                   value={senhaAtual}
                   onChange={(e) => {
@@ -98,15 +98,15 @@ function AlterarMinhaSenhaModal({ open, onClose }) {
                 {errors.senhaAtual && <span className={ui.formErrorText}>{errors.senhaAtual}</span>}
               </div>
 
-              <div className={`${ui.formField} ${ui.formFieldFull}`}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel} htmlFor="sfar-own-nova-senha">
-                  Nova senha (mínimo 8 caracteres) *
+                  Nova senha (mínimo 8 caracteres) <span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="sfar-own-nova-senha"
                   type="password"
                   autoComplete="new-password"
-                  className={`${ui.formInput} ${errors.novaSenha ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${errors.novaSenha ? ui.formControlError : ""}`}
                   placeholder="Digite a nova senha"
                   value={novaSenha}
                   onChange={(e) => {
@@ -117,15 +117,15 @@ function AlterarMinhaSenhaModal({ open, onClose }) {
                 {errors.novaSenha && <span className={ui.formErrorText}>{errors.novaSenha}</span>}
               </div>
 
-              <div className={`${ui.formField} ${ui.formFieldFull}`}>
+              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                 <label className={ui.formLabel} htmlFor="sfar-own-confirmar-senha">
-                  Confirmar nova senha *
+                  Confirmar nova senha <span className={ui.requiredMark}>*</span>
                 </label>
                 <input
                   id="sfar-own-confirmar-senha"
                   type="password"
                   autoComplete="new-password"
-                  className={`${ui.formInput} ${errors.confirmarSenha ? ui.formInputError : ""}`}
+                  className={`${ui.formControl} ${errors.confirmarSenha ? ui.formControlError : ""}`}
                   placeholder="Repita a nova senha"
                   value={confirmarSenha}
                   onChange={(e) => {

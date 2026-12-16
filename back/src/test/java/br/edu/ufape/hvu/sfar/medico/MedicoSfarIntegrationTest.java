@@ -204,6 +204,49 @@ class MedicoSfarIntegrationTest {
     }
 
     @Test
+    void deveListarMedicoLegadoJaCadastradoSemDeletedPreenchidoEPermitirAlternarEscopoDepois() throws Exception {
+        br.edu.ufape.hvu.model.Medico legado = new br.edu.ufape.hvu.model.Medico();
+        legado.setNome("Dr. Legado HVU");
+        legado.setEmail("legado.hvu@ufape.edu.br");
+        legado.setCpf("555.666.777-88");
+        legado.setTelefone("(87) 98111-2222");
+        legado.setCrmv("CRMV-PE 1010");
+        legado.setUserId("kc-sub-legado-hvu");
+        legado.setDeleted(null);
+        long legadoId = medicoRepository.save(legado).getId();
+
+        // Deve aparecer na listagem com somenteFarmacia = false (padrao HVU Completo)
+        mockMvc.perform(get("/api/v1/sfar/medicos")
+                        .with(user("farmaceutico-sub").roles("FARMACEUTICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(legadoId))
+                .andExpect(jsonPath("$[0].somenteFarmacia").value(false));
+
+        // Farmaceutico desativa acesso a agendamentos/fichas depois do cadastro -> somenteFarmacia = true
+        mockMvc.perform(patch("/api/v1/sfar/medicos/{id}/escopo-acesso", legadoId)
+                        .with(user("farmaceutico-sub").roles("FARMACEUTICO"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarEscopoAcessoMedicoRequest(true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.somenteFarmacia").value(true));
+
+        // Escopo do medico legado passa a retornar true
+        mockMvc.perform(get("/api/v1/sfar/conta/escopo")
+                        .with(user("kc-sub-legado-hvu").roles("MEDICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.somenteFarmacia").value(true));
+
+        // Farmaceutico reativa acesso completo ao HVU -> somenteFarmacia = false
+        mockMvc.perform(patch("/api/v1/sfar/medicos/{id}/escopo-acesso", legadoId)
+                        .with(user("farmaceutico-sub").roles("FARMACEUTICO"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AlterarEscopoAcessoMedicoRequest(false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.somenteFarmacia").value(false));
+    }
+
+    @Test
     @WithMockUser(roles = "MEDICO")
     void medicoNaoDeveAcessarGestaoDeMedicosSfar() throws Exception {
         mockMvc.perform(get("/api/v1/sfar/medicos")).andExpect(status().isForbidden());

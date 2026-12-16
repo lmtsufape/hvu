@@ -47,7 +47,8 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
 
     @Override
     public List<Medico> listarEntidadesAtivas() {
-        return medicoRepository.findByDeletedFalse().stream()
+        return medicoRepository.findAll().stream()
+                .filter(m -> !Boolean.TRUE.equals(m.getDeleted()))
                 .sorted(Comparator.comparing(
                         m -> m.getNome() == null ? "" : m.getNome(),
                         String.CASE_INSENSITIVE_ORDER))
@@ -60,7 +61,7 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
             return false;
         }
         String alvo = email.trim().toLowerCase();
-        return medicoRepository.findByDeletedFalse().stream()
+        return listarEntidadesAtivas().stream()
                 .anyMatch(m -> m.getEmail() != null && m.getEmail().trim().toLowerCase().equals(alvo));
     }
 
@@ -70,7 +71,7 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
             return false;
         }
         String digitosAlvo = cpf.replaceAll("\\D", "");
-        return medicoRepository.findByDeletedFalse().stream()
+        return listarEntidadesAtivas().stream()
                 .anyMatch(m -> {
                     if (m.getCpf() == null) {
                         return false;
@@ -88,7 +89,7 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
             return false;
         }
         String alvo = crmv.trim().toUpperCase();
-        return medicoRepository.findByDeletedFalse().stream()
+        return listarEntidadesAtivas().stream()
                 .anyMatch(m -> m.getCrmv() != null && m.getCrmv().trim().toUpperCase().equals(alvo));
     }
 

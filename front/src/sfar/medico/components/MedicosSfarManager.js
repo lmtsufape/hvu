@@ -147,19 +147,20 @@ function MedicosSfarManager() {
       align: "right",
       render: (row) => (
         <div className={ui.actionsCell}>
-          <button
-            type="button"
-            className={ui.iconBtn}
+          <SfarButton
+            size="sm"
+            variant={row.somenteFarmacia ? "secondary" : "ghost"}
+            icon={row.somenteFarmacia ? "toggleOn" : "toggleOff"}
             title={
               row.somenteFarmacia
                 ? "Liberar acesso completo ao HVU (Agendamentos e Fichas)"
-                : "Restringir para Somente Farmácia (ocultar Agendamentos e Fichas)"
+                : "Ocultar Agendamentos e Fichas (deixar Somente Farmácia)"
             }
             aria-label={`Alterar escopo de acesso de ${row.nome}`}
             onClick={() => setEscopoTarget(row)}
           >
-            <SfarIcon name={row.somenteFarmacia ? "toggleOff" : "toggleOn"} size={15} />
-          </button>
+            {row.somenteFarmacia ? "Liberar HVU" : "Só Farmácia"}
+          </SfarButton>
           <button
             type="button"
             className={ui.iconBtn}
