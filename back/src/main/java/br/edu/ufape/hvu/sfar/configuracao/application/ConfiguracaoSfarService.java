@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.exception.DuplicateAccountException;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.sfar.configuracao.domain.ConfiguracaoSfar;
 import br.edu.ufape.hvu.sfar.configuracao.domain.ConfiguracaoSfarRepository;
 import br.edu.ufape.hvu.sfar.configuracao.domain.FeriadoSfar;
@@ -159,6 +160,10 @@ public class ConfiguracaoSfarService implements SfarParametrosProvider {
         if (userId == null || userId.isBlank()) {
             return null;
         }
-        return farmaceuticoRepository.findByUserId(userId).orElse(null);
+        Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(userId).orElse(null);
+        if (farmaceutico != null && (!farmaceutico.isAtivo() || Boolean.TRUE.equals(farmaceutico.getDeleted()))) {
+            throw new ForbiddenOperationException("Sua conta de farmacêutico está inativa.");
+        }
+        return farmaceutico;
     }
 }

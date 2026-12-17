@@ -17,6 +17,7 @@ import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosProvider;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosSnapshot;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.model.Usuario;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
@@ -580,8 +581,12 @@ public class EstoqueService {
     }
 
     private Farmaceutico buscarFarmaceuticoLogado(String userId) {
-        return farmaceuticoRepository.findByUserId(userId)
+        Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Farmacêutico", "userId", userId));
+        if (!farmaceutico.isAtivo() || Boolean.TRUE.equals(farmaceutico.getDeleted())) {
+            throw new ForbiddenOperationException("Sua conta de farmacêutico está inativa.");
+        }
+        return farmaceutico;
     }
 
     private Map<Long, Integer> mapearSaldoDisponivel(LocalDate hoje) {

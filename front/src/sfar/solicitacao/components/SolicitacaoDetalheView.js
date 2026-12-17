@@ -466,7 +466,13 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               </SfarButton>
             )}
 
-            {!isFarmaceutico && aguardandoRetirada && (
+            {!isFarmaceutico &&
+              !detalhe.confirmadoRecebimentoEm &&
+              (aguardandoRetirada ||
+                (Boolean(detalhe.entregueEm) &&
+                  ["CONCLUIDA", "AGUARDANDO_DEVOLUCAO_KIT", "CONFERENCIA_KIT"].includes(
+                    detalhe.status
+                  ))) && (
               <SfarButton
                 variant="primary"
                 icon="check"

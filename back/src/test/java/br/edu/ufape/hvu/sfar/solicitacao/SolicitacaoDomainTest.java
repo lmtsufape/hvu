@@ -92,14 +92,45 @@ class SolicitacaoDomainTest {
                 .isInstanceOf(SfarDomainException.class)
                 .hasMessageContaining("já foi prorrogado");
 
-        // Entrega e recebimento
+        // Entrega já conclui solicitação geral; recebimento posterior registra aceite do médico sem erro
         sol.confirmarEntrega(farma, "Entregue no balcão", t0.plusDays(2));
-        assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.DISPONIVEL_PARA_RETIRADA);
+        assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.CONCLUIDA);
         assertThat(sol.getEntregueEm()).isNotNull();
 
         sol.confirmarRecebimento(medico, "Recebido sem ressalvas", t0.plusDays(2).plusMinutes(5));
         assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.CONCLUIDA);
+        assertThat(sol.getConfirmadoRecebimentoEm()).isNotNull();
         assertThat(sol.getHistorico()).hasSize(7);
+    }
+
+    @Test
+    void deveAvancarKitCirurgicoParaAguardandoDevolucaoJaNaConfirmacaoDeEntrega() {
+        LocalDateTime t0 = LocalDateTime.of(2026, 6, 15, 9, 0);
+        Medico medico = criarMedico();
+        Farmaceutico farma = criarFarmaceutico();
+        Produto prod = criarProduto(false);
+        Lote lote = criarLote(prod);
+
+        Solicitacao kit = Solicitacao.abrirKitCirurgico(
+                "SFAR-2026-0099", medico, null,
+                t0.plusDays(2), t0.plusDays(1), false, null, "Kit teste", false, t0);
+        ItemSolicitacao item = ItemSolicitacao.criar(prod, 4, null);
+        kit.adicionarItem(item);
+        item.registrarDispensacao(DispensacaoItem.criar(item, lote, farma, 4, null, t0.plusHours(1)));
+        kit.registrarDispensacaoELiberarRetirada(farma, "Kit pronto", t0.plusDays(4), t0.plusHours(1));
+
+        LocalDateTime limiteDevolucao = t0.plusDays(2).withHour(16).withMinute(30);
+        kit.confirmarEntrega(farma, "Entregue ao cirurgião", t0.plusDays(1), limiteDevolucao);
+
+        assertThat(kit.getStatus()).isEqualTo(StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT);
+        assertThat(kit.getEntregueEm()).isNotNull();
+        assertThat(kit.getDataLimiteDevolucaoKit()).isEqualTo(limiteDevolucao);
+
+        // Recebimento posterior pelo médico apenas registra aceite sem perder status nem prazo
+        kit.confirmarRecebimento(medico, "Recebido no centro cirúrgico", t0.plusDays(1).plusMinutes(10), limiteDevolucao);
+        assertThat(kit.getStatus()).isEqualTo(StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT);
+        assertThat(kit.getConfirmadoRecebimentoEm()).isNotNull();
+        assertThat(kit.getDataLimiteDevolucaoKit()).isEqualTo(limiteDevolucao);
     }
 
     @Test

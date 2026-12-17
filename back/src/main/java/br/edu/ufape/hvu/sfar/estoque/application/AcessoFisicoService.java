@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.sfar.estoque.domain.AcessoFisicoRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.AcessoFisicoSfar;
 import br.edu.ufape.hvu.sfar.estoque.dto.AcessoFisicoResumoResponse;
@@ -45,6 +46,9 @@ public class AcessoFisicoService {
             String farmaceuticoUserId) {
         Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(farmaceuticoUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Farmacêutico", "userId", farmaceuticoUserId));
+        if (!farmaceutico.isAtivo() || Boolean.TRUE.equals(farmaceutico.getDeleted())) {
+            throw new ForbiddenOperationException("Sua conta de farmacêutico está inativa.");
+        }
 
         AcessoFisicoSfar acesso = new AcessoFisicoSfar();
         acesso.setNomeVisitante(request.nomeVisitante().trim());

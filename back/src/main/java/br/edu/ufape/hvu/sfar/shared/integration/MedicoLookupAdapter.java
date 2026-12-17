@@ -29,7 +29,8 @@ public class MedicoLookupAdapter implements MedicoLookupPort {
         if (userId == null || userId.isBlank()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(medicoRepository.findByUserId(userId));
+        return Optional.ofNullable(medicoRepository.findByUserId(userId))
+                .filter(m -> !Boolean.TRUE.equals(m.getDeleted()));
     }
 
     @Override

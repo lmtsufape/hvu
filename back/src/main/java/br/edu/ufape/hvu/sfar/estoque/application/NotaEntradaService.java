@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoque;
@@ -248,8 +249,12 @@ public class NotaEntradaService {
     }
 
     private Farmaceutico buscarFarmaceuticoLogado(String userId) {
-        return farmaceuticoRepository.findByUserId(userId)
+        Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Farmacêutico", "userId", userId));
+        if (!farmaceutico.isAtivo() || Boolean.TRUE.equals(farmaceutico.getDeleted())) {
+            throw new ForbiddenOperationException("Sua conta de farmacêutico está inativa.");
+        }
+        return farmaceutico;
     }
 
     private void agendarLimpezaSeRollback(String caminhoRelativo) {

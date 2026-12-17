@@ -318,6 +318,14 @@ class FarmaceuticoIntegrationTest {
                 .andExpect(jsonPath("$.ativo").value(false));
         verify(keycloakFarmaciaPort).alterarStatusUsuario("sub-ricardo", false);
 
+        // Farmacêutico inativado é bloqueado imediatamente (403) mesmo com JWT ainda vigente
+        var jwtRicardoInativo = jwt().jwt(j -> j.subject("sub-ricardo").claim("email", "ricardo@hvu.edu.br"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos").with(jwtRicardoInativo))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/sfar/produtos").with(jwtRicardoInativo))
+                .andExpect(status().isForbidden());
+
         // Impede inativar o último farmacêutico ativo (mesmo por outra sessão)
         var jwtOutro = jwt().jwt(j -> j.subject("sub-outro-admin").claim("email", "outro@hvu.edu.br"))
                 .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));

@@ -202,6 +202,7 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
               AND s.entregueEm IS NULL
               AND s.dataLimiteRetirada IS NOT NULL
               AND s.dataLimiteRetirada < :agora
+            ORDER BY s.id ASC
             """)
     List<Solicitacao> findSolicitacoesVencidasParaRetirada(@Param("agora") LocalDateTime agora);
 

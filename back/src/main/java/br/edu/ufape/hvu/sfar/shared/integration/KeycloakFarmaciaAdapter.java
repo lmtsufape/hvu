@@ -1,7 +1,9 @@
 package br.edu.ufape.hvu.sfar.shared.integration;
 
+import java.util.Locale;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
+import br.edu.ufape.hvu.exception.DuplicateAccountException;
 import br.edu.ufape.hvu.exception.types.auth.KeycloakAuthenticationException;
 import br.edu.ufape.hvu.service.KeycloakServiceInterface;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
@@ -18,14 +20,30 @@ public class KeycloakFarmaciaAdapter implements KeycloakFarmaciaPort {
 
     @Override
     public String criarUsuarioFarmaceutico(String username, String email, String senha) {
-        keycloakService.createUser(username, email, senha, ROLE_FARMACEUTICO);
-        return keycloakService.getUserId(username);
+        return criarUsuarioComRole(username, email, senha, ROLE_FARMACEUTICO);
     }
 
     @Override
     public String criarUsuarioMedico(String username, String email, String senha) {
-        keycloakService.createUser(username, email, senha, ROLE_MEDICO);
-        return keycloakService.getUserId(username);
+        return criarUsuarioComRole(username, email, senha, ROLE_MEDICO);
+    }
+
+    private String criarUsuarioComRole(String username, String email, String senha, String role) {
+        try {
+            keycloakService.createUser(username, email, senha, role);
+            return keycloakService.getUserId(username);
+        } catch (KeycloakAuthenticationException ex) {
+            String msg = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase(Locale.ROOT);
+            if (msg.contains("409")
+                    || msg.contains("conflict")
+                    || msg.contains("already exists")
+                    || msg.contains("já existe")
+                    || msg.contains("duplic")) {
+                throw new DuplicateAccountException("usuário", "e-mail ou CPF no provedor de autenticação");
+            }
+            throw new SfarDomainException(
+                    "Não foi possível criar a conta no provedor de autenticação: " + ex.getMessage());
+        }
     }
 
     @Override

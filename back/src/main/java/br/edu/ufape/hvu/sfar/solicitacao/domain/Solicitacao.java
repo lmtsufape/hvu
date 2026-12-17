@@ -576,18 +576,17 @@ public class Solicitacao {
         }
         this.farmaceutico = responsavel;
         this.entregueEm = agora;
+        StatusSolicitacao anterior = this.status;
+        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
+        this.status = destino;
         String obs = normalizar(observacaoEntrega);
+        String sufixo = destino == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
+                ? " Kit entregue; aguardando devolução pós-procedimento para conferência."
+                : " Solicitação concluída.";
         String descricao = obs != null
-                ? "Entrega registrada pela farmácia. Observação: " + obs
-                : "Entrega registrada pela farmácia ao médico solicitante.";
-        if (this.confirmadoRecebimentoEm != null) {
-            StatusSolicitacao anterior = this.status;
-            StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
-            this.status = destino;
-            registrarEvento(responsavel, anterior, destino, descricao, agora);
-        } else {
-            registrarEvento(responsavel, this.status, this.status, descricao, agora);
-        }
+                ? "Entrega registrada pela farmácia. Observação: " + obs + "." + sufixo
+                : "Entrega registrada pela farmácia ao médico solicitante." + sufixo;
+        registrarEvento(responsavel, anterior, destino, descricao, agora);
     }
 
     public void confirmarRecebimento(Medico solicitante, String observacaoRecebimento, LocalDateTime agora) {
@@ -599,19 +598,26 @@ public class Solicitacao {
             String observacaoRecebimento,
             LocalDateTime agora,
             LocalDateTime limiteDevolucaoKitCalculado) {
-        if (!this.status.isAguardandoRetirada()) {
-            throw new SfarDomainException("Somente solicitações disponíveis para retirada podem ter recebimento confirmado.");
-        }
         if (this.confirmadoRecebimentoEm != null) {
             throw new SfarDomainException("O recebimento desta solicitação já foi confirmado.");
         }
+        boolean entreguePelaFarmacia = this.entregueEm != null
+                && (this.status == StatusSolicitacao.CONCLUIDA
+                        || this.status == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
+                        || this.status == StatusSolicitacao.CONFERENCIA_KIT);
+        if (!this.status.isAguardandoRetirada() && !entreguePelaFarmacia) {
+            throw new SfarDomainException("Somente solicitações disponíveis para retirada ou já entregues pela farmácia podem ter recebimento confirmado.");
+        }
         this.confirmadoRecebimentoEm = agora;
+        StatusSolicitacao anterior = this.status;
+        StatusSolicitacao destino = this.status;
         if (this.entregueEm == null) {
             this.entregueEm = agora;
         }
-        StatusSolicitacao anterior = this.status;
-        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
-        this.status = destino;
+        if (this.status.isAguardandoRetirada()) {
+            destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
+            this.status = destino;
+        }
         String obs = normalizar(observacaoRecebimento);
         String sufixo = destino == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
                 ? " Kit retirado; aguardando devolução pós-procedimento para conferência."

@@ -8,4 +8,6 @@ import br.edu.ufape.hvu.model.Usuario;
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 	Optional<Usuario> findByUserId (String userId);
+	boolean existsByEmailIgnoreCase(String email);
+	boolean existsByEmailIgnoreCaseAndIdNot(String email, long id);
 }
