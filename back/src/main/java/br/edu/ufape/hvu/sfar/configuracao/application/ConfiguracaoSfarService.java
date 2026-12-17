@@ -1,6 +1,9 @@
 package br.edu.ufape.hvu.sfar.configuracao.application;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -8,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.edu.ufape.hvu.exception.DuplicateAccountException;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.sfar.configuracao.domain.ConfiguracaoSfar;
 import br.edu.ufape.hvu.sfar.configuracao.domain.ConfiguracaoSfarRepository;
 import br.edu.ufape.hvu.sfar.configuracao.domain.FeriadoSfar;
@@ -63,7 +67,57 @@ public class ConfiguracaoSfarService implements SfarParametrosProvider {
     public ExpedienteResumoResponse buscarResumoExpediente() {
         ConfiguracaoSfar entity = configuracaoRepository.findById(ConfiguracaoSfar.ID_UNICO)
                 .orElseGet(ConfiguracaoSfar::criarPadrao);
-        return mapper.toExpedienteResumo(entity);
+        LocalDateTime agora = LocalDateTime.now();
+        LocalDate hoje = agora.toLocalDate();
+        LocalTime hora = agora.toLocalTime();
+        ExpedienteSfarPolicy policy = new ExpedienteSfarPolicy(java.util.Set.of(), this);
+
+        boolean fimDeSemana = hoje.getDayOfWeek() == DayOfWeek.SATURDAY || hoje.getDayOfWeek() == DayOfWeek.SUNDAY;
+        String descricaoFeriadoHoje = buscarDescricaoFeriadoEm(hoje);
+        boolean feriadoOuRecessoHoje = descricaoFeriadoHoje != null;
+        boolean diaUtilHoje = !fimDeSemana && !feriadoOuRecessoHoje;
+        boolean emExpedienteAgora = policy.estaNoExpediente(agora);
+        LocalDateTime proximoInicio = emExpedienteAgora ? null : policy.proximoInicioExpediente(agora);
+
+        String motivoForaExpediente = null;
+        if (!emExpedienteAgora) {
+            if (feriadoOuRecessoHoje) {
+                motivoForaExpediente = "Hoje é feriado/recesso (" + descricaoFeriadoHoje + "). A farmácia não está em funcionamento.";
+            } else if (fimDeSemana) {
+                motivoForaExpediente = "Hoje não é dia útil de funcionamento da farmácia (segunda a sexta-feira).";
+            } else if (hora.isAfter(entity.getFimManha()) && hora.isBefore(entity.getInicioTarde())) {
+                motivoForaExpediente = "A farmácia está em intervalo de almoço ("
+                        + entity.getFimManha() + " às " + entity.getInicioTarde() + ").";
+            } else {
+                motivoForaExpediente = "Fora do horário de expediente da farmácia ("
+                        + entity.getInicioManha() + "–" + entity.getFimManha()
+                        + " e " + entity.getInicioTarde() + "–" + entity.getFimTarde() + ").";
+            }
+        }
+
+        return mapper.toExpedienteResumo(
+                entity,
+                emExpedienteAgora,
+                diaUtilHoje,
+                feriadoOuRecessoHoje,
+                descricaoFeriadoHoje,
+                motivoForaExpediente,
+                proximoInicio
+        );
+    }
+
+    private String buscarDescricaoFeriadoEm(LocalDate data) {
+        for (FeriadoSfar feriado : feriadoRepository.findAllByOrderByDataAsc()) {
+            if (feriado.correspondeAData(data)) {
+                return feriado.getDescricao();
+            }
+        }
+        for (FeriadoNacionalInfo nacional : ExpedienteSfarPolicy.listarFeriadosNacionais(data.getYear())) {
+            if (nacional.data().equals(data)) {
+                return nacional.descricao();
+            }
+        }
+        return null;
     }
 
     @Transactional
@@ -112,7 +166,11 @@ public class ConfiguracaoSfarService implements SfarParametrosProvider {
         List<FeriadoSfarResponse> resultado = new ArrayList<>();
 
         for (FeriadoSfar feriado : feriadoRepository.findAllByOrderByDataAsc()) {
-            if (feriado.isRecorrenteAnual() || feriado.getData().getYear() == ano) {
+            LocalDate fim = feriado.getDataFim() != null ? feriado.getDataFim() : feriado.getData();
+            if (feriado.isRecorrenteAnual()
+                    || feriado.getData().getYear() == ano
+                    || fim.getYear() == ano
+                    || (feriado.getData().getYear() < ano && fim.getYear() > ano)) {
                 resultado.add(mapper.toFeriadoResponse(feriado));
             }
         }
@@ -120,6 +178,7 @@ public class ConfiguracaoSfarService implements SfarParametrosProvider {
         for (FeriadoNacionalInfo nacional : ExpedienteSfarPolicy.listarFeriadosNacionais(ano)) {
             resultado.add(new FeriadoSfarResponse(
                     null,
+                    nacional.data(),
                     nacional.data(),
                     nacional.descricao(),
                     nacional.fixoAnual(),
@@ -139,13 +198,27 @@ public class ConfiguracaoSfarService implements SfarParametrosProvider {
 
     @Transactional
     public FeriadoSfarResponse cadastrarFeriado(CriarFeriadoSfarRequest request, String userId) {
-        if (feriadoRepository.existsByData(request.data())) {
+        LocalDate fim = request.dataFim() != null ? request.dataFim() : request.data();
+        if (fim.equals(request.data()) && feriadoRepository.existsByDataAndDataFim(request.data(), fim)) {
             throw new DuplicateAccountException("feriado", "data");
         }
         Farmaceutico autor = buscarAutorOpcional(userId);
         boolean recorrente = Boolean.TRUE.equals(request.recorrenteAnual());
-        FeriadoSfar feriado = FeriadoSfar.criar(request.data(), request.descricao(), recorrente, autor);
+        FeriadoSfar feriado = FeriadoSfar.criar(request.data(), fim, request.descricao(), recorrente, autor);
         return mapper.toFeriadoResponse(feriadoRepository.save(feriado));
+    }
+
+    @Transactional
+    public FeriadoSfarResponse atualizarFeriado(long id, CriarFeriadoSfarRequest request, String userId) {
+        buscarAutorOpcional(userId);
+        FeriadoSfar existente = feriadoRepository.findById(id)
+                .orElseThrow(() -> new IdNotFoundException(id, "Feriado"));
+        LocalDate fim = request.dataFim() != null ? request.dataFim() : request.data();
+        if (fim.equals(request.data()) && feriadoRepository.existsByDataAndDataFimAndIdNot(request.data(), fim, id)) {
+            throw new DuplicateAccountException("feriado", "data");
+        }
+        existente.atualizar(request.data(), fim, request.descricao(), Boolean.TRUE.equals(request.recorrenteAnual()));
+        return mapper.toFeriadoResponse(feriadoRepository.save(existente));
     }
 
     @Transactional
@@ -159,6 +232,10 @@ public class ConfiguracaoSfarService implements SfarParametrosProvider {
         if (userId == null || userId.isBlank()) {
             return null;
         }
-        return farmaceuticoRepository.findByUserId(userId).orElse(null);
+        Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(userId).orElse(null);
+        if (farmaceutico != null && (!farmaceutico.isAtivo() || Boolean.TRUE.equals(farmaceutico.getDeleted()))) {
+            throw new ForbiddenOperationException("Sua conta de farmacêutico está inativa.");
+        }
+        return farmaceutico;
     }
 }

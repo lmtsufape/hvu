@@ -222,8 +222,14 @@ class NotificacaoERelatorioIntegrationTest {
         long solId = ctrlJson.get("id").asLong();
         long itemId = ctrlJson.get("itens").get(0).get("id").asLong();
 
-        // 3. Farmacêutico dispensa 4 unidades (saldo vai de 10 -> 6 <= estoqueMinimo 8):
+        // 3. Farmacêutico inicia análise e dispensa 4 unidades (saldo vai de 10 -> 6 <= estoqueMinimo 8):
         //    gera notificação ESTOQUE_BAIXO para farmacêutico e SOLICITACAO para médico!
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/iniciar-analise", solId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+
         DispensarSolicitacaoRequest dispReq = new DispensarSolicitacaoRequest(
                 List.of(new DispensarItemRequest(itemId, loteControlado.getId(), 4, "REC-MORF-2026-01")),
                 "Dispensado no cofre");

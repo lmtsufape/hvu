@@ -15,6 +15,7 @@ import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoResumoResponse;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
+import br.edu.ufape.hvu.sfar.shared.integration.UsuarioLookupPort;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -24,6 +25,7 @@ public class FarmaceuticoService {
     private final FarmaceuticoRepository farmaceuticoRepository;
     private final FarmaceuticoMapper farmaceuticoMapper;
     private final KeycloakFarmaciaPort keycloakFarmaciaPort;
+    private final UsuarioLookupPort usuarioLookupPort;
 
     @Transactional(readOnly = true)
     public FarmaceuticoPerfilResponse buscarMeuPerfil(String userId) {
@@ -55,11 +57,13 @@ public class FarmaceuticoService {
         if (farmaceuticoRepository.existsByCrf(crfNormalizado)) {
             throw new DuplicateAccountException("farmacêutico", "CRF");
         }
-        if (farmaceuticoRepository.existsByEmailIgnoreCase(emailNormalizado)) {
-            throw new DuplicateAccountException("farmacêutico", "e-mail");
+        if (farmaceuticoRepository.existsByEmailIgnoreCase(emailNormalizado)
+                || usuarioLookupPort.existePorEmail(emailNormalizado)) {
+            throw new DuplicateAccountException("usuário", "e-mail");
         }
-        if (farmaceuticoRepository.existsByCpf(cpfNormalizado)) {
-            throw new DuplicateAccountException("farmacêutico", "CPF");
+        if (farmaceuticoRepository.existsByCpf(cpfNormalizado)
+                || usuarioLookupPort.existePorCpf(cpfNormalizado)) {
+            throw new DuplicateAccountException("usuário", "CPF");
         }
 
         String userId = keycloakFarmaciaPort.criarUsuarioFarmaceutico(
@@ -93,8 +97,9 @@ public class FarmaceuticoService {
         if (farmaceuticoRepository.existsByCrfAndIdNot(crfNormalizado, id)) {
             throw new DuplicateAccountException("farmacêutico", "CRF");
         }
-        if (farmaceuticoRepository.existsByEmailIgnoreCaseAndIdNot(emailNormalizado, id)) {
-            throw new DuplicateAccountException("farmacêutico", "e-mail");
+        if (farmaceuticoRepository.existsByEmailIgnoreCaseAndIdNot(emailNormalizado, id)
+                || usuarioLookupPort.existePorEmailExcluindoId(emailNormalizado, id)) {
+            throw new DuplicateAccountException("usuário", "e-mail");
         }
 
         String emailAnterior = existente.getEmail();
@@ -119,6 +124,9 @@ public class FarmaceuticoService {
         if (farmaceuticoRepository.findByUserId(userId).isPresent()) {
             throw new DuplicateAccountException("farmacêutico", "usuário");
         }
+        if (usuarioLookupPort.existePorUserId(userId)) {
+            throw new DuplicateAccountException("usuário", "identificador de acesso em outro perfil do HVU");
+        }
 
         String crfNormalizado = FarmaceuticoMapper.normalizarCrf(request.crf());
         String emailOrigem = (emailJwt != null && !emailJwt.isBlank()) ? emailJwt : request.email();
@@ -129,11 +137,13 @@ public class FarmaceuticoService {
         if (farmaceuticoRepository.existsByCrf(crfNormalizado)) {
             throw new DuplicateAccountException("farmacêutico", "CRF");
         }
-        if (farmaceuticoRepository.existsByEmailIgnoreCase(emailNormalizado)) {
-            throw new DuplicateAccountException("farmacêutico", "e-mail");
+        if (farmaceuticoRepository.existsByEmailIgnoreCase(emailNormalizado)
+                || usuarioLookupPort.existePorEmail(emailNormalizado)) {
+            throw new DuplicateAccountException("usuário", "e-mail");
         }
-        if (farmaceuticoRepository.existsByCpf(cpfNormalizado)) {
-            throw new DuplicateAccountException("farmacêutico", "CPF");
+        if (farmaceuticoRepository.existsByCpf(cpfNormalizado)
+                || usuarioLookupPort.existePorCpf(cpfNormalizado)) {
+            throw new DuplicateAccountException("usuário", "CPF");
         }
 
         Farmaceutico novo = new Farmaceutico();
@@ -159,7 +169,8 @@ public class FarmaceuticoService {
             if (userIdSessao != null && userIdSessao.equals(existente.getUserId())) {
                 throw new SfarDomainException("Você não pode inativar o seu próprio usuário.");
             }
-            if (existente.isAtivo() && farmaceuticoRepository.countByDeletedFalseAndAtivoTrue() <= 1) {
+            List<Farmaceutico> ativos = farmaceuticoRepository.findAtivosWithLock();
+            if (existente.isAtivo() && ativos.size() <= 1) {
                 throw new SfarDomainException("Não é possível inativar o último farmacêutico ativo do sistema.");
             }
         }

@@ -318,6 +318,14 @@ class FarmaceuticoIntegrationTest {
                 .andExpect(jsonPath("$.ativo").value(false));
         verify(keycloakFarmaciaPort).alterarStatusUsuario("sub-ricardo", false);
 
+        // Farmacêutico inativado é bloqueado imediatamente (403) mesmo com JWT ainda vigente
+        var jwtRicardoInativo = jwt().jwt(j -> j.subject("sub-ricardo").claim("email", "ricardo@hvu.edu.br"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
+        mockMvc.perform(get("/api/v1/sfar/farmaceuticos").with(jwtRicardoInativo))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/sfar/produtos").with(jwtRicardoInativo))
+                .andExpect(status().isForbidden());
+
         // Impede inativar o último farmacêutico ativo (mesmo por outra sessão)
         var jwtOutro = jwt().jwt(j -> j.subject("sub-outro-admin").claim("email", "outro@hvu.edu.br"))
                 .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
@@ -343,9 +351,12 @@ class FarmaceuticoIntegrationTest {
                 .andExpect(status().isNoContent());
         verify(keycloakFarmaciaPort).redefinirSenhaUsuario("sub-ricardo", "NovaSenhaFarma123");
 
-        // Alterar própria senha com sucesso
+        // Alterar própria senha prioriza e-mail atual do banco mesmo com claim email antigo no JWT
+        var jwtHelenaEmailAntigo = jwt()
+                .jwt(j -> j.subject("sub-helena").claim("email", "antigo@hvu.edu.br"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
         mockMvc.perform(post("/api/v1/sfar/conta/alterar-senha")
-                        .with(jwtHelena)
+                        .with(jwtHelenaEmailAntigo)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new AlterarPropriaSenhaRequest("SenhaAtual123", "NovaPropria456"))))
                 .andExpect(status().isNoContent());

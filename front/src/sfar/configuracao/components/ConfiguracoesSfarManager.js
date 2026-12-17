@@ -12,6 +12,7 @@ import {
 } from "../../shared/components/SfarUi";
 import {
   atualizarConfiguracaoSfar,
+  atualizarFeriadoSfar,
   buscarConfiguracaoSfar,
   cadastrarFeriadoSfar,
   executarRotinasSfar,
@@ -23,8 +24,8 @@ import {
   buildAtualizarConfiguracaoPayload,
   buildCriarFeriadoPayload,
   extractApiErrorMessage,
-  formatDateLocalBr,
   formatDateTimeLocalBr,
+  formatPeriodoFeriadoBr,
   getAnoAtualLocal,
   normalizeTimeInput,
   validateConfiguracaoSfarForm,
@@ -84,9 +85,11 @@ function ConfiguracoesSfarManager() {
   const [loadingFeriados, setLoadingFeriados] = useState(false);
   const [novoFeriado, setNovoFeriado] = useState({
     data: "",
+    dataFim: "",
     descricao: "",
     recorrenteAnual: false,
   });
+  const [editandoFeriadoId, setEditandoFeriadoId] = useState(null);
   const [feriadoErrors, setFeriadoErrors] = useState({});
   const [savingFeriado, setSavingFeriado] = useState(false);
   const [feriadoRemover, setFeriadoRemover] = useState(null);
@@ -197,6 +200,23 @@ function ConfiguracoesSfarManager() {
     }
   };
 
+  const handleIniciarEdicaoFeriado = (row) => {
+    setEditandoFeriadoId(row.id);
+    setNovoFeriado({
+      data: row.data || "",
+      dataFim: row.dataFim && row.dataFim !== row.data ? row.dataFim : "",
+      descricao: row.descricao || "",
+      recorrenteAnual: Boolean(row.recorrenteAnual),
+    });
+    setFeriadoErrors({});
+  };
+
+  const handleCancelarEdicaoFeriado = () => {
+    setEditandoFeriadoId(null);
+    setNovoFeriado({ data: "", dataFim: "", descricao: "", recorrenteAnual: false });
+    setFeriadoErrors({});
+  };
+
   const handleAdicionarFeriado = async (event) => {
     event.preventDefault();
     if (savingFeriado) return;
@@ -209,14 +229,26 @@ function ConfiguracoesSfarManager() {
 
     setSavingFeriado(true);
     try {
-      await cadastrarFeriadoSfar(buildCriarFeriadoPayload(novoFeriado));
-      toast.success("Feriado/recesso cadastrado com sucesso.");
-      setNovoFeriado({ data: "", descricao: "", recorrenteAnual: false });
+      const payload = buildCriarFeriadoPayload(novoFeriado);
+      if (editandoFeriadoId) {
+        await atualizarFeriadoSfar(editandoFeriadoId, payload);
+        toast.success("Feriado/recesso atualizado com sucesso.");
+      } else {
+        await cadastrarFeriadoSfar(payload);
+        toast.success("Feriado/recesso cadastrado com sucesso.");
+      }
+      setEditandoFeriadoId(null);
+      setNovoFeriado({ data: "", dataFim: "", descricao: "", recorrenteAnual: false });
       setFeriadoErrors({});
       await carregarFeriados(anoFeriados);
     } catch (error) {
       toast.error(
-        extractApiErrorMessage(error, "Não foi possível cadastrar o feriado.")
+        extractApiErrorMessage(
+          error,
+          editandoFeriadoId
+            ? "Não foi possível atualizar o feriado."
+            : "Não foi possível cadastrar o feriado."
+        )
       );
     } finally {
       setSavingFeriado(false);
@@ -259,10 +291,10 @@ function ConfiguracoesSfarManager() {
   const feriadosColumns = [
     {
       key: "data",
-      label: "Data",
+      label: "Data / Período",
       render: (row) => (
         <strong style={{ color: "var(--sfar-text-primary)" }}>
-          {formatDateLocalBr(row.data)}
+          {formatPeriodoFeriadoBr(row.data, row.dataFim)}
         </strong>
       ),
     },
@@ -289,7 +321,7 @@ function ConfiguracoesSfarManager() {
       key: "recorrencia",
       label: "Recorrência",
       render: (row) =>
-        row.recorrenteAnual ? "Repete todo ano" : "Data pontual",
+        row.recorrenteAnual ? "Repete todo ano" : "Período / data pontual",
     },
     {
       key: "acoes",
@@ -305,6 +337,15 @@ function ConfiguracoesSfarManager() {
             <button
               type="button"
               className={ui.iconBtn}
+              title="Editar feriado ou recesso"
+              aria-label={`Editar ${row.descricao}`}
+              onClick={() => handleIniciarEdicaoFeriado(row)}
+            >
+              <SfarIcon name="edit" size={14} />
+            </button>
+            <button
+              type="button"
+              className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
               title="Remover feriado local"
               aria-label={`Remover ${row.descricao}`}
               onClick={() => setFeriadoRemover(row)}
@@ -685,18 +726,21 @@ function ConfiguracoesSfarManager() {
         <>
           <div style={panelStyle}>
             <h2 style={{ fontSize: "1rem", fontWeight: 700, margin: "0 0 8px" }}>
-              Adicionar Feriado Local ou Recesso
+              {editandoFeriadoId
+                ? "Editar Feriado Local ou Recesso"
+                : "Adicionar Feriado Local, Recesso ou Férias"}
             </h2>
             <p style={{ fontSize: "0.86rem", color: "var(--sfar-text-muted)", marginBottom: 16 }}>
               Os feriados nacionais brasileiros (fixos e móveis) já são calculados automaticamente.
-              Cadastre aqui feriados municipais, estaduais e pontos facultativos/recessos da UFAPE.
+              Cadastre ou edite aqui feriados municipais, estaduais, alterações de data (pontos
+              facultativos) ou períodos de férias/recesso informando data inicial e final.
             </p>
 
             <form onSubmit={handleAdicionarFeriado} noValidate>
               <div className={ui.formGrid}>
                 <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="feriado-data">
-                    Data<span className={ui.requiredMark}>*</span>
+                    Data inicial<span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     id="feriado-data"
@@ -714,6 +758,26 @@ function ConfiguracoesSfarManager() {
                 </div>
 
                 <div className={ui.formGroup}>
+                  <label className={ui.formLabel} htmlFor="feriado-data-fim">
+                    Data final (opcional — para período/recesso)
+                  </label>
+                  <input
+                    id="feriado-data-fim"
+                    type="date"
+                    min={novoFeriado.data || undefined}
+                    className={`${ui.formControl} ${feriadoErrors.dataFim ? ui.formControlError : ""}`}
+                    value={novoFeriado.dataFim}
+                    onChange={(e) => {
+                      setNovoFeriado((prev) => ({ ...prev, dataFim: e.target.value }));
+                      setFeriadoErrors((prev) => ({ ...prev, dataFim: undefined }));
+                    }}
+                  />
+                  {feriadoErrors.dataFim && (
+                    <span className={ui.formErrorText}>{feriadoErrors.dataFim}</span>
+                  )}
+                </div>
+
+                <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                   <label className={ui.formLabel} htmlFor="feriado-descricao">
                     Descrição<span className={ui.requiredMark}>*</span>
                   </label>
@@ -721,7 +785,7 @@ function ConfiguracoesSfarManager() {
                     id="feriado-descricao"
                     type="text"
                     className={`${ui.formControl} ${feriadoErrors.descricao ? ui.formControlError : ""}`}
-                    placeholder="Ex.: São João / Recesso UFAPE / Padroeiro de Garanhuns"
+                    placeholder="Ex.: São João / Recesso de Final de Ano / Ponto Facultativo adiado"
                     value={novoFeriado.descricao}
                     onChange={(e) => {
                       setNovoFeriado((prev) => ({ ...prev, descricao: e.target.value }));
@@ -745,19 +809,34 @@ function ConfiguracoesSfarManager() {
                         }))
                       }
                     />
-                    <span>Repete todos os anos nesta mesma data (dia/mês)</span>
+                    <span>Repete todos os anos nesta mesma data/período</span>
                   </label>
                 </div>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 14 }}>
+                {editandoFeriadoId && (
+                  <SfarButton
+                    type="button"
+                    variant="secondary"
+                    icon="close"
+                    onClick={handleCancelarEdicaoFeriado}
+                    disabled={savingFeriado}
+                  >
+                    Cancelar Edição
+                  </SfarButton>
+                )}
                 <SfarButton
                   type="submit"
                   variant="primary"
-                  icon="plus"
+                  icon={editandoFeriadoId ? "check" : "plus"}
                   disabled={savingFeriado}
                 >
-                  {savingFeriado ? "Adicionando..." : "Adicionar Feriado"}
+                  {savingFeriado
+                    ? "Salvando..."
+                    : editandoFeriadoId
+                      ? "Salvar Alterações"
+                      : "Adicionar Feriado / Recesso"}
                 </SfarButton>
               </div>
             </form>
@@ -891,8 +970,8 @@ function ConfiguracoesSfarManager() {
 
       <ConfirmModal
         open={Boolean(feriadoRemover)}
-        title="Remover Feriado Local"
-        description={`Deseja remover "${feriadoRemover?.descricao}" (${formatDateLocalBr(feriadoRemover?.data)}) do calendário de dias úteis da farmácia?`}
+        title="Remover Feriado / Recesso"
+        description={`Deseja remover "${feriadoRemover?.descricao}" (${formatPeriodoFeriadoBr(feriadoRemover?.data, feriadoRemover?.dataFim)}) do calendário de dias úteis da farmácia?`}
         confirmLabel="Remover"
         danger={true}
         isSubmitting={removendoFeriado}

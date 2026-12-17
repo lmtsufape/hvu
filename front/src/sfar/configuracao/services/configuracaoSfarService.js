@@ -31,6 +31,11 @@ export async function cadastrarFeriadoSfar(payload) {
   return response.data;
 }
 
+export async function atualizarFeriadoSfar(id, payload) {
+  const response = await api.put(`/sfar/configuracoes/feriados/${id}`, payload);
+  return response.data;
+}
+
 export async function removerFeriadoSfar(id) {
   await api.delete(`/sfar/configuracoes/feriados/${id}`);
 }

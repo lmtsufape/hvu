@@ -16,7 +16,10 @@ public class SolicitacaoScheduler {
 
     private final SolicitacaoService solicitacaoService;
 
-    @Scheduled(cron = "${sfar.scheduler.retiradas-vencidas-cron:0 15 6 * * *}")
+    @Scheduled(
+            cron = "${sfar.scheduler.retiradas-vencidas-cron:0 15 6 * * *}",
+            zone = "${sfar.scheduler.zone:America/Recife}"
+    )
     public void executarRotinaDiariaRetiradasVencidas() {
         int canceladas = solicitacaoService.processarVencidasNaoRetiradas();
         int kitsAtrasados = solicitacaoService.processarAlertasKitsAtrasados();

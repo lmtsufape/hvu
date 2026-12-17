@@ -94,6 +94,11 @@ export async function alterarSituacaoLote(loteId, payload) {
   return response.data;
 }
 
+export async function alterarValidadeLote(loteId, payload) {
+  const response = await api.patch(`/sfar/estoque/lotes/${loteId}/validade`, payload);
+  return response.data;
+}
+
 export async function ajustarInventarioLote(loteId, payload) {
   const response = await api.post(`/sfar/estoque/lotes/${loteId}/ajuste-inventario`, payload);
   return response.data;

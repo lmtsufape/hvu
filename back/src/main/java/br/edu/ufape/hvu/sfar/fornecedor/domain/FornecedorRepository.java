@@ -48,4 +48,7 @@ public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
             ORDER BY f.nome ASC, f.id ASC
             """)
     List<FornecedorOptionResponse> listarOpcoesAtivas();
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM sfar_nota_entrada WHERE fornecedor_id = :fornecedorId)", nativeQuery = true)
+    boolean possuiVinculos(@Param("fornecedorId") long fornecedorId);
 }

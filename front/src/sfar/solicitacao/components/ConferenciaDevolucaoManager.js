@@ -20,7 +20,7 @@ import {
   validateConferenciaDevolucaoForm,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
-import { gerarTermoDevolucaoConferenciaPdf } from "../utils/kitDocumentosPdf";
+import { gerarSolicitacaoPdf } from "../utils/kitDocumentosPdf";
 
 function ConferenciaDevolucaoManager({ solicitacaoId }) {
   const router = useRouter();
@@ -193,15 +193,20 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
         subtitle={`Médico: ${detalhe.medicoNome} (${detalhe.medicoCrmv || "—"})${detalhe.setor ? ` · Setor: ${detalhe.setor}` : ""} · Prazo devolução: ${formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}`}
         actions={
           <>
-            {(detalhe.conferenciasDevolucao || []).length > 0 && (
-              <SfarButton
-                variant="secondary"
-                icon="filePdf"
-                onClick={() => gerarTermoDevolucaoConferenciaPdf(detalhe)}
-              >
-                Termo de Devolução (PDF)
-              </SfarButton>
-            )}
+            <SfarButton
+              variant="secondary"
+              icon="filePdf"
+              onClick={() => gerarSolicitacaoPdf(detalhe, { incluirHistorico: false })}
+            >
+              PDF (Sem Histórico)
+            </SfarButton>
+            <SfarButton
+              variant="secondary"
+              icon="clockRotateLeft"
+              onClick={() => gerarSolicitacaoPdf(detalhe, { incluirHistorico: true })}
+            >
+              PDF (Com Histórico)
+            </SfarButton>
             <SfarButton
               variant="secondary"
               icon="arrowLeft"

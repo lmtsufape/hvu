@@ -22,6 +22,7 @@ import br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao;
 import br.edu.ufape.hvu.sfar.estoque.dto.AjusteInventarioRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.AlterarSituacaoLoteRequest;
+import br.edu.ufape.hvu.sfar.estoque.dto.AlterarValidadeLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.BaixaEspecialLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.IndicadoresEstoqueResponse;
 import br.edu.ufape.hvu.sfar.estoque.dto.LoteDisponivelOptionResponse;
@@ -87,6 +88,13 @@ public class EstoqueController {
             @PathVariable Long id,
             @Valid @RequestBody AlterarSituacaoLoteRequest request) {
         return estoqueService.alterarSituacao(id, request, getAuthenticatedUserId());
+    }
+
+    @PatchMapping("/lotes/{id}/validade")
+    public LoteEstoqueResumoResponse alterarValidade(
+            @PathVariable Long id,
+            @Valid @RequestBody AlterarValidadeLoteRequest request) {
+        return estoqueService.alterarValidade(id, request, getAuthenticatedUserId());
     }
 
     @PostMapping("/lotes/{id}/ajuste-inventario")

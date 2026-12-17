@@ -41,6 +41,7 @@ import br.edu.ufape.hvu.repository.MedicoRepository;
 import br.edu.ufape.hvu.sfar.estoque.application.EstoqueService;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
+import br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote;
 import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoqueRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.NotaEntradaRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao;
@@ -251,7 +252,7 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.categoria").value("MEDICAMENTOS_CONTROLADOS"));
 
-        // 3. Contingência abre com prazo de 48h úteis
+        // 3. Contingência retroativa aberta pelo médico já nasce CONCLUIDA aguardando comprovação da farmácia
         AbrirSolicitacaoContingenciaRequest contReq = new AbrirSolicitacaoContingenciaRequest(
                 animal.getId(),
                 null,
@@ -264,11 +265,15 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(contReq)))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
                 .andExpect(jsonPath("$.contingencia").value(true))
+                .andExpect(jsonPath("$.dataHoraOcorrencia").isNotEmpty())
                 .andExpect(jsonPath("$.prazoRegularizacaoContingencia").isNotEmpty())
                 .andExpect(jsonPath("$.contingenciaRegularizada").value(false))
                 .andReturn();
-        long contId = objectMapper.readTree(contRes.getResponse().getContentAsString()).get("id").asLong();
+        JsonNode contJson = objectMapper.readTree(contRes.getResponse().getContentAsString());
+        long contId = contJson.get("id").asLong();
+        long contItemId = contJson.get("itens").get(0).get("id").asLong();
 
         // 4. Retroage prazo > 48h -> bloqueia nova contingência e reporta suspensão em /minhas/restricoes
         Solicitacao contEntity = solicitacaoRepository.findById(contId).orElseThrow();
@@ -285,14 +290,25 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                         .content(objectMapper.writeValueAsString(contReq)))
                 .andExpect(status().isBadRequest());
 
-        // 5. Regulariza contingência -> levanta suspensão e permite nova contingência
+        // 5. Médico não pode comprovar sua própria contingência (403); somente farmacêutico comprova (com baixa de lote)
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/regularizar-contingencia", contId)
                         .with(medicoJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new RegularizarContingenciaRequest("Prontuário 099 formalizado com receita."))))
+                                new RegularizarContingenciaRequest("Tentativa do médico"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/regularizar-contingencia", contId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new RegularizarContingenciaRequest(
+                                        "Comprovado com receita física e baixa de lote.",
+                                        List.of(new DispensarItemRequest(contItemId, loteComum.getId(), 3, null))))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
                 .andExpect(jsonPath("$.contingenciaRegularizada").value(true));
+        assertThat(loteRepository.findById(loteComum.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(17);
 
         mockMvc.perform(get("/api/v1/sfar/solicitacoes/minhas/restricoes").with(medicoJwt()))
                 .andExpect(status().isOk())
@@ -403,7 +419,20 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         long itemComumId = kitJson.get("itens").get(0).get("id").asLong();
         long itemCtrlId = kitJson.get("itens").get(1).get("id").asLong();
 
-        // 4. Farmacêutico autoriza urgência e reserva estoque (20 -> 16 e 10 -> 8)
+        // 4. Farmacêutico inicia análise, autoriza urgência e reserva estoque (20 -> 16 e 10 -> 8)
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/autorizar-urgencia-kit", kitId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/iniciar-analise", kitId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EM_ANALISE"));
+
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/autorizar-urgencia-kit", kitId)
                         .with(farmaJwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -442,18 +471,22 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         assertThat(loteRepository.findById(loteComum.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(16);
         assertThat(loteRepository.findById(loteControlado.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(8);
 
-        // 6. Entrega + recebimento coloca o Kit em AGUARDANDO_DEVOLUCAO_KIT (não CONCLUIDA!)
+        // 6. Entrega pela farmácia já coloca o Kit em AGUARDANDO_DEVOLUCAO_KIT com dataLimiteDevolucaoKit;
+        // recebimento posterior pelo médico apenas registra aceite mantendo o status
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/confirmar-entrega", kitId)
                         .with(farmaJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ConfirmarEntregaRequest("Entregue"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AGUARDANDO_DEVOLUCAO_KIT"))
+                .andExpect(jsonPath("$.dataLimiteDevolucaoKit").isNotEmpty());
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/confirmar-recebimento", kitId)
                         .with(medicoJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ConfirmarEntregaRequest("Recebido"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AGUARDANDO_DEVOLUCAO_KIT"))
+                .andExpect(jsonPath("$.confirmadoRecebimentoEm").isNotEmpty())
                 .andExpect(jsonPath("$.dataLimiteDevolucaoKit").isNotEmpty());
 
         // 7. Atraso na devolução do kit suspende abertura de novos kits
@@ -510,6 +543,17 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                         .with(farmaJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(semRec)))
+                .andExpect(status().isBadRequest());
+
+        // 9.1. Conferência parcial de kit cirúrgico (omitindo item controlado) é rejeitada (400)
+        ConferirDevolucaoRequest parcialIncompleta = new ConferirDevolucaoRequest(
+                "Conferência incompleta",
+                List.of(new ConferirDevolucaoRequest.ItemConferenciaRequest(
+                        itemComumId, loteComum.getId(), DestinacaoItem.BAIXA_USO, 4, null, null, null)));
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/conferir-devolucao", kitId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(parcialIncompleta)))
                 .andExpect(status().isBadRequest());
 
         // 10. Conferência completa: 2 RETORNO_ESTOQUE (+2 no loteComum: 16->18), 1 DESCARTE_AVARIA, 1 BAIXA_USO; 2 BAIXA_USO controlado com receituário
@@ -617,23 +661,98 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.suspensoContingencia").value(false));
 
-        // Com medicoId válido -> 201 Created vinculada ao médico + farmaceutico + setor
+        // Com medicoId válido + lote -> 201 Created já CONCLUIDA, comprovada pela farmácia e com baixa direta no estoque
         AbrirSolicitacaoContingenciaRequest comMedico = new AbrirSolicitacaoContingenciaRequest(
                 animal.getId(), null, "Indisponibilidade temporária do sistema",
-                "Lançamento emergencial pela farmácia a pedido do médico em atendimento",
+                "Lançamento retroativo pela farmácia a pedido do médico em atendimento",
                 "Formulário físico assinado",
-                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 2, null)),
-                "Emergência", medico.getId());
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 2, null, loteComum.getId(), null)),
+                "Emergência", medico.getId(), null, null, LocalDateTime.now().minusHours(3));
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
                         .with(farmaJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(comMedico)))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
                 .andExpect(jsonPath("$.contingencia").value(true))
-                .andExpect(jsonPath("$.contingenciaRegularizada").value(false))
+                .andExpect(jsonPath("$.contingenciaRegularizada").value(true))
                 .andExpect(jsonPath("$.medicoId").value(medico.getId()))
                 .andExpect(jsonPath("$.setor").value("Emergência"))
                 .andExpect(jsonPath("$.farmaceuticoCrf").value("CRF-PE 88100"))
-                .andExpect(jsonPath("$.prazoRegularizacaoContingencia").isNotEmpty());
+                .andExpect(jsonPath("$.itens[0].quantidadeDispensada").value(2));
+        assertThat(loteRepository.findById(loteComum.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(18);
+    }
+
+    @Test
+    void deveLiberarExcessoDeReservaEmOutroLoteMesmoNaDispensacaoParcialDoKitEBloquearMedicoExcluido() throws Exception {
+        // Cria segundo lote para produtoComum (Lote B com 10 unidades)
+        Lote loteComumB = new Lote();
+        loteComumB.setProduto(produtoComum);
+        loteComumB.setNumeroLote("LOT-KIT-B");
+        loteComumB.setFabricante("VetLab");
+        loteComumB.setDataValidade(LocalDate.now().plusDays(120));
+        loteComumB.setQuantidadeInicial(10);
+        loteComumB.setQuantidadeAtual(10);
+        loteComumB.setValorUnitarioCompra(new BigDecimal("15.00"));
+        loteComumB.setSituacao(SituacaoLote.DISPONIVEL);
+        loteComumB = loteRepository.save(loteComumB);
+
+        AbrirKitCirurgicoRequest kitReq = new AbrirKitCirurgicoRequest(
+                animal.getId(), LocalDateTime.now().plusDays(2), false, null, "Kit teste troca lote",
+                List.of(
+                        new ItemSolicitacaoCreateRequest(produtoComum.getId(), 5, null),
+                        new ItemSolicitacaoCreateRequest(produtoControlado.getId(), 3, null)));
+        MvcResult kitRes = mockMvc.perform(post("/api/v1/sfar/solicitacoes/kit-cirurgico")
+                        .with(medicoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(kitReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode kitJson = objectMapper.readTree(kitRes.getResponse().getContentAsString());
+        long kitId = kitJson.get("id").asLong();
+        long itemComumId = kitJson.get("itens").get(0).get("id").asLong();
+        long itemCtrlId = kitJson.get("itens").get(1).get("id").asLong();
+
+        // Reserva 5 unidades do itemComum no Lote A (loteComum: 20 -> 15)
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/reservar-kit", kitId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ReservarKitRequest(List.of(
+                                new ReservarKitRequest.ItemReservaRequest(itemComumId, loteComum.getId(), 5))))))
+                .andExpect(status().isOk());
+        assertThat(loteRepository.findById(loteComum.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(15);
+
+        // Dispensa 5 do itemComum pelo Lote B (10 -> 5) e apenas 1 de 3 do controlado (atendimento parcial!)
+        DispensarSolicitacaoRequest disp = new DispensarSolicitacaoRequest(
+                List.of(
+                        new DispensarItemRequest(itemComumId, loteComumB.getId(), 5, null),
+                        new DispensarItemRequest(itemCtrlId, loteControlado.getId(), 1, "REC-PARC-01")),
+                "Dispensado pelo lote B");
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/dispensar", kitId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(disp)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ATENDIDA_PARCIALMENTE"));
+
+        // Lote A teve sua reserva de 5 liberada imediatamente (15 -> 20), sem baixa dupla!
+        assertThat(loteRepository.findById(loteComum.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(20);
+        assertThat(loteRepository.findById(loteComumB.getId()).orElseThrow().getQuantidadeAtual()).isEqualTo(5);
+
+        // Segunda tentativa de disponibilizar retirada após atendimento parcial deve ser bloqueada (400)
+        DispensarSolicitacaoRequest segundaDisp = new DispensarSolicitacaoRequest(
+                List.of(new DispensarItemRequest(itemCtrlId, loteControlado.getId(), 1, "REC-PARC-02")),
+                "Segunda tentativa");
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/dispensar", kitId)
+                        .with(farmaJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(segundaDisp)))
+                .andExpect(status().isBadRequest());
+
+        // Médico excluído logicamente (deleted = true) recebe 403 imediatamente
+        medico.setDeleted(true);
+        medicoRepository.save(medico);
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes/minhas").with(medicoJwt()))
+                .andExpect(status().isForbidden());
     }
 }

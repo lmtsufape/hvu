@@ -5,6 +5,7 @@ import {
   buildCriarFeriadoPayload,
   formatDateLocalBr,
   formatHoraPtBr,
+  formatPeriodoFeriadoBr,
   normalizeTimeInput,
   validateConfiguracaoSfarForm,
   validateFeriadoSfarForm,
@@ -66,10 +67,17 @@ test("validateConfiguracaoSfarForm rejeita horarios invertidos, kit fora do expe
   assert.equal(payload.diasAlertaVencimento, 45);
 });
 
-test("validateFeriadoSfarForm e buildCriarFeriadoPayload validam e normalizam feriado", () => {
+test("validateFeriadoSfarForm e buildCriarFeriadoPayload validam e normalizam feriado ou período", () => {
   const erros = validateFeriadoSfarForm({ data: "", descricao: "   " });
   assert.ok(erros.data);
   assert.ok(erros.descricao);
+
+  const erroInvertido = validateFeriadoSfarForm({
+    data: "2026-12-28",
+    dataFim: "2026-12-20",
+    descricao: "Recesso",
+  });
+  assert.ok(erroInvertido.dataFim);
 
   const ok = validateFeriadoSfarForm({
     data: "2026-06-24",
@@ -85,8 +93,11 @@ test("validateFeriadoSfarForm e buildCriarFeriadoPayload validam e normalizam fe
     }),
     {
       data: "2026-06-24",
+      dataFim: "2026-06-24",
       descricao: "São João",
       recorrenteAnual: true,
     }
   );
+  assert.equal(formatPeriodoFeriadoBr("2026-12-24", "2026-12-31"), "24/12/2026 a 31/12/2026");
+  assert.equal(formatPeriodoFeriadoBr("2026-06-24", "2026-06-24"), "24/06/2026");
 });

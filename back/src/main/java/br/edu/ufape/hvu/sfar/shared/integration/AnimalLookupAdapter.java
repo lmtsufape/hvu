@@ -42,7 +42,14 @@ public class AnimalLookupAdapter implements AnimalLookupPort {
                     a.nome,
                     a.codigoProntuario,
                     e.nome,
-                    r.nome
+                    r.nome,
+                    a.peso,
+                    a.sexo,
+                    a.dataNascimento,
+                    a.castrado,
+                    a.alergias,
+                    CAST(a.tipo AS string),
+                    CAST(a.origemAnimal AS string)
                 )
                 FROM Animal a
                 LEFT JOIN a.raca r
@@ -67,7 +74,14 @@ public class AnimalLookupAdapter implements AnimalLookupPort {
                 animal.getNome(),
                 animal.getCodigoProntuario(),
                 especieNome,
-                racaNome
+                racaNome,
+                animal.getPeso(),
+                animal.getSexo(),
+                animal.getDataNascimento(),
+                animal.isCastrado(),
+                animal.getAlergias(),
+                animal.getTipo() != null ? animal.getTipo().name() : null,
+                animal.getOrigemAnimal() != null ? animal.getOrigemAnimal().name() : null
         );
     }
 }

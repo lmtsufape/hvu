@@ -91,6 +91,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
             WHERE l.dataValidade < :hoje
               AND l.quantidadeAtual > 0
               AND l.situacao <> br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote.VENCIDO
+            ORDER BY l.id ASC
             """)
     List<Lote> findLotesExpiradosNaoMarcados(@Param("hoje") LocalDate hoje);
 

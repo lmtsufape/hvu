@@ -15,6 +15,7 @@ import br.edu.ufape.hvu.sfar.medico.dto.MedicoSfarResumoResponse;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
 import br.edu.ufape.hvu.sfar.shared.integration.MedicoLookupPort;
+import br.edu.ufape.hvu.sfar.shared.integration.UsuarioLookupPort;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -24,6 +25,7 @@ public class MedicoSfarService {
     private final MedicoLookupPort medicoLookupPort;
     private final KeycloakFarmaciaPort keycloakFarmaciaPort;
     private final PerfilSolicitanteSfarRepository perfilSolicitanteRepository;
+    private final UsuarioLookupPort usuarioLookupPort;
 
     @Transactional(readOnly = true)
     public List<MedicoSfarResumoResponse> listar(String termo) {
@@ -54,11 +56,11 @@ public class MedicoSfarService {
                 ? null
                 : request.crmv().trim().toUpperCase();
 
-        if (medicoLookupPort.existeEmailEmUso(email)) {
-            throw new DuplicateAccountException("médico", "e-mail");
+        if (medicoLookupPort.existeEmailEmUso(email) || usuarioLookupPort.existePorEmail(email)) {
+            throw new DuplicateAccountException("usuário", "e-mail");
         }
-        if (medicoLookupPort.existeCpfEmUso(cpf)) {
-            throw new DuplicateAccountException("médico", "CPF");
+        if (medicoLookupPort.existeCpfEmUso(cpf) || usuarioLookupPort.existePorCpf(cpf)) {
+            throw new DuplicateAccountException("usuário", "CPF");
         }
         if (crmv != null && medicoLookupPort.existeCrmvEmUso(crmv)) {
             throw new DuplicateAccountException("médico", "CRMV");

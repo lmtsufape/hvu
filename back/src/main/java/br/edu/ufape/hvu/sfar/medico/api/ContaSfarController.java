@@ -55,6 +55,18 @@ public class ContaSfarController {
     }
 
     private String resolverIdentificadorLogin(String userId) {
+        // Prioriza o e-mail/CPF atual persistido no banco para evitar falha quando o e-mail
+        // foi atualizado recentemente enquanto o JWT ainda carrega o claim antigo.
+        String doBanco = farmaceuticoRepository.findByUserId(userId)
+                .map(f -> f.getEmail() != null && !f.getEmail().isBlank() ? f.getEmail().trim() : f.getCpf())
+                .or(() -> medicoLookupPort.buscarEntidadePorUserId(userId)
+                        .map(m -> m.getEmail() != null && !m.getEmail().isBlank() ? m.getEmail().trim() : m.getCpf()))
+                .filter(v -> v != null && !v.isBlank())
+                .orElse(null);
+        if (doBanco != null) {
+            return doBanco;
+        }
+
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof Jwt jwt) {
             String email = jwt.getClaimAsString("email");
@@ -66,11 +78,8 @@ public class ContaSfarController {
                 return username.trim();
             }
         }
-        return farmaceuticoRepository.findByUserId(userId)
-                .map(f -> f.getEmail() != null && !f.getEmail().isBlank() ? f.getEmail() : f.getCpf())
-                .or(() -> medicoLookupPort.buscarEntidadePorUserId(userId)
-                        .map(m -> m.getEmail() != null && !m.getEmail().isBlank() ? m.getEmail() : m.getCpf()))
-                .orElseThrow(() -> new SfarDomainException("Não foi possível identificar a conta do usuário autenticado."));
+
+        throw new SfarDomainException("Não foi possível identificar a conta do usuário autenticado.");
     }
 
     private String obterIdSessao() {

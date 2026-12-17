@@ -21,8 +21,13 @@ import {
   DataTable,
   sfarUiStyles as ui,
 } from "../../shared/components/SfarUi";
-import { listarMedicosSfar } from "../../solicitacao/services/solicitacaoService";
+import {
+  listarMedicosSfar,
+  listarSetoresSfar,
+} from "../../solicitacao/services/solicitacaoService";
 import { listarOpcoesProdutos } from "../../produto/services/produtoService";
+import { listarLotesEstoque } from "../../estoque/services/estoqueService";
+import { SITUACAO_LOTE_META } from "../../estoque/utils/estoqueUtils";
 import {
   buscarRelatorioSolicitacoes,
   buscarRelatorioMovimentacoes,
@@ -35,7 +40,7 @@ import {
   downloadCsvFile,
 } from "../utils/relatorioUtils";
 import {
-  SETORES_HVU,
+  mergeSetoresSugestoes,
   STATUS_SOLICITACAO_META,
   CATEGORIA_SOLICITACAO_META,
   DESTINACAO_ITEM_META,
@@ -49,6 +54,7 @@ const ABAS = [
   { key: "movimentacoes", label: "Movimentações de Estoque", icon: "boxes" },
   { key: "devolucoes", label: "Devoluções & Conferência", icon: "rotateLeft" },
   { key: "controlados", label: "Livro de Controlados", icon: "shield" },
+  { key: "inventario", label: "Inventário / Estoque Atual", icon: "clipboardCheck" },
 ];
 
 const TIPOS_MOVIMENTACAO = [
@@ -80,20 +86,26 @@ function RelatoriosSfarManager() {
 
   const [medicos, setMedicos] = useState([]);
   const [produtos, setProdutos] = useState([]);
+  const [setoresSugestoes, setSetoresSugestoes] = useState(() => mergeSetoresSugestoes([]));
+  const [situacaoInventario, setSituacaoInventario] = useState("");
+  const [somenteComSaldo, setSomenteComSaldo] = useState(true);
   const [loading, setLoading] = useState(true);
 
   const [relSolicitacoes, setRelSolicitacoes] = useState(null);
   const [relMovimentacoes, setRelMovimentacoes] = useState([]);
   const [relDevolucoes, setRelDevolucoes] = useState([]);
   const [relControlados, setRelControlados] = useState(null);
+  const [relInventario, setRelInventario] = useState([]);
 
   useEffect(() => {
     Promise.all([
       listarMedicosSfar().catch(() => []),
       listarOpcoesProdutos().catch(() => []),
-    ]).then(([meds, prods]) => {
+      listarSetoresSfar().catch(() => []),
+    ]).then(([meds, prods, setores]) => {
       setMedicos(Array.isArray(meds) ? meds : []);
       setProdutos(Array.isArray(prods) ? prods : []);
+      setSetoresSugestoes(mergeSetoresSugestoes(setores));
     });
   }, []);
 
@@ -105,7 +117,7 @@ function RelatoriosSfarManager() {
     }
     setLoading(true);
     try {
-      const [solData, movData, devData, ctrlData] = await Promise.all([
+      const [solData, movData, devData, ctrlData, invData] = await Promise.all([
         buscarRelatorioSolicitacoes({
           dataInicio,
           dataFim,
@@ -134,11 +146,18 @@ function RelatoriosSfarManager() {
           produtoId: produtoId || undefined,
           medicoId: medicoId || undefined,
         }),
+        listarLotesEstoque({
+          situacao: situacaoInventario || undefined,
+        }).catch(() => []),
       ]);
       setRelSolicitacoes(solData);
       setRelMovimentacoes(Array.isArray(movData) ? movData : []);
       setRelDevolucoes(Array.isArray(devData) ? devData : []);
       setRelControlados(ctrlData);
+      const lotesInv = Array.isArray(invData) ? invData : [];
+      setRelInventario(
+        somenteComSaldo ? lotesInv.filter((l) => Number(l.quantidadeAtual || 0) > 0) : lotesInv
+      );
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível carregar os relatórios."));
     } finally {
@@ -155,6 +174,8 @@ function RelatoriosSfarManager() {
     tipoMovimentacao,
     destinacao,
     somenteContingencia,
+    situacaoInventario,
+    somenteComSaldo,
   ]);
 
   useEffect(() => {
@@ -173,6 +194,8 @@ function RelatoriosSfarManager() {
     setTipoMovimentacao("");
     setDestinacao("");
     setSomenteContingencia(false);
+    setSituacaoInventario("");
+    setSomenteComSaldo(true);
   };
 
   const handleExportarExcel = () => {
@@ -231,7 +254,7 @@ function RelatoriosSfarManager() {
         ["Data", "Protocolo", "Médico", "Setor", "Produto", "Lote", "Destinação", "Qtd", "Receituário", "Prazo", "Farmacêutico"],
         rows
       );
-    } else {
+    } else if (aba === "controlados") {
       const rows = (relControlados?.registros || []).map((c) => [
         formatDateTimeBr(c.dataHora),
         c.tipoEvento,
@@ -268,76 +291,354 @@ function RelatoriosSfarManager() {
         ],
         rows
       );
+    } else {
+      const rows = relInventario.map((l) => [
+        l.produtoCodigo,
+        l.produtoNome,
+        l.categoria,
+        l.unidadeMedida,
+        l.numeroLote,
+        l.fabricante,
+        formatDateBr(l.dataValidade),
+        l.localizacaoArmazenamento || "",
+        SITUACAO_LOTE_META[l.situacao]?.label || l.situacao,
+        l.quantidadeAtual,
+        "",
+      ]);
+      downloadCsvFile(
+        `sfar-inventario-estoque-${dataFim}.csv`,
+        [
+          "Código",
+          "Produto",
+          "Categoria",
+          "Unidade",
+          "Lote",
+          "Fabricante",
+          "Validade",
+          "Localização",
+          "Situação",
+          "Saldo Sistema",
+          "Qtd. Física (Conferência)",
+        ],
+        rows
+      );
     }
     toast.success("Planilha CSV/Excel exportada com sucesso.");
   };
 
-  const handleExportarPdf = () => {
+  const handleExportarPdf = (abaAlvo = aba) => {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    doc.setFillColor(50, 112, 83);
-    doc.rect(0, 0, 297, 20, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(13);
-    const tituloAba = ABAS.find((a) => a.key === aba)?.label || "Relatório SFAR";
-    doc.text(`HVU / UFAPE — Farmácia Hospitalar (SFAR) · ${tituloAba}`, 12, 12);
-    doc.setTextColor(31, 41, 55);
-    doc.setFontSize(9.5);
-    doc.text(`Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)}`, 12, 27);
+    const pageWidth = 297;
+    const marginX = 12;
+    const contentWidth = pageWidth - marginX * 2; // 273 mm
+    const pageBottom = 194;
 
-    let y = 34;
-    let linhasTexto = [];
-    if (aba === "solicitacoes") {
-      doc.text(
-        `Total: ${relSolicitacoes?.totalSolicitacoes ?? 0} | A regularizar 48h: ${relSolicitacoes?.contingenciasARegularizar48h ?? 0} | Contingências suspensas: ${relSolicitacoes?.contingenciasSuspensas ?? 0} | Não retiradas: ${relSolicitacoes?.canceladasNaoRetirada ?? 0}`,
-        12,
-        y
+    const agora = new Date();
+    const emitidoEm = `${String(agora.getDate()).padStart(2, "0")}/${String(
+      agora.getMonth() + 1
+    ).padStart(2, "0")}/${agora.getFullYear()} às ${String(agora.getHours()).padStart(
+      2,
+      "0"
+    )}:${String(agora.getMinutes()).padStart(2, "0")}`;
+
+    const tituloAba = ABAS.find((a) => a.key === abaAlvo)?.label || "Relatório SFAR";
+
+    const addHeader = () => {
+      doc.setFillColor(50, 112, 83);
+      doc.rect(0, 0, pageWidth, 19, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text(`HVU / UFAPE — Farmácia Hospitalar (SFAR) · ${tituloAba}`, marginX, 11.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(31, 41, 55);
+    };
+
+    addHeader();
+    let y = 26;
+    doc.setFontSize(9);
+
+    let columns = [];
+    let rows = [];
+    let resumoTexto = "";
+
+    if (abaAlvo === "inventario") {
+      const totalUnidades = relInventario.reduce(
+        (acc, l) => acc + Number(l.quantidadeAtual || 0),
+        0
       );
-      y += 7;
-      linhasTexto = (relSolicitacoes?.solicitacoes || []).map(
-        (r) =>
-          `${r.numeroProtocolo} | ${formatDateTimeBr(r.dataCriacao)} | ${CATEGORIA_SOLICITACAO_META[r.categoria]?.label || r.categoria} | ${STATUS_SOLICITACAO_META[r.status]?.label || r.status} | Méd.: ${r.medicoNome}${r.setor ? ` | Setor: ${r.setor}` : ""}${r.contingencia ? " [CONTINGÊNCIA]" : ""}`
-      );
-    } else if (aba === "movimentacoes") {
-      linhasTexto = relMovimentacoes.map(
-        (m) =>
-          `${formatDateTimeBr(m.dataHora)} | ${m.tipoMovimentacao} | ${m.produtoCodigo} ${m.produtoNome} | Lote ${m.numeroLote} | Qtd: ${m.quantidade} (${m.saldoAnterior} -> ${m.saldoPosterior}) | ${m.usuarioNome}`
-      );
-    } else if (aba === "devolucoes") {
-      linhasTexto = relDevolucoes.map(
-        (d) =>
-          `${formatDateTimeBr(d.dataRegistro)} | ${d.numeroProtocolo} | ${d.produtoNome} (Lote ${d.numeroLote}) | ${DESTINACAO_ITEM_META[d.destinacao]?.label || d.destinacao} | Qtd: ${d.quantidade}${d.numeroReceituario ? ` | Rec.: ${d.numeroReceituario}` : ""}`
-      );
+      resumoTexto = `Posição Atual do Estoque (Inventário Físico) · Emitido em ${emitidoEm} · Lotes listados: ${relInventario.length} · Saldo total no sistema: ${totalUnidades} un.`;
+      columns = [
+        { label: "Código", width: 22 },
+        { label: "Produto / Categoria", width: 64 },
+        { label: "Lote / Fabricante", width: 42 },
+        { label: "Validade", width: 22 },
+        { label: "Localização", width: 32 },
+        { label: "Situação", width: 24 },
+        { label: "Saldo Sist.", width: 22 },
+        { label: "Qtd. Física / Conferência", width: 45 },
+      ];
+      rows = relInventario.map((l) => [
+        l.produtoCodigo || "—",
+        `${l.produtoNome || "—"}\n${l.categoria || ""}${l.controleEspecial ? " · Controlado" : ""}`.trim(),
+        `${l.numeroLote || "—"}\n${l.fabricante || "—"}`,
+        formatDateBr(l.dataValidade),
+        l.localizacaoArmazenamento || "—",
+        SITUACAO_LOTE_META[l.situacao]?.label || l.situacao || "—",
+        `${l.quantidadeAtual ?? 0} ${l.unidadeMedida || ""}`.trim(),
+        "",
+      ]);
+    } else if (abaAlvo === "solicitacoes") {
+      resumoTexto = `Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)} · Total: ${
+        relSolicitacoes?.totalSolicitacoes ?? 0
+      } · Contingências pendentes: ${
+        relSolicitacoes?.contingenciasARegularizar48h ?? 0
+      } · Suspensas: ${relSolicitacoes?.contingenciasSuspensas ?? 0} · Não retiradas: ${
+        relSolicitacoes?.canceladasNaoRetirada ?? 0
+      }`;
+      columns = [
+        { label: "Protocolo / Data", width: 42 },
+        { label: "Categoria", width: 36 },
+        { label: "Status", width: 44 },
+        { label: "Solicitante", width: 54 },
+        { label: "Setor", width: 42 },
+        { label: "Paciente", width: 40 },
+        { label: "Itens", width: 15 },
+      ];
+      rows = (relSolicitacoes?.solicitacoes || []).map((r) => [
+        `${r.numeroProtocolo}\n${formatDateTimeBr(r.dataCriacao)}`,
+        `${CATEGORIA_SOLICITACAO_META[r.categoria]?.label || r.categoria}${
+          r.contingencia ? "\n[Contingência]" : ""
+        }`,
+        STATUS_SOLICITACAO_META[r.status]?.label || r.status,
+        `${r.medicoNome || "—"}${r.medicoCrmv ? `\n${r.medicoCrmv}` : ""}`,
+        r.setor || "—",
+        r.animalNome || "Sem paciente",
+        String(r.quantidadeItens ?? 0),
+      ]);
+    } else if (abaAlvo === "movimentacoes") {
+      resumoTexto = `Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)} · Movimentações listadas: ${relMovimentacoes.length}`;
+      columns = [
+        { label: "Data / Hora", width: 34 },
+        { label: "Tipo", width: 38 },
+        { label: "Produto / Lote", width: 68 },
+        { label: "Qtd (Saldo)", width: 30 },
+        { label: "Responsável", width: 42 },
+        { label: "Motivo", width: 61 },
+      ];
+      rows = relMovimentacoes.map((m) => [
+        formatDateTimeBr(m.dataHora),
+        m.tipoMovimentacao || "—",
+        `${m.produtoCodigo} — ${m.produtoNome}\nLote ${m.numeroLote}`,
+        `${m.quantidade} (${m.saldoAnterior} -> ${m.saldoPosterior})`,
+        m.usuarioNome || "—",
+        m.motivo || "—",
+      ]);
+    } else if (abaAlvo === "devolucoes") {
+      resumoTexto = `Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)} · Conferências de devolução: ${relDevolucoes.length}`;
+      columns = [
+        { label: "Data / Protocolo", width: 40 },
+        { label: "Solicitante / Setor", width: 48 },
+        { label: "Produto / Lote", width: 62 },
+        { label: "Destinação", width: 44 },
+        { label: "Qtd", width: 16 },
+        { label: "Receituário / Prazo", width: 36 },
+        { label: "Farmacêutico", width: 27 },
+      ];
+      rows = relDevolucoes.map((d) => [
+        `${formatDateTimeBr(d.dataRegistro)}\n${d.numeroProtocolo || "—"}`,
+        `${d.medicoNome || "—"}${d.setor ? `\n${d.setor}` : ""}`,
+        `${d.produtoNome}\nLote ${d.numeroLote}`,
+        DESTINACAO_ITEM_META[d.destinacao]?.label || d.destinacao,
+        String(d.quantidade),
+        `${d.numeroReceituario ? `Rec.: ${d.numeroReceituario}\n` : ""}${
+          d.regularizadoNoPrazo ? "No prazo" : "Fora do prazo"
+        }`,
+        d.farmaceuticoNome || "—",
+      ]);
     } else {
-      doc.text(
-        `Registros: ${relControlados?.totalRegistros ?? 0} | Entradas: ${relControlados?.totalEntradas ?? 0} | Dispensações: ${relControlados?.totalDispensacoes ?? 0} | Devoluções: ${relControlados?.totalDevolucoesReintegradas ?? 0} | Descartes: ${relControlados?.totalDescartesOuPerdas ?? 0}`,
-        12,
-        y
-      );
-      y += 7;
-      linhasTexto = (relControlados?.registros || []).map(
-        (c) =>
-          `${formatDateTimeBr(c.dataHora)} | ${c.tipoEvento} | ${c.produtoNome} (Lote ${c.numeroLote}) | Qtd: ${c.quantidade}${c.numeroReceituario ? ` | Rec.: ${c.numeroReceituario}` : ""}${c.medicoNome ? ` | Méd.: ${c.medicoNome} (${c.medicoCrmv || ""})` : ""}`
-      );
+      resumoTexto = `Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)} · Registros: ${
+        relControlados?.totalRegistros ?? 0
+      } · Entradas: ${relControlados?.totalEntradas ?? 0} · Dispensações: ${
+        relControlados?.totalDispensacoes ?? 0
+      } · Devoluções: ${relControlados?.totalDevolucoesReintegradas ?? 0} · Descartes: ${
+        relControlados?.totalDescartesOuPerdas ?? 0
+      }`;
+      columns = [
+        { label: "Data / Hora", width: 32 },
+        { label: "Evento", width: 30 },
+        { label: "Medicamento / Lote / Val.", width: 62 },
+        { label: "Qtd", width: 15 },
+        { label: "Receituário / Prot.", width: 38 },
+        { label: "Médico / Paciente", width: 58 },
+        { label: "Farmacêutico", width: 38 },
+      ];
+      rows = (relControlados?.registros || []).map((c) => [
+        formatDateTimeBr(c.dataHora),
+        c.tipoEvento || "—",
+        `${c.produtoNome}\nLote ${c.numeroLote} · Val. ${formatDateBr(c.dataValidade)}`,
+        String(c.quantidade),
+        `${c.numeroReceituario || "—"}${c.protocolo ? `\n${c.protocolo}` : ""}`,
+        `${c.medicoNome ? `${c.medicoNome}${c.medicoCrmv ? ` (${c.medicoCrmv})` : ""}` : "—"}${
+          c.pacienteNome ? `\nPac.: ${c.pacienteNome}` : ""
+        }`,
+        c.responsavelFarmacia || "—",
+      ]);
     }
 
-    doc.setFontSize(8.5);
-    if (linhasTexto.length === 0) {
-      doc.text("Nenhum registro encontrado para os filtros aplicados.", 12, y);
+    const resumoLinhas = doc.splitTextToSize(resumoTexto, contentWidth);
+    doc.text(resumoLinhas, marginX, y);
+    y += resumoLinhas.length * 4.5 + 3;
+
+    const drawTableHeader = (startY) => {
+      doc.setFillColor(238, 248, 243);
+      doc.setDrawColor(191, 224, 207);
+      doc.rect(marginX, startY, contentWidth, 7.5, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.2);
+      doc.setTextColor(31, 41, 55);
+      let x = marginX;
+      columns.forEach((col) => {
+        doc.text(col.label, x + 1.8, startY + 5);
+        x += col.width;
+      });
+      doc.setFont("helvetica", "normal");
+      return startY + 7.5;
+    };
+
+    if (rows.length === 0) {
+      doc.setFontSize(9);
+      doc.text("Nenhum registro encontrado para os filtros aplicados.", marginX, y + 4);
     } else {
-      linhasTexto.forEach((linha) => {
-        const parts = doc.splitTextToSize(linha, 272);
-        if (y + parts.length * 4.5 > 198) {
-          doc.addPage();
-          y = 16;
+      y = drawTableHeader(y);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+
+      rows.forEach((rowCells) => {
+        const wrapped = columns.map((col, idx) =>
+          doc.splitTextToSize(String(rowCells[idx] ?? ""), col.width - 3.2)
+        );
+        const maxLines = Math.max(...wrapped.map((arr) => Math.max(arr.length, 1)), 1);
+        const minRowH = abaAlvo === "inventario" ? 9 : 7;
+        const rowHeight = Math.max(minRowH, maxLines * 4 + 3);
+
+        if (y + rowHeight > pageBottom) {
+          doc.addPage("a4", "landscape");
+          addHeader();
+          y = drawTableHeader(24);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
         }
-        doc.text(parts, 12, y);
-        y += parts.length * 4.5 + 1;
+
+        doc.setDrawColor(220, 226, 223);
+        doc.rect(marginX, y, contentWidth, rowHeight, "S");
+        let x = marginX;
+        columns.forEach((col, idx) => {
+          if (idx > 0) {
+            doc.line(x, y, x, y + rowHeight);
+          }
+          if (wrapped[idx].length > 0 && wrapped[idx][0] !== "") {
+            doc.text(wrapped[idx], x + 1.6, y + 4.2);
+          }
+          x += col.width;
+        });
+        y += rowHeight;
       });
     }
 
-    doc.save(`sfar-${aba}-${dataInicio}-a-${dataFim}.pdf`);
-    toast.success("Relatório PDF gerado com sucesso.");
+    if (abaAlvo === "inventario") {
+      if (y + 22 > pageBottom) {
+        doc.addPage("a4", "landscape");
+        addHeader();
+        y = 30;
+      }
+      y += 12;
+      doc.setDrawColor(107, 114, 128);
+      doc.line(marginX, y, marginX + 95, y);
+      doc.line(marginX + 125, y, marginX + 220, y);
+      y += 4.5;
+      doc.setFontSize(8.5);
+      doc.text("Farmacêutico Responsável pela Conferência (Nome / CRF)", marginX, y);
+      doc.text("Data da Conferência Física e Assinatura", marginX + 125, y);
+    }
+
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i += 1) {
+      doc.setPage(i);
+      doc.setDrawColor(220, 226, 223);
+      doc.line(marginX, 199, pageWidth - marginX, 199);
+      doc.setFontSize(7.8);
+      doc.setTextColor(107, 114, 128);
+      doc.text(`Emitido pelo GestãoHVU (SFAR) em ${emitidoEm}`, marginX, 204);
+      doc.text(`Página ${i} de ${totalPages}`, pageWidth - marginX, 204, { align: "right" });
+    }
+
+    const nomeArquivo =
+      abaAlvo === "inventario"
+        ? `sfar-inventario-estoque-${dataFim}.pdf`
+        : `sfar-${abaAlvo}-${dataInicio}-a-${dataFim}.pdf`;
+    doc.save(nomeArquivo);
+    toast.success("Relatório PDF (A4) gerado com sucesso.");
   };
+
+  const inventarioColumns = [
+    {
+      key: "produtoCodigo",
+      label: "Código",
+      render: (l) => <strong>{l.produtoCodigo}</strong>,
+    },
+    {
+      key: "produtoNome",
+      label: "Produto / Categoria",
+      render: (l) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{l.produtoNome}</div>
+          <div style={{ fontSize: 12, color: "#6B7280" }}>
+            {l.categoria} · {l.unidadeMedida}
+            {l.controleEspecial ? " · Controle especial" : ""}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "numeroLote",
+      label: "Lote / Fabricante",
+      render: (l) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{l.numeroLote}</div>
+          <div style={{ fontSize: 12, color: "#6B7280" }}>{l.fabricante}</div>
+        </div>
+      ),
+    },
+    {
+      key: "dataValidade",
+      label: "Validade",
+      render: (l) => formatDateBr(l.dataValidade),
+    },
+    {
+      key: "localizacaoArmazenamento",
+      label: "Localização",
+      render: (l) => l.localizacaoArmazenamento || "—",
+    },
+    {
+      key: "situacao",
+      label: "Situação",
+      render: (l) => {
+        const meta = SITUACAO_LOTE_META[l.situacao] || { label: l.situacao, tone: "neutral" };
+        return <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>;
+      },
+    },
+    {
+      key: "quantidadeAtual",
+      label: "Saldo Sistema",
+      align: "right",
+      render: (l) => (
+        <strong>
+          {l.quantidadeAtual} {l.unidadeMedida}
+        </strong>
+      ),
+    },
+  ];
 
   const solColumns = [
     {
@@ -517,8 +818,15 @@ function RelatoriosSfarManager() {
         subtitle="Analise solicitações, contingências, movimentações de estoque, devoluções e extrato de controlados por período."
         actions={
           <>
-            <SfarButton variant="secondary" icon="filePdf" onClick={handleExportarPdf}>
-              Exportar PDF
+            <SfarButton
+              variant="primary"
+              icon="clipboardCheck"
+              onClick={() => handleExportarPdf("inventario")}
+            >
+              PDF Inventário Atual
+            </SfarButton>
+            <SfarButton variant="secondary" icon="filePdf" onClick={() => handleExportarPdf(aba)}>
+              Exportar PDF (Aba)
             </SfarButton>
             <SfarButton variant="secondary" icon="fileExport" onClick={handleExportarExcel}>
               Exportar Excel
@@ -561,19 +869,48 @@ function RelatoriosSfarManager() {
         </select>
 
         {(aba === "solicitacoes" || aba === "devolucoes") && (
-          <select
-            className={ui.selectInput}
-            aria-label="Filtrar por setor"
-            value={setor}
-            onChange={(e) => setSetor(e.target.value)}
-          >
-            <option value="">Todos os setores</option>
-            {SETORES_HVU.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+          <>
+            <input
+              type="text"
+              list="sfar-rel-setores-list"
+              className={ui.selectInput}
+              style={{ minWidth: 175 }}
+              aria-label="Filtrar por setor"
+              placeholder="Filtrar por setor..."
+              value={setor}
+              onChange={(e) => setSetor(e.target.value)}
+            />
+            <datalist id="sfar-rel-setores-list">
+              {setoresSugestoes.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </>
+        )}
+
+        {aba === "inventario" && (
+          <>
+            <select
+              className={ui.selectInput}
+              aria-label="Situação do lote"
+              value={situacaoInventario}
+              onChange={(e) => setSituacaoInventario(e.target.value)}
+            >
+              <option value="">Todas as situações</option>
+              <option value="DISPONIVEL">Disponível</option>
+              <option value="QUARENTENA">Quarentena</option>
+              <option value="VENCIDO">Vencido</option>
+              <option value="ESGOTADO">Esgotado</option>
+            </select>
+            <label className={ui.checkboxRow} style={{ padding: "0 6px" }}>
+              <input
+                type="checkbox"
+                checked={somenteComSaldo}
+                onChange={(e) => setSomenteComSaldo(e.target.checked)}
+              />
+              <span>Somente lotes com saldo (&gt; 0)</span>
+            </label>
+          </>
         )}
 
         {aba === "solicitacoes" && (
@@ -853,6 +1190,48 @@ function RelatoriosSfarManager() {
             loading={loading}
             emptyTitle="Nenhum movimento de medicamento controlado no período"
             emptyDescription="O livro auditável consolida entradas, dispensações com receituário, devoluções e descartes de medicamentos de controle especial."
+          />
+        </>
+      )}
+
+      {aba === "inventario" && (
+        <>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
+              marginBottom: 12,
+            }}
+          >
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <StatusBadge tone="primary" icon="boxes">
+                Lotes listados: {relInventario.length}
+              </StatusBadge>
+              <StatusBadge tone="success">
+                Total em estoque:{" "}
+                {relInventario.reduce((acc, l) => acc + Number(l.quantidadeAtual || 0), 0)} un.
+              </StatusBadge>
+            </div>
+            <SfarButton
+              size="sm"
+              variant="primary"
+              icon="filePdf"
+              onClick={() => handleExportarPdf("inventario")}
+            >
+              Baixar PDF para Conferência Física (A4)
+            </SfarButton>
+          </div>
+          <DataTable
+            columns={inventarioColumns}
+            data={relInventario}
+            rowKey={(l) => l.loteId}
+            loading={loading}
+            emptyTitle="Nenhum lote encontrado no estoque"
+            emptyDescription="Ajuste os filtros de situação ou desmarque 'Somente lotes com saldo' para visualizar todos os lotes."
+            footerText={`${relInventario.length} lote(s) incluído(s) no inventário atual`}
           />
         </>
       )}

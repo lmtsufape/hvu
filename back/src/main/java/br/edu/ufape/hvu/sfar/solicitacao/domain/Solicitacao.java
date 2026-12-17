@@ -161,6 +161,12 @@ public class Solicitacao {
     @Column(name = "paciente_avulso", length = 180)
     private String pacienteAvulso;
 
+    @Column(name = "paciente_avulso_dados", columnDefinition = "TEXT")
+    private String pacienteAvulsoDados;
+
+    @Column(name = "data_hora_ocorrencia")
+    private LocalDateTime dataHoraOcorrencia;
+
     @OneToMany(mappedBy = "solicitacao", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<ItemSolicitacao> itens = new ArrayList<>();
@@ -272,36 +278,77 @@ public class Solicitacao {
             LocalDateTime agora,
             Usuario autorRegistro,
             Farmaceutico farmaceuticoResponsavel) {
+        return abrirContingencia(
+                numeroProtocolo,
+                medico,
+                animal,
+                categoria,
+                motivoContingencia,
+                justificativaContingencia,
+                prazoRegularizacao,
+                observacoesMedico,
+                foraExpediente,
+                agora,
+                agora,
+                autorRegistro,
+                farmaceuticoResponsavel);
+    }
+
+    public static Solicitacao abrirContingencia(
+            String numeroProtocolo,
+            Medico medico,
+            Animal animal,
+            CategoriaSolicitacao categoria,
+            String motivoContingencia,
+            String justificativaContingencia,
+            LocalDateTime prazoRegularizacao,
+            String observacoesMedico,
+            boolean foraExpediente,
+            LocalDateTime agora,
+            LocalDateTime dataHoraOcorrencia,
+            Usuario autorRegistro,
+            Farmaceutico farmaceuticoResponsavel) {
         if (motivoContingencia == null || motivoContingencia.isBlank()) {
             throw new SfarDomainException("Informe o motivo da solicitação em contingência.");
         }
         if (justificativaContingencia == null || justificativaContingencia.isBlank()) {
             throw new SfarDomainException("A justificativa detalhada é obrigatória para solicitações em contingência.");
         }
+        LocalDateTime ocorrencia = dataHoraOcorrencia != null ? dataHoraOcorrencia : agora;
         Solicitacao sol = new Solicitacao();
         sol.numeroProtocolo = numeroProtocolo;
         sol.medico = medico;
         sol.farmaceutico = farmaceuticoResponsavel;
         sol.animal = animal;
         sol.categoria = categoria != null ? categoria : CategoriaSolicitacao.GERAL;
-        sol.status = StatusSolicitacao.ABERTA;
+        sol.status = StatusSolicitacao.CONCLUIDA;
         sol.contingencia = true;
         sol.motivoContingencia = motivoContingencia.trim();
         sol.justificativaContingencia = justificativaContingencia.trim();
         sol.prazoRegularizacaoContingencia = prazoRegularizacao;
-        sol.contingenciaRegularizada = false;
         sol.dataCriacao = agora;
+        sol.dataHoraOcorrencia = ocorrencia;
+        sol.entregueEm = ocorrencia;
+        sol.confirmadoRecebimentoEm = ocorrencia;
         sol.foraExpediente = foraExpediente;
         sol.observacoesMedico = normalizar(observacoesMedico);
-        String descricao = farmaceuticoResponsavel != null
-                ? "Solicitação em contingência registrada pela farmácia para Dr(a). " + medico.getNome()
-                        + " (" + motivoContingencia.trim() + "). Prazo de regularização: 48 horas úteis."
-                : "Solicitação em contingência aberta (" + motivoContingencia.trim()
-                        + "). Prazo de regularização: 48 horas úteis.";
+
+        boolean comprovadaNaOrigem = farmaceuticoResponsavel != null;
+        sol.contingenciaRegularizada = comprovadaNaOrigem;
+        if (comprovadaNaOrigem) {
+            sol.contingenciaRegularizadaEm = agora;
+            sol.observacaoRegularizacao = "Registro retroativo e comprovação realizados pela farmácia.";
+        }
+
+        String descricao = comprovadaNaOrigem
+                ? "Contingência retroativa registrada e comprovada pela farmácia para Dr(a). " + medico.getNome()
+                        + " (" + motivoContingencia.trim() + ")."
+                : "Contingência retroativa registrada pelo médico (" + motivoContingencia.trim()
+                        + "). Aguarda comprovação pela farmácia.";
         sol.registrarEvento(
                 autorRegistro != null ? autorRegistro : medico,
                 null,
-                StatusSolicitacao.ABERTA,
+                StatusSolicitacao.CONCLUIDA,
                 descricao,
                 agora);
         return sol;
@@ -350,6 +397,9 @@ public class Solicitacao {
         if (this.categoria != CategoriaSolicitacao.KIT_CIRURGICO || !this.urgenciaKit) {
             throw new SfarDomainException("Esta solicitação não é um kit cirúrgico em urgência.");
         }
+        if (this.status == StatusSolicitacao.ABERTA) {
+            throw new SfarDomainException("Inicie a análise técnica da solicitação antes de autorizar a urgência do kit.");
+        }
         if (this.urgenciaKitAutorizada) {
             return;
         }
@@ -371,14 +421,17 @@ public class Solicitacao {
             throw new SfarDomainException("Esta solicitação não foi aberta em regime de contingência.");
         }
         if (this.contingenciaRegularizada) {
-            throw new SfarDomainException("Esta solicitação em contingência já foi regularizada.");
+            throw new SfarDomainException("Esta solicitação em contingência já foi comprovada pela farmácia.");
         }
         if (this.status == StatusSolicitacao.CANCELADA || this.status == StatusSolicitacao.VENCIDA_NAO_RETIRADA) {
-            throw new SfarDomainException("Não é possível regularizar uma solicitação cancelada ou vencida.");
+            throw new SfarDomainException("Não é possível comprovar uma solicitação cancelada ou vencida.");
         }
         String obs = normalizar(observacao);
         if (obs == null) {
-            throw new SfarDomainException("Informe a justificativa ou os dados de regularização da contingência.");
+            throw new SfarDomainException("Informe a observação ou os dados de comprovação da contingência.");
+        }
+        if (responsavel instanceof Farmaceutico farm) {
+            this.farmaceutico = farm;
         }
         this.contingenciaRegularizada = true;
         this.contingenciaRegularizadaEm = agora;
@@ -388,7 +441,7 @@ public class Solicitacao {
                 responsavel,
                 this.status,
                 this.status,
-                "Contingência regularizada" + (noPrazo ? " no prazo." : " após o prazo.") + " Registro: " + obs,
+                "Contingência comprovada pela farmácia" + (noPrazo ? " no prazo." : " após o prazo.") + " Registro: " + obs,
                 agora);
     }
 
@@ -479,6 +532,9 @@ public class Solicitacao {
     }
 
     public void iniciarAnalise(Farmaceutico responsavel, String observacoes, LocalDateTime agora) {
+        if (this.contingencia) {
+            throw new SfarDomainException("Solicitações em contingência são registradas como concluídas e não passam por análise.");
+        }
         if (this.status != StatusSolicitacao.ABERTA && this.status != StatusSolicitacao.EM_ANALISE) {
             throw new SfarDomainException(
                     "Somente solicitações abertas podem ser colocadas em análise (status atual: " + this.status + ").");
@@ -500,7 +556,19 @@ public class Solicitacao {
             String observacoesFarmaceutico,
             LocalDateTime dataLimiteRetirada,
             LocalDateTime agora) {
-        if (!this.status.isAnalisavelOuDispensavel()) {
+        if (this.contingencia) {
+            throw new SfarDomainException(
+                    "Solicitações em contingência são registradas como concluídas e não passam por disponibilização para retirada.");
+        }
+        if (this.status == StatusSolicitacao.ABERTA) {
+            throw new SfarDomainException(
+                    "Inicie a análise técnica da solicitação antes de dispensar e disponibilizar para retirada.");
+        }
+        if (this.status.isAguardandoRetirada()) {
+            throw new SfarDomainException(
+                    "Esta solicitação já foi disponibilizada para retirada e não permite nova dispensação.");
+        }
+        if (this.status != StatusSolicitacao.EM_ANALISE) {
             throw new SfarDomainException(
                     "A solicitação não pode ser dispensada no status atual (" + this.status + ").");
         }
@@ -576,18 +644,17 @@ public class Solicitacao {
         }
         this.farmaceutico = responsavel;
         this.entregueEm = agora;
+        StatusSolicitacao anterior = this.status;
+        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
+        this.status = destino;
         String obs = normalizar(observacaoEntrega);
+        String sufixo = destino == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
+                ? " Kit entregue; aguardando devolução pós-procedimento para conferência."
+                : " Solicitação concluída.";
         String descricao = obs != null
-                ? "Entrega registrada pela farmácia. Observação: " + obs
-                : "Entrega registrada pela farmácia ao médico solicitante.";
-        if (this.confirmadoRecebimentoEm != null) {
-            StatusSolicitacao anterior = this.status;
-            StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
-            this.status = destino;
-            registrarEvento(responsavel, anterior, destino, descricao, agora);
-        } else {
-            registrarEvento(responsavel, this.status, this.status, descricao, agora);
-        }
+                ? "Entrega registrada pela farmácia. Observação: " + obs + "." + sufixo
+                : "Entrega registrada pela farmácia ao médico solicitante." + sufixo;
+        registrarEvento(responsavel, anterior, destino, descricao, agora);
     }
 
     public void confirmarRecebimento(Medico solicitante, String observacaoRecebimento, LocalDateTime agora) {
@@ -599,19 +666,26 @@ public class Solicitacao {
             String observacaoRecebimento,
             LocalDateTime agora,
             LocalDateTime limiteDevolucaoKitCalculado) {
-        if (!this.status.isAguardandoRetirada()) {
-            throw new SfarDomainException("Somente solicitações disponíveis para retirada podem ter recebimento confirmado.");
-        }
         if (this.confirmadoRecebimentoEm != null) {
             throw new SfarDomainException("O recebimento desta solicitação já foi confirmado.");
         }
+        boolean entreguePelaFarmacia = this.entregueEm != null
+                && (this.status == StatusSolicitacao.CONCLUIDA
+                        || this.status == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
+                        || this.status == StatusSolicitacao.CONFERENCIA_KIT);
+        if (!this.status.isAguardandoRetirada() && !entreguePelaFarmacia) {
+            throw new SfarDomainException("Somente solicitações disponíveis para retirada ou já entregues pela farmácia podem ter recebimento confirmado.");
+        }
         this.confirmadoRecebimentoEm = agora;
+        StatusSolicitacao anterior = this.status;
+        StatusSolicitacao destino = this.status;
         if (this.entregueEm == null) {
             this.entregueEm = agora;
         }
-        StatusSolicitacao anterior = this.status;
-        StatusSolicitacao destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
-        this.status = destino;
+        if (this.status.isAguardandoRetirada()) {
+            destino = resolverStatusAposEntregaERecebimento(agora, limiteDevolucaoKitCalculado);
+            this.status = destino;
+        }
         String obs = normalizar(observacaoRecebimento);
         String sufixo = destino == StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT
                 ? " Kit retirado; aguardando devolução pós-procedimento para conferência."
@@ -712,9 +786,23 @@ public class Solicitacao {
     public void definirPacienteAvulso(String valor) {
         if (this.animal != null) {
             this.pacienteAvulso = null;
+            this.pacienteAvulsoDados = null;
             return;
         }
         this.pacienteAvulso = normalizar(valor);
+    }
+
+    public void definirPacienteAvulsoDados(String json, String resumoTexto) {
+        if (this.animal != null) {
+            this.pacienteAvulso = null;
+            this.pacienteAvulsoDados = null;
+            return;
+        }
+        this.pacienteAvulsoDados = normalizar(json);
+        String resumo = normalizar(resumoTexto);
+        if (resumo != null) {
+            this.pacienteAvulso = resumo;
+        }
     }
 
     public String obterIdentificacaoPaciente() {

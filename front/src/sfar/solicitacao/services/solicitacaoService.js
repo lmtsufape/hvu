@@ -17,6 +17,11 @@ export async function listarMedicosSfar() {
   return response.data;
 }
 
+export async function listarSetoresSfar() {
+  const response = await api.get("/sfar/solicitacoes/setores");
+  return response.data;
+}
+
 export async function buscarIndicadoresSolicitacoes() {
   const response = await api.get("/sfar/solicitacoes/indicadores");
   return response.data;

@@ -56,6 +56,19 @@ export function resolverSetorFinal(setorSelecionado, setorOutro = "") {
   return val || null;
 }
 
+export function mergeSetoresSugestoes(dinamicos = []) {
+  const mapa = new Map();
+  [...SETORES_HVU, ...(Array.isArray(dinamicos) ? dinamicos : [])].forEach((s) => {
+    const limpo = String(s || "").trim();
+    if (!limpo) return;
+    const chave = limpo.toLowerCase();
+    if (!mapa.has(chave)) {
+      mapa.set(chave, limpo);
+    }
+  });
+  return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
 export const TIPOS_DEVOLUCAO = [
   { value: "SOBRA_KIT_CIRURGICO", label: "Devolução de Kit Cirúrgico (pós-procedimento)" },
   { value: "DEVOLUCAO_MATERIAIS", label: "Devolução de Medicamentos / Materiais não utilizados" },
@@ -83,6 +96,41 @@ export function getDataLocalInput(diasOffset = 0) {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getDataHoraLocalInput(date = new Date()) {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  const hh = String(date.getHours()).padStart(2, "0");
+  const min = String(date.getMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+}
+
+export function buildPacienteAvulsoDadosPayload(dados) {
+  if (!dados || typeof dados !== "object") return null;
+  const trimOrNull = (v) => {
+    const s = String(v ?? "").trim();
+    return s || null;
+  };
+  const pesoNum =
+    dados.peso !== undefined && dados.peso !== null && String(dados.peso).trim() !== ""
+      ? Number(String(dados.peso).replace(",", "."))
+      : null;
+  const limpo = {
+    nome: trimOrNull(dados.nome),
+    codigoProntuario: trimOrNull(dados.codigoProntuario),
+    especie: trimOrNull(dados.especie),
+    raca: trimOrNull(dados.raca),
+    peso: Number.isFinite(pesoNum) && pesoNum > 0 ? pesoNum : null,
+    sexo: trimOrNull(dados.sexo),
+    dataNascimento: trimOrNull(dados.dataNascimento),
+    tipo: trimOrNull(dados.tipo),
+    alergias: trimOrNull(dados.alergias),
+    observacoes: trimOrNull(dados.observacoes),
+  };
+  const temAlgum = Object.values(limpo).some((v) => v !== null);
+  return temAlgum ? limpo : null;
 }
 
 export function validateNovaSolicitacaoForm(itens = []) {
@@ -205,6 +253,7 @@ export function validateConferenciaDevolucaoForm(linhas = []) {
 export function buildAbrirSolicitacaoGeralPayload({
   animalId,
   pacienteAvulso,
+  pacienteAvulsoDados,
   setor,
   itens = [],
   observacoesMedico,
@@ -212,9 +261,11 @@ export function buildAbrirSolicitacaoGeralPayload({
   justificativaReservaPessoal,
 }) {
   const animalIdNum = animalId ? Number(animalId) : null;
+  const dadosAvulso = animalIdNum ? null : buildPacienteAvulsoDadosPayload(pacienteAvulsoDados);
   return {
     animalId: animalIdNum,
     pacienteAvulso: animalIdNum ? null : String(pacienteAvulso || "").trim() || null,
+    pacienteAvulsoDados: dadosAvulso,
     setor: String(setor || "").trim() || null,
     itens: itens.map((item) => ({
       produtoId: Number(item.produtoId),

@@ -28,7 +28,7 @@ public class SfarMultipartConfig {
         return factory.createMultipartConfig();
     }
 
-    @RestControllerAdvice(basePackages = "br.edu.ufape.hvu.sfar")
+    @RestControllerAdvice
     @Order(Ordered.HIGHEST_PRECEDENCE)
     public static class SfarMultipartExceptionHandler {
 

@@ -2,6 +2,7 @@ package br.edu.ufape.hvu.sfar.estoque;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -57,6 +58,7 @@ import br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoBaixaEspecial;
 import br.edu.ufape.hvu.sfar.estoque.dto.AjusteInventarioRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.AlterarSituacaoLoteRequest;
+import br.edu.ufape.hvu.sfar.estoque.dto.AlterarValidadeLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.AtualizarNotaEntradaRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.BaixaEspecialLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.ItemNotaEntradaRequest;
@@ -582,5 +584,70 @@ class EstoqueIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateOk)))
                 .andExpect(status().isForbidden());
+
+        // Normalização em uppercase de numeroNotaFiscal e serie + proteção amigável contra exclusão com vínculos (400)
+        AtualizarNotaEntradaRequest updateLower = new AtualizarNotaEntradaRequest(
+                fornecedor.getId(), "nf-edit-lower", "s1", hoje.minusDays(2), hoje,
+                new BigDecimal("125.50"), null, "Ateste", null);
+        mockMvc.perform(patch("/api/v1/sfar/notas-entrada/{id}", nota1Id)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateLower)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numeroNotaFiscal").value("NF-EDIT-LOWER"))
+                .andExpect(jsonPath("$.serie").value("S1"));
+
+        mockMvc.perform(delete("/api/v1/sfar/produtos/{id}", produto.getId())
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Inative-o")));
+
+        mockMvc.perform(delete("/api/v1/sfar/fornecedores/{id}", fornecedor.getId())
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Inative-o")));
+    }
+
+    @Test
+    void deveAlterarDataDeValidadeDeLoteEResincronizarSituacao() throws Exception {
+        LocalDate hoje = LocalDate.now();
+        RegistrarEntradaAvulsaRequest avulsa = new RegistrarEntradaAvulsaRequest(
+                produto.getId(), "LOT-VAL-EDIT", "Lab Val", null, hoje.plusMonths(6),
+                10, new BigDecimal("10.00"), "Prateleira B", "Carga inicial", null);
+        MvcResult criado = mockMvc.perform(post("/api/v1/sfar/estoque/lotes/entrada-avulsa")
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(avulsa)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long loteId = objectMapper.readTree(criado.getResponse().getContentAsString()).get("loteId").asLong();
+
+        // Corrige validade para o passado -> marca VENCIDO automaticamente
+        mockMvc.perform(patch("/api/v1/sfar/estoque/lotes/{id}/validade", loteId)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AlterarValidadeLoteRequest(hoje.minusDays(2), "Erro de digitação na entrada"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataValidade").value(hoje.minusDays(2).toString()))
+                .andExpect(jsonPath("$.situacao").value("VENCIDO"));
+
+        // Corrige novamente para data futura -> reativa para DISPONIVEL
+        mockMvc.perform(patch("/api/v1/sfar/estoque/lotes/{id}/validade", loteId)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AlterarValidadeLoteRequest(hoje.plusMonths(12), "Validade real da caixa conferida"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataValidade").value(hoje.plusMonths(12).toString()))
+                .andExpect(jsonPath("$.situacao").value("DISPONIVEL"));
+
+        // Sem justificativa -> 400
+        mockMvc.perform(patch("/api/v1/sfar/estoque/lotes/{id}/validade", loteId)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AlterarValidadeLoteRequest(hoje.plusMonths(10), "   "))))
+                .andExpect(status().isBadRequest());
     }
 }

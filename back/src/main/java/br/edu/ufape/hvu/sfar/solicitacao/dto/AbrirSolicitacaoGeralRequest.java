@@ -28,7 +28,10 @@ public record AbrirSolicitacaoGeralRequest(
         String setor,
 
         @Size(max = 180, message = "A identificação do paciente avulso deve ter no máximo 180 caracteres.")
-        String pacienteAvulso
+        String pacienteAvulso,
+
+        @Valid
+        PacienteAvulsoDados pacienteAvulsoDados
 ) {
     public AbrirSolicitacaoGeralRequest(
             Long animalId,
@@ -36,7 +39,7 @@ public record AbrirSolicitacaoGeralRequest(
             String observacoesMedico,
             String justificativaForaExpediente,
             String justificativaReservaPessoal) {
-        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, null, null);
+        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, null, null, null);
     }
 
     public AbrirSolicitacaoGeralRequest(
@@ -46,6 +49,17 @@ public record AbrirSolicitacaoGeralRequest(
             String justificativaForaExpediente,
             String justificativaReservaPessoal,
             String setor) {
-        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, setor, null);
+        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, setor, null, null);
+    }
+
+    public AbrirSolicitacaoGeralRequest(
+            Long animalId,
+            List<ItemSolicitacaoCreateRequest> itens,
+            String observacoesMedico,
+            String justificativaForaExpediente,
+            String justificativaReservaPessoal,
+            String setor,
+            String pacienteAvulso) {
+        this(animalId, itens, observacoesMedico, justificativaForaExpediente, justificativaReservaPessoal, setor, pacienteAvulso, null);
     }
 }

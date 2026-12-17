@@ -4,6 +4,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import br.edu.ufape.hvu.model.Animal;
 import br.edu.ufape.hvu.sfar.shared.integration.AnimalResumoSfar;
@@ -19,14 +22,20 @@ import br.edu.ufape.hvu.sfar.solicitacao.dto.DevolucaoItemMedicoResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.DispensacaoItemResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.HistoricoSolicitacaoItemResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ItemSolicitacaoDetalheResponse;
+import br.edu.ufape.hvu.sfar.solicitacao.dto.PacienteAvulsoDados;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ReservaKitItemResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.SolicitacaoDetalheResponse;
+import lombok.RequiredArgsConstructor;
 
 @Component
+@RequiredArgsConstructor
 public class SolicitacaoMapper {
 
+    private static final Logger log = LoggerFactory.getLogger(SolicitacaoMapper.class);
     public static final double FATOR_ALERTA_RESERVA_PESSOAL = 1.5;
     public static final int DIFERENCA_MINIMA_ALERTA_RESERVA = 2;
+
+    private final ObjectMapper objectMapper;
 
     public SolicitacaoDetalheResponse toDetalheResponse(
             Solicitacao sol,
@@ -161,6 +170,7 @@ public class SolicitacaoMapper {
                 sol.getContingenciaRegularizadaEm(),
                 sol.getObservacaoRegularizacao(),
                 sol.getDataCriacao(),
+                sol.getDataHoraOcorrencia(),
                 sol.getDataProcedimento(),
                 sol.getPrazoMontagem(),
                 sol.isUrgenciaKit(),
@@ -190,6 +200,7 @@ public class SolicitacaoMapper {
                 sol.getFarmaceutico() != null ? sol.getFarmaceutico().getCrf() : null,
                 toAnimalResumo(sol.getAnimal()),
                 sol.getPacienteAvulso(),
+                parsePacienteAvulsoDados(sol.getPacienteAvulsoDados()),
                 sol.getObservacoesMedico(),
                 sol.getObservacoesFarmaceutico(),
                 sol.getMotivoCancelamento(),
@@ -236,6 +247,18 @@ public class SolicitacaoMapper {
         );
     }
 
+    private PacienteAvulsoDados parsePacienteAvulsoDados(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, PacienteAvulsoDados.class);
+        } catch (Exception ex) {
+            log.warn("Falha ao desserializar paciente_avulso_dados: {}", ex.getMessage());
+            return null;
+        }
+    }
+
     private AnimalResumoSfar toAnimalResumo(Animal animal) {
         if (animal == null) {
             return null;
@@ -249,7 +272,14 @@ public class SolicitacaoMapper {
                 animal.getNome(),
                 animal.getCodigoProntuario(),
                 especieNome,
-                racaNome
+                racaNome,
+                animal.getPeso() > 0 ? animal.getPeso() : null,
+                animal.getSexo(),
+                animal.getDataNascimento(),
+                animal.isCastrado(),
+                animal.getAlergias(),
+                animal.getTipo() != null ? animal.getTipo().name() : null,
+                animal.getOrigemAnimal() != null ? animal.getOrigemAnimal().name() : null
         );
     }
 }

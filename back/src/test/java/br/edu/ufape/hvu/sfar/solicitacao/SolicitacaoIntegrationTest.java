@@ -70,6 +70,7 @@ import br.edu.ufape.hvu.sfar.solicitacao.dto.DispensarItemRequest;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.DispensarSolicitacaoRequest;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.IniciarAnaliseRequest;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ItemSolicitacaoCreateRequest;
+import br.edu.ufape.hvu.sfar.solicitacao.dto.PacienteAvulsoDados;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ProrrogarRetiradaRequest;
 
 @ActiveProfiles("test")
@@ -421,6 +422,7 @@ class SolicitacaoIntegrationTest {
                         "Teste cancelamento", null, null),
                 MEDICO_A_USER_ID);
         long item1Id = sol1.itens().get(0).id();
+        solicitacaoService.iniciarAnalise(sol1.id(), new IniciarAnaliseRequest("Em análise"), FARMA_USER_ID);
         solicitacaoService.dispensarItens(
                 sol1.id(),
                 new DispensarSolicitacaoRequest(
@@ -447,6 +449,7 @@ class SolicitacaoIntegrationTest {
                         "Teste vencimento", null, null),
                 MEDICO_A_USER_ID);
         long item2Id = sol2.itens().get(0).id();
+        solicitacaoService.iniciarAnalise(sol2.id(), new IniciarAnaliseRequest("Em análise"), FARMA_USER_ID);
         solicitacaoService.dispensarItens(
                 sol2.id(),
                 new DispensarSolicitacaoRequest(
@@ -478,6 +481,7 @@ class SolicitacaoIntegrationTest {
                             List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 6, null)),
                             "Concorrência #" + i, null, null),
                     MEDICO_A_USER_ID);
+            solicitacaoService.iniciarAnalise(sol.id(), null, FARMA_USER_ID);
             solIds.add(sol.id());
             itemIds.add(sol.itens().get(0).id());
         }
@@ -627,5 +631,33 @@ class SolicitacaoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.animalId").doesNotExist())
                 .andExpect(jsonPath("$.pacienteAvulso").value("Canino SRD sem tutor — Necropsia #42"));
+
+        // Paciente avulso estruturado (peso, espécie, alergias) + endpoint /setores
+        PacienteAvulsoDados dadosAvulso = new PacienteAvulsoDados(
+                "Rex Avulso", "PR-99", "Canina", "SRD", 14.5, "Macho",
+                LocalDate.of(2022, 3, 10), "COMUM", "Dipirona", "Observação clínica");
+        AbrirSolicitacaoGeralRequest reqEstruturado = new AbrirSolicitacaoGeralRequest(
+                null,
+                List.of(new ItemSolicitacaoCreateRequest(produtoComum.getId(), 1, null)),
+                "Atendimento aula prática",
+                null,
+                null,
+                "Aula Prática",
+                null,
+                dadosAvulso
+        );
+        mockMvc.perform(post("/api/v1/sfar/solicitacoes/geral")
+                        .with(medicoJwt(MEDICO_A_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reqEstruturado)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pacienteAvulsoDados.nome").value("Rex Avulso"))
+                .andExpect(jsonPath("$.pacienteAvulsoDados.peso").value(14.5))
+                .andExpect(jsonPath("$.pacienteAvulsoDados.alergias").value("Dipirona"))
+                .andExpect(jsonPath("$.setor").value("Aula Prática"));
+
+        mockMvc.perform(get("/api/v1/sfar/solicitacoes/setores").with(medicoJwt(MEDICO_A_USER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasItem("Aula Prática")));
     }
 }

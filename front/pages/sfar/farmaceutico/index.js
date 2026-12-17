@@ -13,11 +13,14 @@ import { listarProdutos } from "../../../src/sfar/produto/services/produtoServic
 import { listarFornecedores } from "../../../src/sfar/fornecedor/services/fornecedorService";
 import { buscarIndicadoresEstoque } from "../../../src/sfar/estoque/services/estoqueService";
 import { buscarIndicadoresSolicitacoes } from "../../../src/sfar/solicitacao/services/solicitacaoService";
+import { buscarResumoExpedienteSfar } from "../../../src/sfar/configuracao/services/configuracaoSfarService";
+import ExpedienteStatusBanner from "../../../src/sfar/configuracao/components/ExpedienteStatusBanner";
 import styles from "../../../src/sfar/shared/components/SfarDashboard.module.css";
 
 function DashboardFarmaceuticoContent() {
   const router = useRouter();
   const [perfil, setPerfil] = useState(null);
+  const [expediente, setExpediente] = useState(null);
   const [precisaPrimeiroAcesso, setPrecisaPrimeiroAcesso] = useState(false);
   const [metricas, setMetricas] = useState({
     produtosAtivos: 0,
@@ -33,14 +36,17 @@ function DashboardFarmaceuticoContent() {
   });
 
   const carregarMetricas = useCallback(async () => {
-    const [produtosData, fornecedoresData, estoqueData, solicitacoesData] = await Promise.all([
-      listarProdutos().catch(() => []),
-      listarFornecedores().catch(() => []),
-      buscarIndicadoresEstoque().catch(() => null),
-      buscarIndicadoresSolicitacoes().catch(() => null),
-    ]);
+    const [produtosData, fornecedoresData, estoqueData, solicitacoesData, expedienteData] =
+      await Promise.all([
+        listarProdutos().catch(() => []),
+        listarFornecedores().catch(() => []),
+        buscarIndicadoresEstoque().catch(() => null),
+        buscarIndicadoresSolicitacoes().catch(() => null),
+        buscarResumoExpedienteSfar().catch(() => null),
+      ]);
     const produtos = Array.isArray(produtosData) ? produtosData : [];
     const fornecedores = Array.isArray(fornecedoresData) ? fornecedoresData : [];
+    if (expedienteData) setExpediente(expedienteData);
 
     setMetricas({
       produtosAtivos: produtos.filter((p) => p.ativo).length,
@@ -103,7 +109,7 @@ function DashboardFarmaceuticoContent() {
     },
     {
       title: "Registrar Contingência",
-      description: "Abra uma solicitação emergencial vinculada ao médico responsável com prazo de regularização de 48h úteis.",
+      description: "Registre atendimentos já realizados fora do sistema (urgência ou indisponibilidade) com baixa direta de lotes.",
       icon: "warning",
       tone: "warning",
       href: "/sfar/farmaceutico/contingencia",
@@ -223,6 +229,8 @@ function DashboardFarmaceuticoContent() {
           </>
         }
       />
+
+      <ExpedienteStatusBanner expediente={expediente} showHorarioPadrao={false} />
 
       <div
         style={{

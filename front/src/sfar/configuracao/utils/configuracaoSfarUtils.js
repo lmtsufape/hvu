@@ -114,13 +114,29 @@ export function buildAtualizarConfiguracaoPayload(values) {
   };
 }
 
+export function formatPeriodoFeriadoBr(data, dataFim) {
+  const inicio = formatDateLocalBr(data);
+  if (!dataFim || dataFim === data) {
+    return inicio;
+  }
+  return `${inicio} a ${formatDateLocalBr(dataFim)}`;
+}
+
 export function validateFeriadoSfarForm(values) {
   const errors = {};
   const data = String(values?.data || "").trim();
+  const dataFim = String(values?.dataFim || "").trim();
   const descricao = String(values?.descricao || "").trim();
 
   if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
-    errors.data = "Informe uma data válida.";
+    errors.data = "Informe uma data inicial válida.";
+  }
+  if (dataFim) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataFim)) {
+      errors.dataFim = "Informe uma data final válida.";
+    } else if (data && dataFim < data) {
+      errors.dataFim = "A data final não pode ser anterior à data inicial.";
+    }
   }
   if (!descricao) {
     errors.descricao = "Informe a descrição do feriado ou recesso.";
@@ -131,8 +147,11 @@ export function validateFeriadoSfarForm(values) {
 }
 
 export function buildCriarFeriadoPayload(values) {
+  const data = String(values?.data || "").trim();
+  const dataFimRaw = String(values?.dataFim || "").trim();
   return {
-    data: String(values?.data || "").trim(),
+    data,
+    dataFim: dataFimRaw || data,
     descricao: String(values?.descricao || "").trim(),
     recorrenteAnual: Boolean(values?.recorrenteAnual),
   };

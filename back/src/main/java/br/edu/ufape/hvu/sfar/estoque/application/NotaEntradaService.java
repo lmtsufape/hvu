@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
 import br.edu.ufape.hvu.sfar.estoque.domain.MovimentacaoEstoque;
@@ -88,8 +89,8 @@ public class NotaEntradaService {
             throw new SfarDomainException("Não é possível registrar nota fiscal para um fornecedor inativo.");
         }
 
-        String numeroNf = request.numeroNotaFiscal().trim();
-        String serie = request.serie() == null ? "" : request.serie().trim();
+        String numeroNf = request.numeroNotaFiscal().trim().toUpperCase(Locale.ROOT);
+        String serie = request.serie() == null ? "" : request.serie().trim().toUpperCase(Locale.ROOT);
         if (notaEntradaRepository.existsByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCase(
                 fornecedor.getId(), numeroNf, serie)) {
             throw new SfarDomainException(
@@ -182,8 +183,8 @@ public class NotaEntradaService {
             }
         }
 
-        String numeroNf = request.numeroNotaFiscal().trim();
-        String serie = request.serie() == null ? "" : request.serie().trim();
+        String numeroNf = request.numeroNotaFiscal().trim().toUpperCase(Locale.ROOT);
+        String serie = request.serie() == null ? "" : request.serie().trim().toUpperCase(Locale.ROOT);
         if (notaEntradaRepository.existsByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCaseAndIdNot(
                 fornecedor.getId(), numeroNf, serie, id)) {
             throw new SfarDomainException(
@@ -248,8 +249,12 @@ public class NotaEntradaService {
     }
 
     private Farmaceutico buscarFarmaceuticoLogado(String userId) {
-        return farmaceuticoRepository.findByUserId(userId)
+        Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Farmacêutico", "userId", userId));
+        if (!farmaceutico.isAtivo() || Boolean.TRUE.equals(farmaceutico.getDeleted())) {
+            throw new ForbiddenOperationException("Sua conta de farmacêutico está inativa.");
+        }
+        return farmaceutico;
     }
 
     private void agendarLimpezaSeRollback(String caminhoRelativo) {

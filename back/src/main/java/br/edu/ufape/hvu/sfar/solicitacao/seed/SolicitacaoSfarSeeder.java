@@ -119,6 +119,7 @@ public class SolicitacaoSfarSeeder implements SfarSeeder {
             ItemSolicitacao item = ItemSolicitacao.criar(prod1Opt.get(), 2, null);
             item.setQuantidadeDispensada(2);
             concluida.adicionarItem(item);
+            concluida.iniciarAnalise(farma, "Análise concluída.", agora.minusDays(2).minusHours(1));
             concluida.registrarDispensacaoELiberarRetirada(
                     farma,
                     "Dispensação concluída no balcão.",

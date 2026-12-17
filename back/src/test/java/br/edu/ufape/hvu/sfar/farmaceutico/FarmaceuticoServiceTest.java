@@ -19,9 +19,11 @@ import br.edu.ufape.hvu.sfar.farmaceutico.application.FarmaceuticoMapper;
 import br.edu.ufape.hvu.sfar.farmaceutico.application.FarmaceuticoService;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.FarmaceuticoRepository;
+import br.edu.ufape.hvu.sfar.farmaceutico.dto.CompletarPrimeiroAcessoFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.CriarFarmaceuticoRequest;
 import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoPerfilResponse;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
+import br.edu.ufape.hvu.sfar.shared.integration.UsuarioLookupPort;
 
 @ExtendWith(MockitoExtension.class)
 class FarmaceuticoServiceTest {
@@ -32,11 +34,14 @@ class FarmaceuticoServiceTest {
     @Mock
     private KeycloakFarmaciaPort keycloakPort;
 
+    @Mock
+    private UsuarioLookupPort usuarioLookupPort;
+
     private FarmaceuticoService service;
 
     @BeforeEach
     void setUp() {
-        service = new FarmaceuticoService(repository, new FarmaceuticoMapper(), keycloakPort);
+        service = new FarmaceuticoService(repository, new FarmaceuticoMapper(), keycloakPort, usuarioLookupPort);
     }
 
     @Test
@@ -111,5 +116,34 @@ class FarmaceuticoServiceTest {
 
         assertThatThrownBy(() -> service.buscarMeuPerfil("inexistente"))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void deveRejeitarPrimeiroAcessoQuandoUserIdJaExisteEmOutroPerfilUsuario() {
+        CompletarPrimeiroAcessoFarmaceuticoRequest request = new CompletarPrimeiroAcessoFarmaceuticoRequest(
+                "João Tutor", "joao@hvu.edu.br", "111.222.333-44", null, "CRF-PE 77777"
+        );
+        when(repository.findByUserId("kc-tutor-existente")).thenReturn(Optional.empty());
+        when(usuarioLookupPort.existePorUserId("kc-tutor-existente")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.completarPrimeiroAcesso("kc-tutor-existente", "joao@hvu.edu.br", request))
+                .isInstanceOf(DuplicateAccountException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void deveRejeitarCadastroQuandoCpfJaExisteEmOutroUsuarioSemChamarKeycloak() {
+        CriarFarmaceuticoRequest request = new CriarFarmaceuticoRequest(
+                "Maria", "nova@hvu.edu.br", "123.456.789-10", null, "CRF-PE 98765", "senha1234"
+        );
+        when(repository.existsByCrf("CRF-PE 98765")).thenReturn(false);
+        when(repository.existsByEmailIgnoreCase("nova@hvu.edu.br")).thenReturn(false);
+        when(usuarioLookupPort.existePorEmail("nova@hvu.edu.br")).thenReturn(false);
+        when(repository.existsByCpf("123.456.789-10")).thenReturn(false);
+        when(usuarioLookupPort.existePorCpf("123.456.789-10")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.cadastrar(request))
+                .isInstanceOf(DuplicateAccountException.class);
+        verify(keycloakPort, never()).criarUsuarioFarmaceutico(any(), any(), any());
     }
 }

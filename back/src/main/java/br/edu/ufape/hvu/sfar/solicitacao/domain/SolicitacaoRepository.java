@@ -202,10 +202,19 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
               AND s.entregueEm IS NULL
               AND s.dataLimiteRetirada IS NOT NULL
               AND s.dataLimiteRetirada < :agora
+            ORDER BY s.id ASC
             """)
     List<Solicitacao> findSolicitacoesVencidasParaRetirada(@Param("agora") LocalDateTime agora);
 
     long countByStatus(StatusSolicitacao status);
 
     long countByAlertaReservaPessoalTrueAndStatusIn(List<StatusSolicitacao> statuses);
+
+    @Query("""
+            SELECT DISTINCT s.setor
+            FROM Solicitacao s
+            WHERE s.setor IS NOT NULL AND TRIM(s.setor) <> ''
+            ORDER BY s.setor ASC
+            """)
+    List<String> findDistinctSetores();
 }

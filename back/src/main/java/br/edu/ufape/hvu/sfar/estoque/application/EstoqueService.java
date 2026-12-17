@@ -17,6 +17,7 @@ import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosProvider;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosSnapshot;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
+import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
 import br.edu.ufape.hvu.model.Usuario;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
@@ -26,6 +27,7 @@ import br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao;
 import br.edu.ufape.hvu.sfar.estoque.dto.AjusteInventarioRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.AlterarSituacaoLoteRequest;
+import br.edu.ufape.hvu.sfar.estoque.dto.AlterarValidadeLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.BaixaEspecialLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.IndicadoresEstoqueResponse;
 import br.edu.ufape.hvu.sfar.estoque.dto.LoteDisponivelOptionResponse;
@@ -223,6 +225,25 @@ public class EstoqueService {
             verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
         }
 
+        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
+    }
+
+    @Transactional
+    public LoteEstoqueResumoResponse alterarValidade(
+            Long loteId,
+            AlterarValidadeLoteRequest request,
+            String farmaceuticoUserId) {
+        Farmaceutico farmaceutico = buscarFarmaceuticoLogado(farmaceuticoUserId);
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        LocalDate hoje = LocalDate.now();
+        LocalDate anterior = lote.alterarValidade(request.novaDataValidade(), hoje);
+        Lote salvo = loteRepository.save(lote);
+        log.info("Lote {} (id={}) teve validade alterada de {} para {} por {} — motivo: {}",
+                salvo.getNumeroLote(), salvo.getId(), anterior, salvo.getDataValidade(),
+                farmaceutico.getNome(), request.justificativa().trim());
+        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
         return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
     }
 
@@ -580,8 +601,12 @@ public class EstoqueService {
     }
 
     private Farmaceutico buscarFarmaceuticoLogado(String userId) {
-        return farmaceuticoRepository.findByUserId(userId)
+        Farmaceutico farmaceutico = farmaceuticoRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Farmacêutico", "userId", userId));
+        if (!farmaceutico.isAtivo() || Boolean.TRUE.equals(farmaceutico.getDeleted())) {
+            throw new ForbiddenOperationException("Sua conta de farmacêutico está inativa.");
+        }
+        return farmaceutico;
     }
 
     private Map<Long, Integer> mapearSaldoDisponivel(LocalDate hoje) {

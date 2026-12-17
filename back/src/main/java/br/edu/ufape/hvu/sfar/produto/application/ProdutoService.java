@@ -112,6 +112,10 @@ public class ProdutoService {
     public void excluir(long id) {
         Produto existente = produtoRepository.findById(id)
                 .orElseThrow(() -> new IdNotFoundException(id, "Produto"));
+        if (produtoRepository.possuiVinculos(id)) {
+            throw new SfarDomainException(
+                    "Não é possível excluir um produto que já possui lotes, movimentações, solicitações ou modelos de kit vinculados. Inative-o no catálogo.");
+        }
         produtoRepository.delete(existente);
     }
 }

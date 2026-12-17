@@ -10,5 +10,9 @@ public interface FeriadoSfarRepository extends JpaRepository<FeriadoSfar, Long> 
 
     boolean existsByData(LocalDate data);
 
+    boolean existsByDataAndDataFim(LocalDate data, LocalDate dataFim);
+
+    boolean existsByDataAndDataFimAndIdNot(LocalDate data, LocalDate dataFim, long id);
+
     List<FeriadoSfar> findAllByOrderByDataAsc();
 }

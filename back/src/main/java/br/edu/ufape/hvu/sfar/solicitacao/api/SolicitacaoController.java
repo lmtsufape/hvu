@@ -71,6 +71,12 @@ public class SolicitacaoController {
         return solicitacaoService.listarMedicos();
     }
 
+    @GetMapping("/setores")
+    @PreAuthorize("hasAnyRole('MEDICO', 'FARMACEUTICO')")
+    public List<String> listarSetores() {
+        return solicitacaoService.listarSetoresUtilizados();
+    }
+
     @GetMapping("/medicos/{medicoId}/restricoes")
     @PreAuthorize("hasRole('FARMACEUTICO')")
     public RestricoesMedicoResponse consultarRestricoesPorMedico(@PathVariable Long medicoId) {
@@ -158,11 +164,11 @@ public class SolicitacaoController {
     }
 
     @PostMapping("/{id}/regularizar-contingencia")
-    @PreAuthorize("hasAnyRole('MEDICO', 'FARMACEUTICO')")
+    @PreAuthorize("hasRole('FARMACEUTICO')")
     public SolicitacaoDetalheResponse regularizarContingencia(
             @PathVariable Long id,
             @Valid @RequestBody RegularizarContingenciaRequest request) {
-        return solicitacaoService.regularizarContingencia(id, request, getAuthenticatedUserId(), isFarmaceutico());
+        return solicitacaoService.regularizarContingencia(id, request, getAuthenticatedUserId(), true);
     }
 
     @PostMapping("/{id}/registrar-devolucao")

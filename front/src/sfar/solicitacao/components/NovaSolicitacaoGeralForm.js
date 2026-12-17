@@ -11,35 +11,34 @@ import {
 import { listarOpcoesProdutos } from "../../produto/services/produtoService";
 import {
   obterStatusExpediente,
-  pesquisarAnimaisSfar,
+  listarSetoresSfar,
   buscarUltimaSolicitacaoParaRepetir,
   abrirSolicitacaoGeral,
 } from "../services/solicitacaoService";
 import {
-  SETORES_HVU,
-  OUTRO_SETOR_VALUE,
-  resolverSetorFinal,
+  mergeSetoresSugestoes,
   formatDateTimeBr,
   validateNovaSolicitacaoForm,
   buildAbrirSolicitacaoGeralPayload,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
+import PacienteSolicitacaoSection, {
+  EMPTY_PACIENTE_AVULSO,
+} from "./PacienteSolicitacaoSection";
 import dashStyles from "../../shared/components/SfarDashboard.module.css";
 
 function NovaSolicitacaoGeralForm({ usuario }) {
   const router = useRouter();
   const [expediente, setExpediente] = useState(null);
   const [produtosOpcoes, setProdutosOpcoes] = useState([]);
+  const [setoresSugestoes, setSetoresSugestoes] = useState(() => mergeSetoresSugestoes([]));
   const [buscaProduto, setBuscaProduto] = useState("");
 
-  const [buscaAnimal, setBuscaAnimal] = useState("");
-  const [animaisEncontrados, setAnimaisEncontrados] = useState([]);
+  const [modoPaciente, setModoPaciente] = useState("nenhum");
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
-  const [pacienteAvulso, setPacienteAvulso] = useState("");
-  const [buscandoAnimais, setBuscandoAnimais] = useState(false);
+  const [pacienteAvulsoDados, setPacienteAvulsoDados] = useState({ ...EMPTY_PACIENTE_AVULSO });
 
-  const [setorSelecionado, setSetorSelecionado] = useState("");
-  const [setorOutro, setSetorOutro] = useState("");
+  const [setor, setSetor] = useState("");
   const [itens, setItens] = useState([]);
   const [observacoesMedico, setObservacoesMedico] = useState("");
   const [justificativaForaExpediente, setJustificativaForaExpediente] = useState("");
@@ -52,31 +51,13 @@ function NovaSolicitacaoGeralForm({ usuario }) {
     Promise.all([
       obterStatusExpediente().catch(() => null),
       listarOpcoesProdutos().catch(() => []),
-    ]).then(([exp, prods]) => {
+      listarSetoresSfar().catch(() => []),
+    ]).then(([exp, prods, setores]) => {
       setExpediente(exp);
       setProdutosOpcoes(Array.isArray(prods) ? prods : []);
+      setSetoresSugestoes(mergeSetoresSugestoes(setores));
     });
   }, []);
-
-  useEffect(() => {
-    const termo = buscaAnimal.trim();
-    if (termo.length < 2) {
-      setAnimaisEncontrados([]);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setBuscandoAnimais(true);
-      try {
-        const res = await pesquisarAnimaisSfar(termo);
-        setAnimaisEncontrados(Array.isArray(res) ? res : []);
-      } catch {
-        setAnimaisEncontrados([]);
-      } finally {
-        setBuscandoAnimais(false);
-      }
-    }, 260);
-    return () => clearTimeout(timer);
-  }, [buscaAnimal]);
 
   const produtosFiltrados = useMemo(() => {
     const q = buscaProduto.trim().toLowerCase();
@@ -140,24 +121,24 @@ function NovaSolicitacaoGeralForm({ usuario }) {
       }));
       setItens(novosItens);
       if (ultima.animalId) {
+        setModoPaciente("cadastrado");
         setAnimalSelecionado({
           id: ultima.animalId,
           nome: ultima.animalNome,
           codigoProntuario: ultima.animalProntuario,
         });
-        setPacienteAvulso("");
+        setPacienteAvulsoDados({ ...EMPTY_PACIENTE_AVULSO });
       } else if (ultima.pacienteAvulso) {
+        setModoPaciente("avulso");
         setAnimalSelecionado(null);
-        setPacienteAvulso(ultima.pacienteAvulso);
+        setPacienteAvulsoDados({ ...EMPTY_PACIENTE_AVULSO, nome: ultima.pacienteAvulso });
+      } else {
+        setModoPaciente("nenhum");
+        setAnimalSelecionado(null);
+        setPacienteAvulsoDados({ ...EMPTY_PACIENTE_AVULSO });
       }
       if (ultima.setor) {
-        if (SETORES_HVU.includes(ultima.setor)) {
-          setSetorSelecionado(ultima.setor);
-          setSetorOutro("");
-        } else {
-          setSetorSelecionado(OUTRO_SETOR_VALUE);
-          setSetorOutro(ultima.setor);
-        }
+        setSetor(ultima.setor);
       }
       if (ultima.observacoesMedico) {
         setObservacoesMedico(ultima.observacoesMedico);
@@ -177,9 +158,9 @@ function NovaSolicitacaoGeralForm({ usuario }) {
     if (isSubmitting) return;
 
     const validationErrors = validateNovaSolicitacaoForm(itens);
-    const setorFinal = resolverSetorFinal(setorSelecionado, setorOutro);
+    const setorFinal = String(setor || "").trim();
     if (!setorFinal) {
-      validationErrors.setor = "Selecione ou informe o setor solicitante.";
+      validationErrors.setor = "Informe o setor solicitante.";
     }
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -190,8 +171,9 @@ function NovaSolicitacaoGeralForm({ usuario }) {
     setIsSubmitting(true);
     try {
       const payload = buildAbrirSolicitacaoGeralPayload({
-        animalId: animalSelecionado?.id || null,
-        pacienteAvulso: animalSelecionado ? null : pacienteAvulso,
+        animalId: modoPaciente === "cadastrado" ? animalSelecionado?.id || null : null,
+        pacienteAvulso: null,
+        pacienteAvulsoDados: modoPaciente === "avulso" ? pacienteAvulsoDados : null,
         setor: setorFinal,
         itens,
         observacoesMedico,
@@ -271,194 +253,45 @@ function NovaSolicitacaoGeralForm({ usuario }) {
             Setor Solicitante <span className={ui.requiredMark}>*</span>
           </h2>
           <div className={ui.formGrid}>
-            <div className={ui.formGroup}>
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
               <label className={ui.formLabel} htmlFor="sfar-geral-setor">
                 Setor do HVU <span className={ui.requiredMark}>*</span>
               </label>
-              <select
+              <input
                 id="sfar-geral-setor"
-                className={ui.formControl}
-                value={setorSelecionado}
+                type="text"
+                list="sfar-setores-geral-list"
+                maxLength={120}
+                className={`${ui.formControl} ${errors.setor ? ui.formControlError : ""}`}
+                placeholder="Digite ou escolha uma sugestão de setor (ex.: Ambulatório, Centro Cirúrgico, Aula Prática)..."
+                value={setor}
                 onChange={(e) => {
-                  setSetorSelecionado(e.target.value);
+                  setSetor(e.target.value);
                   setErrors((prev) => ({ ...prev, setor: undefined }));
                 }}
-              >
-                <option value="">Selecione o setor...</option>
-                {SETORES_HVU.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
+                disabled={isSubmitting}
+              />
+              <datalist id="sfar-setores-geral-list">
+                {setoresSugestoes.map((s) => (
+                  <option key={s} value={s} />
                 ))}
-                <option value={OUTRO_SETOR_VALUE}>Outro setor...</option>
-              </select>
+              </datalist>
               {errors.setor && <span className={ui.formErrorText}>{errors.setor}</span>}
             </div>
-            {setorSelecionado === OUTRO_SETOR_VALUE && (
-              <div className={ui.formGroup}>
-                <label className={ui.formLabel} htmlFor="sfar-geral-setor-outro">
-                  Especificar Setor <span className={ui.requiredMark}>*</span>
-                </label>
-                <input
-                  id="sfar-geral-setor-outro"
-                  type="text"
-                  maxLength={120}
-                  className={ui.formControl}
-                  placeholder="Informe o nome do setor..."
-                  value={setorOutro}
-                  onChange={(e) => {
-                    setSetorOutro(e.target.value);
-                    setErrors((prev) => ({ ...prev, setor: undefined }));
-                  }}
-                />
-              </div>
-            )}
           </div>
         </section>
 
         {/* 1. Paciente (opcional) */}
-        <section
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid var(--sfar-border)",
-            borderRadius: "var(--sfar-radius-md)",
-            padding: 20,
-            marginBottom: 20,
-            boxShadow: "var(--sfar-shadow-sm)",
-          }}
-        >
-          <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>
-            1. Paciente (opcional)
-          </h2>
-
-          {animalSelecionado ? (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                padding: 14,
-                borderRadius: "var(--sfar-radius-sm)",
-                backgroundColor: "var(--sfar-primary-soft)",
-                border: "1px solid var(--sfar-primary-border)",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <SfarIcon name="paw" size={18} />
-                <div>
-                  <div style={{ fontWeight: 600, color: "var(--sfar-text-primary)" }}>
-                    {animalSelecionado.nome}
-                    {animalSelecionado.codigoProntuario
-                      ? ` · Prontuário ${animalSelecionado.codigoProntuario}`
-                      : ""}
-                  </div>
-                  {(animalSelecionado.especieNome || animalSelecionado.racaNome) && (
-                    <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
-                      {[animalSelecionado.especieNome, animalSelecionado.racaNome]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <SfarButton
-                variant="ghost"
-                size="sm"
-                icon="close"
-                disabled={isSubmitting}
-                onClick={() => {
-                  setAnimalSelecionado(null);
-                  setBuscaAnimal("");
-                }}
-              >
-                Remover vínculo
-              </SfarButton>
-            </div>
-          ) : (
-            <div>
-              <div className={ui.searchInputWrap}>
-                <SfarIcon name="search" size={14} className={ui.searchIcon} />
-                <input
-                  type="text"
-                  className={ui.searchInput}
-                  placeholder="Digite pelo menos 2 letras do nome do paciente ou código do prontuário..."
-                  value={buscaAnimal}
-                  onChange={(e) => setBuscaAnimal(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {buscandoAnimais && (
-                <p style={{ fontSize: 12, color: "var(--sfar-text-muted)", margin: "8px 0 0" }}>
-                  Buscando pacientes...
-                </p>
-              )}
-
-              {!buscandoAnimais && animaisEncontrados.length > 0 && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    border: "1px solid var(--sfar-border)",
-                    borderRadius: "var(--sfar-radius-sm)",
-                    maxHeight: 200,
-                    overflowY: "auto",
-                  }}
-                >
-                  {animaisEncontrados.map((animal) => (
-                    <button
-                      key={animal.id}
-                      type="button"
-                      onClick={() => {
-                        setAnimalSelecionado(animal);
-                        setPacienteAvulso("");
-                        setAnimaisEncontrados([]);
-                        setBuscaAnimal("");
-                      }}
-                      style={{
-                        width: "100%",
-                        textAlign: "left",
-                        padding: "10px 14px",
-                        border: "none",
-                        borderBottom: "1px solid var(--sfar-border)",
-                        background: "#FFFFFF",
-                        cursor: "pointer",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <span>
-                        <strong>{animal.nome}</strong>
-                        {animal.especieNome ? ` · ${animal.especieNome}` : ""}
-                        {animal.racaNome ? ` (${animal.racaNome})` : ""}
-                      </span>
-                      <span style={{ fontSize: 12, color: "var(--sfar-text-muted)" }}>
-                        {animal.codigoProntuario || "Sem prontuário"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className={ui.formGroup} style={{ marginTop: 14 }}>
-                <label className={ui.formLabel} htmlFor="sfar-geral-paciente-avulso">
-                  Ou informe paciente/caso avulso (opcional — sem cadastro no HVU)
-                </label>
-                <input
-                  id="sfar-geral-paciente-avulso"
-                  type="text"
-                  maxLength={180}
-                  className={ui.formControl}
-                  placeholder="Ex.: Canino SRD sem tutor — Necropsia #42, ou deixe vazio para uso do setor"
-                  value={pacienteAvulso}
-                  onChange={(e) => setPacienteAvulso(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-            </div>
-          )}
-        </section>
+        <PacienteSolicitacaoSection
+          titulo="1. Paciente (opcional)"
+          modoPaciente={modoPaciente}
+          onModoPacienteChange={setModoPaciente}
+          animalSelecionado={animalSelecionado}
+          onSelectAnimal={setAnimalSelecionado}
+          pacienteAvulsoDados={pacienteAvulsoDados}
+          onChangePacienteAvulsoDados={setPacienteAvulsoDados}
+          disabled={isSubmitting}
+        />
 
         {/* 2. Seleção de Produtos e Carrinho */}
         <section

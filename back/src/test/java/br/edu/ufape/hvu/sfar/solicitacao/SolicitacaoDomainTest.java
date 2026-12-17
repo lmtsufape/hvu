@@ -72,18 +72,23 @@ class SolicitacaoDomainTest {
         assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.ABERTA);
         assertThat(sol.getHistorico()).hasSize(1);
 
+        // Não pode dispensar antes de iniciar análise
+        item.registrarDispensacao(DispensacaoItem.criar(item, lote, farma, 4, null, t0.plusMinutes(10)));
+        assertThatThrownBy(() -> sol.registrarDispensacaoELiberarRetirada(farma, "Sem analise", t0.plusDays(4), t0.plusMinutes(10)))
+                .isInstanceOf(SfarDomainException.class)
+                .hasMessageContaining("Inicie a análise");
+
         sol.iniciarAnalise(farma, "Iniciando conferência", t0.plusMinutes(15));
         assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.EM_ANALISE);
 
-        // Dispensação parcial (4 de 10)
-        item.registrarDispensacao(DispensacaoItem.criar(item, lote, farma, 4, null, t0.plusMinutes(30)));
+        // Dispensação parcial (4 de 10) encerra novas dispensações
         sol.registrarDispensacaoELiberarRetirada(farma, "Parcial", t0.plusDays(4), t0.plusMinutes(30));
         assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.ATENDIDA_PARCIALMENTE);
 
-        // Complementação para atendimento total (6 restantes -> 10/10)
-        item.registrarDispensacao(DispensacaoItem.criar(item, lote, farma, 6, null, t0.plusHours(1)));
-        sol.registrarDispensacaoELiberarRetirada(farma, "Completo", t0.plusDays(4), t0.plusHours(1));
-        assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.DISPONIVEL_PARA_RETIRADA);
+        // Segunda tentativa de disponibilizar retirada é bloqueada
+        assertThatThrownBy(() -> sol.registrarDispensacaoELiberarRetirada(farma, "Segunda vez", t0.plusDays(4), t0.plusHours(1)))
+                .isInstanceOf(SfarDomainException.class)
+                .hasMessageContaining("já foi disponibilizada");
 
         // Prorrogação única permitida
         sol.prorrogarRetirada(farma, t0.plusDays(8), "Médico em plantão cirúrgico", t0.plusDays(1));
@@ -92,14 +97,46 @@ class SolicitacaoDomainTest {
                 .isInstanceOf(SfarDomainException.class)
                 .hasMessageContaining("já foi prorrogado");
 
-        // Entrega e recebimento
+        // Entrega já conclui solicitação geral; recebimento posterior registra aceite do médico sem erro
         sol.confirmarEntrega(farma, "Entregue no balcão", t0.plusDays(2));
-        assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.DISPONIVEL_PARA_RETIRADA);
+        assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.CONCLUIDA);
         assertThat(sol.getEntregueEm()).isNotNull();
 
         sol.confirmarRecebimento(medico, "Recebido sem ressalvas", t0.plusDays(2).plusMinutes(5));
         assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.CONCLUIDA);
-        assertThat(sol.getHistorico()).hasSize(7);
+        assertThat(sol.getConfirmadoRecebimentoEm()).isNotNull();
+        assertThat(sol.getHistorico()).hasSize(6);
+    }
+
+    @Test
+    void deveAvancarKitCirurgicoParaAguardandoDevolucaoJaNaConfirmacaoDeEntrega() {
+        LocalDateTime t0 = LocalDateTime.of(2026, 6, 15, 9, 0);
+        Medico medico = criarMedico();
+        Farmaceutico farma = criarFarmaceutico();
+        Produto prod = criarProduto(false);
+        Lote lote = criarLote(prod);
+
+        Solicitacao kit = Solicitacao.abrirKitCirurgico(
+                "SFAR-2026-0099", medico, null,
+                t0.plusDays(2), t0.plusDays(1), false, null, "Kit teste", false, t0);
+        ItemSolicitacao item = ItemSolicitacao.criar(prod, 4, null);
+        kit.adicionarItem(item);
+        kit.iniciarAnalise(farma, "Analisando kit", t0.plusMinutes(30));
+        item.registrarDispensacao(DispensacaoItem.criar(item, lote, farma, 4, null, t0.plusHours(1)));
+        kit.registrarDispensacaoELiberarRetirada(farma, "Kit pronto", t0.plusDays(4), t0.plusHours(1));
+
+        LocalDateTime limiteDevolucao = t0.plusDays(2).withHour(16).withMinute(30);
+        kit.confirmarEntrega(farma, "Entregue ao cirurgião", t0.plusDays(1), limiteDevolucao);
+
+        assertThat(kit.getStatus()).isEqualTo(StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT);
+        assertThat(kit.getEntregueEm()).isNotNull();
+        assertThat(kit.getDataLimiteDevolucaoKit()).isEqualTo(limiteDevolucao);
+
+        // Recebimento posterior pelo médico apenas registra aceite sem perder status nem prazo
+        kit.confirmarRecebimento(medico, "Recebido no centro cirúrgico", t0.plusDays(1).plusMinutes(10), limiteDevolucao);
+        assertThat(kit.getStatus()).isEqualTo(StatusSolicitacao.AGUARDANDO_DEVOLUCAO_KIT);
+        assertThat(kit.getConfirmadoRecebimentoEm()).isNotNull();
+        assertThat(kit.getDataLimiteDevolucaoKit()).isEqualTo(limiteDevolucao);
     }
 
     @Test
@@ -127,6 +164,7 @@ class SolicitacaoDomainTest {
                 .isInstanceOf(SfarDomainException.class)
                 .hasMessageContaining("excede");
 
+        sol.iniciarAnalise(farma, null, t0.plusMinutes(18));
         item.registrarDispensacao(DispensacaoItem.criar(item, loteCtrl, farma, 5, "REC-01", t0.plusMinutes(20)));
         sol.registrarDispensacaoELiberarRetirada(farma, null, t0.plusDays(4), t0.plusMinutes(20));
 
@@ -154,6 +192,7 @@ class SolicitacaoDomainTest {
                 "SFAR-2026-0003", medico, null, null, false, null, false, null, t0);
         ItemSolicitacao item = ItemSolicitacao.criar(prod, 3, null);
         sol.adicionarItem(item);
+        sol.iniciarAnalise(farma, null, t0.plusMinutes(5));
         item.registrarDispensacao(DispensacaoItem.criar(item, lote, farma, 3, null, t0.plusMinutes(10)));
         sol.registrarDispensacaoELiberarRetirada(farma, null, t0.plusDays(4), t0.plusMinutes(10));
 

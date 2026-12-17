@@ -18,6 +18,7 @@ import {
   buscarIndicadoresEstoque,
   listarMovimentacoesEstoque,
   alterarSituacaoLote,
+  alterarValidadeLote,
   ajustarInventarioLote,
   registrarBaixaEspecialLote,
 } from "../services/estoqueService";
@@ -98,6 +99,14 @@ function AnaliseEstoqueManager() {
     quantidade: "",
     justificativa: "",
     observacao: "",
+    errors: {},
+  });
+
+  const [validadeModal, setValidadeModal] = useState({
+    open: false,
+    lote: null,
+    novaDataValidade: "",
+    justificativa: "",
     errors: {},
   });
 
@@ -286,6 +295,53 @@ function AnaliseEstoqueManager() {
     }
   };
 
+  const handleSubmitValidade = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || !validadeModal.lote) return;
+    const errors = {};
+    if (!validadeModal.novaDataValidade) {
+      errors.novaDataValidade = "Informe a nova data de validade.";
+    }
+    if (!validadeModal.justificativa.trim()) {
+      errors.justificativa = "Informe a justificativa da correção de validade.";
+    }
+    if (Object.keys(errors).length > 0) {
+      setValidadeModal((prev) => ({ ...prev, errors }));
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await alterarValidadeLote(validadeModal.lote.loteId, {
+        novaDataValidade: validadeModal.novaDataValidade,
+        justificativa: validadeModal.justificativa.trim(),
+      });
+      toast.success("Data de validade atualizada com sucesso.");
+      setValidadeModal({
+        open: false,
+        lote: null,
+        novaDataValidade: "",
+        justificativa: "",
+        errors: {},
+      });
+      await recarregarTudo();
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível alterar a validade do lote."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const abrirValidadeModal = (lote) => {
+    setValidadeModal({
+      open: true,
+      lote,
+      novaDataValidade: lote.dataValidade || "",
+      justificativa: "",
+      errors: {},
+    });
+  };
+
   const abrirSituacaoModal = (lote) => {
     const proxima = lote.situacao === "DISPONIVEL" ? "QUARENTENA" : "DISPONIVEL";
     setSituacaoModal({
@@ -421,6 +477,15 @@ function AnaliseEstoqueManager() {
               <SfarIcon name={row.situacao === "DISPONIVEL" ? "lock" : "circleCheck"} size={14} />
             </button>
           )}
+          <button
+            type="button"
+            className={ui.iconBtn}
+            title="Corrigir data de validade"
+            aria-label="Corrigir data de validade"
+            onClick={() => abrirValidadeModal(row)}
+          >
+            <SfarIcon name="calendarCheck" size={14} />
+          </button>
           <button
             type="button"
             className={ui.iconBtn}
@@ -981,6 +1046,112 @@ function AnaliseEstoqueManager() {
                 </SfarButton>
                 <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
                   {isSubmitting ? "Registrando..." : "Salvar Ajuste"}
+                </SfarButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Alterar Validade */}
+      {validadeModal.open && validadeModal.lote && (
+        <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={ui.modalDialog}>
+            <div className={ui.modalHeader}>
+              <div className={ui.modalTitleWrap}>
+                <SfarIcon name="calendarCheck" size={18} />
+                <h2 className={ui.modalTitle}>Alterar Data de Validade do Lote</h2>
+              </div>
+              <button
+                type="button"
+                className={ui.modalCloseBtn}
+                onClick={() =>
+                  setValidadeModal({
+                    open: false,
+                    lote: null,
+                    novaDataValidade: "",
+                    justificativa: "",
+                    errors: {},
+                  })
+                }
+                disabled={isSubmitting}
+                aria-label="Fechar modal"
+              >
+                <SfarIcon name="close" size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitValidade} noValidate>
+              <div className={ui.modalBody}>
+                <p style={{ marginTop: 0 }}>
+                  <strong>{validadeModal.lote.produtoNome}</strong> — Lote{" "}
+                  <strong>{validadeModal.lote.numeroLote}</strong> (Validade atual:{" "}
+                  <strong>{formatDateBr(validadeModal.lote.dataValidade)}</strong>)
+                </p>
+                <div className={ui.formGroup} style={{ marginBottom: 14 }}>
+                  <label className={ui.formLabel}>
+                    Nova Data de Validade <span className={ui.requiredMark}>*</span>
+                  </label>
+                  <input
+                    type="date"
+                    className={`${ui.formControl} ${
+                      validadeModal.errors.novaDataValidade ? ui.formControlError : ""
+                    }`}
+                    value={validadeModal.novaDataValidade}
+                    onChange={(e) =>
+                      setValidadeModal((prev) => ({
+                        ...prev,
+                        novaDataValidade: e.target.value,
+                        errors: { ...prev.errors, novaDataValidade: undefined },
+                      }))
+                    }
+                  />
+                  {validadeModal.errors.novaDataValidade && (
+                    <span className={ui.formErrorText}>
+                      {validadeModal.errors.novaDataValidade}
+                    </span>
+                  )}
+                </div>
+                <div className={ui.formGroup}>
+                  <label className={ui.formLabel}>
+                    Justificativa da Correção <span className={ui.requiredMark}>*</span>
+                  </label>
+                  <textarea
+                    className={`${ui.formControl} ${ui.formTextarea} ${
+                      validadeModal.errors.justificativa ? ui.formControlError : ""
+                    }`}
+                    value={validadeModal.justificativa}
+                    onChange={(e) =>
+                      setValidadeModal((prev) => ({
+                        ...prev,
+                        justificativa: e.target.value,
+                        errors: { ...prev.errors, justificativa: undefined },
+                      }))
+                    }
+                    placeholder="Ex.: Erro de digitação no lançamento da nota fiscal (validade impressa na embalagem)"
+                  />
+                  {validadeModal.errors.justificativa && (
+                    <span className={ui.formErrorText}>{validadeModal.errors.justificativa}</span>
+                  )}
+                </div>
+              </div>
+              <div className={ui.modalFooter}>
+                <SfarButton
+                  variant="ghost"
+                  onClick={() =>
+                    setValidadeModal({
+                      open: false,
+                      lote: null,
+                      novaDataValidade: "",
+                      justificativa: "",
+                      errors: {},
+                    })
+                  }
+                  disabled={isSubmitting}
+                >
+                  Cancelar
+                </SfarButton>
+                <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
+                  {isSubmitting ? "Salvando..." : "Salvar Nova Validade"}
                 </SfarButton>
               </div>
             </form>
