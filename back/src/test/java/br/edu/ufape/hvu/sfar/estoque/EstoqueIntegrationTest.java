@@ -2,6 +2,7 @@ package br.edu.ufape.hvu.sfar.estoque;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -582,5 +583,27 @@ class EstoqueIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateOk)))
                 .andExpect(status().isForbidden());
+
+        // Normalização em uppercase de numeroNotaFiscal e serie + proteção amigável contra exclusão com vínculos (400)
+        AtualizarNotaEntradaRequest updateLower = new AtualizarNotaEntradaRequest(
+                fornecedor.getId(), "nf-edit-lower", "s1", hoje.minusDays(2), hoje,
+                new BigDecimal("125.50"), null, "Ateste", null);
+        mockMvc.perform(patch("/api/v1/sfar/notas-entrada/{id}", nota1Id)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateLower)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numeroNotaFiscal").value("NF-EDIT-LOWER"))
+                .andExpect(jsonPath("$.serie").value("S1"));
+
+        mockMvc.perform(delete("/api/v1/sfar/produtos/{id}", produto.getId())
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Inative-o")));
+
+        mockMvc.perform(delete("/api/v1/sfar/fornecedores/{id}", fornecedor.getId())
+                        .with(farmaceuticoJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Inative-o")));
     }
 }

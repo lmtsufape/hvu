@@ -89,8 +89,8 @@ public class NotaEntradaService {
             throw new SfarDomainException("Não é possível registrar nota fiscal para um fornecedor inativo.");
         }
 
-        String numeroNf = request.numeroNotaFiscal().trim();
-        String serie = request.serie() == null ? "" : request.serie().trim();
+        String numeroNf = request.numeroNotaFiscal().trim().toUpperCase(Locale.ROOT);
+        String serie = request.serie() == null ? "" : request.serie().trim().toUpperCase(Locale.ROOT);
         if (notaEntradaRepository.existsByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCase(
                 fornecedor.getId(), numeroNf, serie)) {
             throw new SfarDomainException(
@@ -183,8 +183,8 @@ public class NotaEntradaService {
             }
         }
 
-        String numeroNf = request.numeroNotaFiscal().trim();
-        String serie = request.serie() == null ? "" : request.serie().trim();
+        String numeroNf = request.numeroNotaFiscal().trim().toUpperCase(Locale.ROOT);
+        String serie = request.serie() == null ? "" : request.serie().trim().toUpperCase(Locale.ROOT);
         if (notaEntradaRepository.existsByFornecedorIdAndNumeroNotaFiscalIgnoreCaseAndSerieIgnoreCaseAndIdNot(
                 fornecedor.getId(), numeroNf, serie, id)) {
             throw new SfarDomainException(

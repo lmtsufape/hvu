@@ -351,9 +351,12 @@ class FarmaceuticoIntegrationTest {
                 .andExpect(status().isNoContent());
         verify(keycloakFarmaciaPort).redefinirSenhaUsuario("sub-ricardo", "NovaSenhaFarma123");
 
-        // Alterar própria senha com sucesso
+        // Alterar própria senha prioriza e-mail atual do banco mesmo com claim email antigo no JWT
+        var jwtHelenaEmailAntigo = jwt()
+                .jwt(j -> j.subject("sub-helena").claim("email", "antigo@hvu.edu.br"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FARMACEUTICO"));
         mockMvc.perform(post("/api/v1/sfar/conta/alterar-senha")
-                        .with(jwtHelena)
+                        .with(jwtHelenaEmailAntigo)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new AlterarPropriaSenhaRequest("SenhaAtual123", "NovaPropria456"))))
                 .andExpect(status().isNoContent());

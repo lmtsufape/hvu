@@ -97,4 +97,17 @@ class ProdutoServiceTest {
         assertThatThrownBy(() -> service.buscarPorId(999L))
                 .isInstanceOf(IdNotFoundException.class);
     }
+
+    @Test
+    void deveRejeitarExclusaoDeProdutoComVinculosRetornandoErroAmigavel() {
+        Produto existente = new Produto();
+        existente.setId(8L);
+        existente.setCodigo("MED-VINC");
+        when(repository.findById(8L)).thenReturn(Optional.of(existente));
+        when(repository.possuiVinculos(8L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.excluir(8L))
+                .isInstanceOf(SfarDomainException.class)
+                .hasMessageContaining("Inative-o no catálogo");
+    }
 }

@@ -16,11 +16,16 @@ public class EstoqueScheduler {
 
     private final EstoqueService estoqueService;
 
-    @Scheduled(cron = "${sfar.scheduler.lotes-vencidos-cron:0 0 6 * * *}")
+    @Scheduled(
+            cron = "${sfar.scheduler.lotes-vencidos-cron:0 0 6 * * *}",
+            zone = "${sfar.scheduler.zone:America/Recife}"
+    )
     public void executarRotinaDiariaLotesVencidos() {
         int atualizados = estoqueService.marcarLotesVencidos();
-        int alertados = estoqueService.gerarAlertasLotesVencendo();
-        log.debug("Rotina agendada SFAR (validade de lotes) finalizada. Vencidos: {}, alertas <=60d: {}",
-                atualizados, alertados);
+        int alertadosValidade = estoqueService.gerarAlertasLotesVencendo();
+        int alertadosEstoqueBaixo = estoqueService.gerarAlertasEstoqueBaixo();
+        log.debug(
+                "Rotina agendada SFAR (estoque) finalizada. Vencidos: {}, alertas validade: {}, alertas estoque baixo: {}",
+                atualizados, alertadosValidade, alertadosEstoqueBaixo);
     }
 }

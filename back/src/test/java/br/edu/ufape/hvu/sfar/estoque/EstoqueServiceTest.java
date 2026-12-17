@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import br.edu.ufape.hvu.sfar.estoque.application.EstoqueMapper;
+import br.edu.ufape.hvu.sfar.estoque.application.EstoqueScheduler;
 import br.edu.ufape.hvu.sfar.estoque.application.EstoqueService;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.estoque.domain.LoteRepository;
@@ -204,5 +205,37 @@ class EstoqueServiceTest {
                 101L, new AlterarSituacaoLoteRequest(SituacaoLote.QUARENTENA, "Desvio de temperatura"), "farma-uuid");
 
         assertThat(res.situacao()).isEqualTo(SituacaoLote.QUARENTENA);
+    }
+
+    @Test
+    void alterarSituacaoParaVencidoDeveRejeitarLoteDentroDaValidadeOuEsgotado() {
+        LocalDate hoje = LocalDate.now();
+        Lote valido = Lote.criarNovo(
+                produto, null, "LOT-VAL", "Lab A",
+                hoje.minusDays(10), hoje.plusMonths(3),
+                10, new BigDecimal("5.00"), null, hoje);
+
+        assertThatThrownBy(() -> valido.alterarSituacao(SituacaoLote.VENCIDO, hoje))
+                .isInstanceOf(SfarDomainException.class)
+                .hasMessageContaining("prazo de validade");
+
+        valido.ajustarSaldo(0, hoje);
+        assertThat(valido.getSituacao()).isEqualTo(SituacaoLote.ESGOTADO);
+        valido.setDataValidade(hoje.minusDays(5));
+        assertThatThrownBy(() -> valido.alterarSituacao(SituacaoLote.VENCIDO, hoje))
+                .isInstanceOf(SfarDomainException.class)
+                .hasMessageContaining("esgotado");
+    }
+
+    @Test
+    void estoqueSchedulerDeveExecutarVencidosValidadeEEstoqueBaixo() {
+        EstoqueService mockEstoque = org.mockito.Mockito.mock(EstoqueService.class);
+        EstoqueScheduler scheduler = new EstoqueScheduler(mockEstoque);
+
+        scheduler.executarRotinaDiariaLotesVencidos();
+
+        verify(mockEstoque).marcarLotesVencidos();
+        verify(mockEstoque).gerarAlertasLotesVencendo();
+        verify(mockEstoque).gerarAlertasEstoqueBaixo();
     }
 }

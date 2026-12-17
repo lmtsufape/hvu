@@ -169,7 +169,8 @@ public class FarmaceuticoService {
             if (userIdSessao != null && userIdSessao.equals(existente.getUserId())) {
                 throw new SfarDomainException("Você não pode inativar o seu próprio usuário.");
             }
-            if (existente.isAtivo() && farmaceuticoRepository.countByDeletedFalseAndAtivoTrue() <= 1) {
+            List<Farmaceutico> ativos = farmaceuticoRepository.findAtivosWithLock();
+            if (existente.isAtivo() && ativos.size() <= 1) {
                 throw new SfarDomainException("Não é possível inativar o último farmacêutico ativo do sistema.");
             }
         }

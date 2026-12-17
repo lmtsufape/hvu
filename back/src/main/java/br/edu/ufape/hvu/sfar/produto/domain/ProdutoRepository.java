@@ -55,4 +55,14 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
             @Param("filtrarControleEspecial") boolean filtrarControleEspecial,
             @Param("controleEspecial") boolean controleEspecial
     );
+
+    @Query(value = """
+            SELECT (
+                EXISTS (SELECT 1 FROM sfar_lote WHERE produto_id = :produtoId)
+                OR EXISTS (SELECT 1 FROM sfar_movimentacao_estoque WHERE produto_id = :produtoId)
+                OR EXISTS (SELECT 1 FROM sfar_item_solicitacao WHERE produto_id = :produtoId)
+                OR EXISTS (SELECT 1 FROM sfar_modelo_kit_item WHERE produto_id = :produtoId)
+            )
+            """, nativeQuery = true)
+    boolean possuiVinculos(@Param("produtoId") long produtoId);
 }

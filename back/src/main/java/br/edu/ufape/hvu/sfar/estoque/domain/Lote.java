@@ -179,6 +179,14 @@ public class Lote {
         if (novaSituacao == SituacaoLote.QUARENTENA && this.quantidadeAtual == 0) {
             throw new SfarDomainException("Não é possível colocar em QUARENTENA um lote esgotado.");
         }
+        if (novaSituacao == SituacaoLote.VENCIDO) {
+            if (this.quantidadeAtual == 0) {
+                throw new SfarDomainException("Não é possível marcar como VENCIDO um lote esgotado.");
+            }
+            if (!this.dataValidade.isBefore(hoje)) {
+                throw new SfarDomainException("Não é possível marcar como VENCIDO um lote dentro do prazo de validade.");
+            }
+        }
         this.situacao = novaSituacao;
     }
 

@@ -107,6 +107,10 @@ public class FornecedorService {
     public void excluir(long id) {
         Fornecedor existente = fornecedorRepository.findById(id)
                 .orElseThrow(() -> new IdNotFoundException(id, "Fornecedor"));
+        if (fornecedorRepository.possuiVinculos(id)) {
+            throw new SfarDomainException(
+                    "Não é possível excluir um fornecedor que já possui notas de entrada vinculadas. Inative-o no cadastro.");
+        }
         fornecedorRepository.delete(existente);
     }
 }
