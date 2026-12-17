@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   OUTRO_SETOR_VALUE,
   resolverSetorFinal,
+  mergeSetoresSugestoes,
+  buildPacienteAvulsoDadosPayload,
   formatDateBr,
   formatDateTimeBr,
   validateNovaSolicitacaoForm,
@@ -49,6 +51,7 @@ test("buildAbrirSolicitacaoGeralPayload normaliza campos opcionais, setor e num�
   assert.deepEqual(payload, {
     animalId: 12,
     pacienteAvulso: null,
+    pacienteAvulsoDados: null,
     setor: "Centro Cirúrgico",
     itens: [{ produtoId: 3, quantidadeSolicitada: 5, observacao: "uso clinico" }],
     observacoesMedico: "Urgente",
@@ -58,13 +61,23 @@ test("buildAbrirSolicitacaoGeralPayload normaliza campos opcionais, setor e num�
 
   const payloadAvulso = buildAbrirSolicitacaoGeralPayload({
     animalId: null,
-    pacienteAvulso: "  Canino SRD sem tutor — Necropsia #42  ",
-    setor: "Necropsia / LAPA",
+    pacienteAvulso: null,
+    pacienteAvulsoDados: {
+      nome: "  Thor Avulso ",
+      especie: "Canina",
+      peso: "14,5",
+      alergias: "  Dipirona  ",
+    },
+    setor: "Aula Prática",
     itens: [{ produtoId: "3", quantidadeSolicitada: "2", observacao: "" }],
     observacoesMedico: "",
   });
   assert.equal(payloadAvulso.animalId, null);
-  assert.equal(payloadAvulso.pacienteAvulso, "Canino SRD sem tutor — Necropsia #42");
+  assert.equal(payloadAvulso.pacienteAvulsoDados.nome, "Thor Avulso");
+  assert.equal(payloadAvulso.pacienteAvulsoDados.peso, 14.5);
+  assert.equal(payloadAvulso.pacienteAvulsoDados.alergias, "Dipirona");
+  assert.equal(buildPacienteAvulsoDadosPayload({ nome: "  ", peso: "" }), null);
+  assert.ok(mergeSetoresSugestoes(["Aula Prática", "Ambulatório"]).includes("Aula Prática"));
 
   assert.equal(resolverSetorFinal("Ambulatório", ""), "Ambulatório");
   assert.equal(resolverSetorFinal(OUTRO_SETOR_VALUE, "  UTI Felina  "), "UTI Felina");

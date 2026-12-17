@@ -190,6 +190,25 @@ public class Lote {
         this.situacao = novaSituacao;
     }
 
+    public LocalDate alterarValidade(LocalDate novaValidade, LocalDate hoje) {
+        if (novaValidade == null) {
+            throw new SfarDomainException("Informe a nova data de validade do lote.");
+        }
+        if (this.dataFabricacao != null && novaValidade.isBefore(this.dataFabricacao)) {
+            throw new SfarDomainException("A data de validade não pode ser anterior à data de fabricação do lote.");
+        }
+        LocalDate validadeAnterior = this.dataValidade;
+        this.dataValidade = novaValidade;
+        if (this.quantidadeAtual > 0) {
+            if (novaValidade.isBefore(hoje)) {
+                this.situacao = SituacaoLote.VENCIDO;
+            } else if (this.situacao == SituacaoLote.VENCIDO) {
+                this.situacao = SituacaoLote.DISPONIVEL;
+            }
+        }
+        return validadeAnterior;
+    }
+
     public boolean marcarVencidoSeExpirado(LocalDate hoje) {
         if (this.dataValidade.isBefore(hoje)
                 && this.quantidadeAtual > 0

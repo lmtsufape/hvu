@@ -30,7 +30,14 @@ public class ConfiguracaoSfarMapper {
         );
     }
 
-    public ExpedienteResumoResponse toExpedienteResumo(ConfiguracaoSfar entity) {
+    public ExpedienteResumoResponse toExpedienteResumo(
+            ConfiguracaoSfar entity,
+            boolean emExpedienteAgora,
+            boolean diaUtilHoje,
+            boolean feriadoOuRecessoHoje,
+            String descricaoFeriadoHoje,
+            String motivoForaExpediente,
+            java.time.LocalDateTime proximoInicioExpediente) {
         return new ExpedienteResumoResponse(
                 entity.getInicioManha(),
                 entity.getFimManha(),
@@ -41,7 +48,13 @@ public class ConfiguracaoSfarMapper {
                 entity.getDiasUteisRetirada(),
                 entity.getHorasUteisContingencia(),
                 entity.getHorasAntecedenciaKit(),
-                entity.getDiasUteisDevolucaoKit()
+                entity.getDiasUteisDevolucaoKit(),
+                emExpedienteAgora,
+                diaUtilHoje,
+                feriadoOuRecessoHoje,
+                descricaoFeriadoHoje,
+                motivoForaExpediente,
+                proximoInicioExpediente
         );
     }
 
@@ -49,6 +62,7 @@ public class ConfiguracaoSfarMapper {
         return new FeriadoSfarResponse(
                 entity.getId(),
                 entity.getData(),
+                entity.getDataFim() != null ? entity.getDataFim() : entity.getData(),
                 entity.getDescricao(),
                 entity.isRecorrenteAnual(),
                 false

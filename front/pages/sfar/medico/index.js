@@ -10,7 +10,7 @@ import {
 import { consultarRestricoesMedico } from "../../../src/sfar/solicitacao/services/solicitacaoService";
 import { consultarEscopoContaSfar } from "../../../src/sfar/medico/services/medicoSfarService";
 import { buscarResumoExpedienteSfar } from "../../../src/sfar/configuracao/services/configuracaoSfarService";
-import { formatHoraPtBr } from "../../../src/sfar/configuracao/utils/configuracaoSfarUtils";
+import ExpedienteStatusBanner from "../../../src/sfar/configuracao/components/ExpedienteStatusBanner";
 import styles from "../../../src/sfar/shared/components/SfarDashboard.module.css";
 
 function HubMedicoContent({ usuario }) {
@@ -53,12 +53,7 @@ function HubMedicoContent({ usuario }) {
     };
   }, []);
 
-  const inicioManha = formatHoraPtBr(expediente?.inicioManha, "07h30");
-  const fimManha = formatHoraPtBr(expediente?.fimManha, "12h00");
-  const inicioTarde = formatHoraPtBr(expediente?.inicioTarde, "13h00");
-  const fimTarde = formatHoraPtBr(expediente?.fimTarde, "16h30");
   const diasRetirada = expediente?.diasUteisRetirada ?? 4;
-  const horasContingencia = expediente?.horasUteisContingencia ?? 48;
   const horasKit = expediente?.horasAntecedenciaKit ?? 24;
 
   const novasRequisicoes = [
@@ -88,7 +83,7 @@ function HubMedicoContent({ usuario }) {
     },
     {
       title: "Solicitação em Contingência",
-      description: `Atendimento imediato em urgência assistencial com regularização em até ${horasContingencia}h úteis.`,
+      description: "Registre retiradas já realizadas fora do sistema em urgência ou indisponibilidade para comprovação pela farmácia.",
       icon: "warning",
       tone: "warning",
       href: "/sfar/medico/contingencia",
@@ -152,13 +147,7 @@ function HubMedicoContent({ usuario }) {
         }
       />
 
-      <div className={styles.bannerInfo}>
-        <SfarIcon name="circleInfo" size={18} />
-        <span>
-          <strong>Expediente da Farmácia:</strong> segunda a sexta-feira, das {inicioManha} às {fimManha} e das {inicioTarde} às {fimTarde}.
-          Solicitações fora do expediente são encaminhadas para o próximo dia útil, salvo urgência justificada.
-        </span>
-      </div>
+      <ExpedienteStatusBanner expediente={expediente} showHorarioPadrao={true} />
 
       <section className={styles.sectionBlock}>
         <div className={styles.sectionHeader}>

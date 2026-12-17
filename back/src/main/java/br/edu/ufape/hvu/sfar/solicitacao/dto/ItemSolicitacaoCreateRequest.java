@@ -16,6 +16,15 @@ public record ItemSolicitacaoCreateRequest(
         Integer quantidadeSolicitada,
 
         @Size(max = 500, message = "Observação do item deve ter no máximo 500 caracteres.")
-        String observacao
+        String observacao,
+
+        @Positive(message = "Lote informado é inválido.")
+        Long loteId,
+
+        @Size(max = 120, message = "Número do receituário deve ter no máximo 120 caracteres.")
+        String numeroReceituario
 ) {
+    public ItemSolicitacaoCreateRequest(Long produtoId, Integer quantidadeSolicitada, String observacao) {
+        this(produtoId, quantidadeSolicitada, observacao, null, null);
+    }
 }

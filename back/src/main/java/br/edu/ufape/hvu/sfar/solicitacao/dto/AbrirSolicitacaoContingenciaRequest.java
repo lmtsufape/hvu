@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.CategoriaSolicitacao;
@@ -37,7 +38,12 @@ public record AbrirSolicitacaoContingenciaRequest(
         Long medicoId,
 
         @Size(max = 180, message = "A identificação do paciente avulso deve ter no máximo 180 caracteres.")
-        String pacienteAvulso
+        String pacienteAvulso,
+
+        @Valid
+        PacienteAvulsoDados pacienteAvulsoDados,
+
+        LocalDateTime dataHoraOcorrencia
 ) {
     public AbrirSolicitacaoContingenciaRequest(
             Long animalId,
@@ -46,7 +52,7 @@ public record AbrirSolicitacaoContingenciaRequest(
             String justificativaContingencia,
             String observacoesMedico,
             List<ItemSolicitacaoCreateRequest> itens) {
-        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, null, null, null);
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, null, null, null, null, null);
     }
 
     public AbrirSolicitacaoContingenciaRequest(
@@ -57,7 +63,7 @@ public record AbrirSolicitacaoContingenciaRequest(
             String observacoesMedico,
             List<ItemSolicitacaoCreateRequest> itens,
             String setor) {
-        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, null, null);
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, null, null, null, null);
     }
 
     public AbrirSolicitacaoContingenciaRequest(
@@ -69,6 +75,19 @@ public record AbrirSolicitacaoContingenciaRequest(
             List<ItemSolicitacaoCreateRequest> itens,
             String setor,
             Long medicoId) {
-        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, medicoId, null);
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, medicoId, null, null, null);
+    }
+
+    public AbrirSolicitacaoContingenciaRequest(
+            Long animalId,
+            CategoriaSolicitacao categoria,
+            String motivoContingencia,
+            String justificativaContingencia,
+            String observacoesMedico,
+            List<ItemSolicitacaoCreateRequest> itens,
+            String setor,
+            Long medicoId,
+            String pacienteAvulso) {
+        this(animalId, categoria, motivoContingencia, justificativaContingencia, observacoesMedico, itens, setor, medicoId, pacienteAvulso, null, null);
     }
 }

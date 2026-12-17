@@ -27,6 +27,7 @@ import br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao;
 import br.edu.ufape.hvu.sfar.estoque.dto.AjusteInventarioRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.AlterarSituacaoLoteRequest;
+import br.edu.ufape.hvu.sfar.estoque.dto.AlterarValidadeLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.BaixaEspecialLoteRequest;
 import br.edu.ufape.hvu.sfar.estoque.dto.IndicadoresEstoqueResponse;
 import br.edu.ufape.hvu.sfar.estoque.dto.LoteDisponivelOptionResponse;
@@ -224,6 +225,25 @@ public class EstoqueService {
             verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
         }
 
+        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
+    }
+
+    @Transactional
+    public LoteEstoqueResumoResponse alterarValidade(
+            Long loteId,
+            AlterarValidadeLoteRequest request,
+            String farmaceuticoUserId) {
+        Farmaceutico farmaceutico = buscarFarmaceuticoLogado(farmaceuticoUserId);
+        Lote lote = loteRepository.findByIdWithLock(loteId)
+                .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
+        LocalDate hoje = LocalDate.now();
+        LocalDate anterior = lote.alterarValidade(request.novaDataValidade(), hoje);
+        Lote salvo = loteRepository.save(lote);
+        log.info("Lote {} (id={}) teve validade alterada de {} para {} por {} — motivo: {}",
+                salvo.getNumeroLote(), salvo.getId(), anterior, salvo.getDataValidade(),
+                farmaceutico.getNome(), request.justificativa().trim());
+        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
         return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
     }
 

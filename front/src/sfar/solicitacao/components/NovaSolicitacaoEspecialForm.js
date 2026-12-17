@@ -11,11 +11,12 @@ import {
 import { listarOpcoesProdutos } from "../../produto/services/produtoService";
 import {
   obterStatusExpediente,
-  pesquisarAnimaisSfar,
   listarMedicosSfar,
+  listarSetoresSfar,
   consultarRestricoesMedico,
   consultarRestricoesPorMedico,
   listarModelosKit,
+  listarLotesDisponiveisParaDispensacao,
   buscarUltimaSolicitacaoParaRepetir,
   abrirSolicitacaoControlados,
   abrirSolicitacaoContingencia,
@@ -23,17 +24,21 @@ import {
 } from "../services/solicitacaoService";
 import {
   MOTIVOS_CONTINGENCIA,
-  SETORES_HVU,
-  OUTRO_SETOR_VALUE,
-  resolverSetorFinal,
+  mergeSetoresSugestoes,
+  formatDateBr,
   formatDateTimeBr,
   getDataLocalInput,
+  getDataHoraLocalInput,
+  buildPacienteAvulsoDadosPayload,
   validateNovaSolicitacaoForm,
   validateContingenciaForm,
   validateKitCirurgicoForm,
   buildAbrirSolicitacaoGeralPayload,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
+import PacienteSolicitacaoSection, {
+  EMPTY_PACIENTE_AVULSO,
+} from "./PacienteSolicitacaoSection";
 import dashStyles from "../../shared/components/SfarDashboard.module.css";
 
 const MODO_META = {
@@ -46,10 +51,11 @@ const MODO_META = {
   },
   contingencia: {
     icon: "warning",
-    title: "Solicitação em Contingência",
-    subtitle: "Atendimento imediato em urgência assistencial com regularização obrigatória em até 48 horas úteis.",
+    title: "Registro de Contingência (Atendimento Retroativo)",
+    subtitle:
+      "Registre retiradas já realizadas fora do sistema em situações de urgência ou indisponibilidade. Salvo diretamente como concluído.",
     categoriaRepetir: null,
-    submitLabel: "Enviar Solicitação em Contingência",
+    submitLabel: "Registrar Contingência Concluída",
   },
   kit: {
     icon: "kitMedical",
@@ -73,23 +79,23 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
   const [medicosOpcoes, setMedicosOpcoes] = useState([]);
   const [medicoSelecionadoId, setMedicoSelecionadoId] = useState("");
   const [produtosOpcoes, setProdutosOpcoes] = useState([]);
+  const [setoresSugestoes, setSetoresSugestoes] = useState(() => mergeSetoresSugestoes([]));
   const [modelosKit, setModelosKit] = useState([]);
+  const [lotesPorProduto, setLotesPorProduto] = useState({});
   const [buscaProduto, setBuscaProduto] = useState("");
 
-  const [buscaAnimal, setBuscaAnimal] = useState("");
-  const [animaisEncontrados, setAnimaisEncontrados] = useState([]);
+  const [modoPaciente, setModoPaciente] = useState("nenhum");
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
-  const [pacienteAvulso, setPacienteAvulso] = useState("");
-  const [buscandoAnimais, setBuscandoAnimais] = useState(false);
+  const [pacienteAvulsoDados, setPacienteAvulsoDados] = useState({ ...EMPTY_PACIENTE_AVULSO });
 
-  const [setorSelecionado, setSetorSelecionado] = useState(isKit ? "Centro Cirúrgico" : "");
-  const [setorOutro, setSetorOutro] = useState("");
+  const [setor, setSetor] = useState(isKit ? "Centro Cirúrgico" : "");
   const [itens, setItens] = useState([]);
   const [observacoesMedico, setObservacoesMedico] = useState("");
   const [justificativaForaExpediente, setJustificativaForaExpediente] = useState("");
   const [justificativaReservaPessoal, setJustificativaReservaPessoal] = useState("");
 
-  // Campos de contingência
+  // Campos de contingência retroativa
+  const [dataHoraOcorrencia, setDataHoraOcorrencia] = useState(() => getDataHoraLocalInput());
   const [motivoContingencia, setMotivoContingencia] = useState(MOTIVOS_CONTINGENCIA[0]);
   const [justificativaContingencia, setJustificativaContingencia] = useState("");
 
@@ -107,12 +113,13 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
     let active = true;
     async function init() {
       try {
-        const [expData, prodData, restrData, modelosData, medicosData] = await Promise.all([
+        const [expData, prodData, restrData, modelosData, medicosData, setoresData] = await Promise.all([
           obterStatusExpediente().catch(() => null),
           listarOpcoesProdutos().catch(() => []),
           isFarmaceutico ? Promise.resolve(null) : consultarRestricoesMedico().catch(() => null),
           isKit ? listarModelosKit(true).catch(() => []) : Promise.resolve([]),
           isFarmaceutico ? listarMedicosSfar().catch(() => []) : Promise.resolve([]),
+          listarSetoresSfar().catch(() => []),
         ]);
         if (!active) return;
         setExpediente(expData);
@@ -121,6 +128,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         setProdutosOpcoes(isControlados ? lista.filter((p) => p.controleEspecial) : lista);
         setModelosKit(Array.isArray(modelosData) ? modelosData : []);
         setMedicosOpcoes(Array.isArray(medicosData) ? medicosData : []);
+        setSetoresSugestoes(mergeSetoresSugestoes(setoresData));
       } catch {
         // Silencioso
       }
@@ -179,19 +187,32 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
       .slice(0, 12);
   }, [produtosOpcoes, buscaProduto, itens]);
 
-  const handleBuscarAnimais = async () => {
-    setBuscandoAnimais(true);
+  const carregarLotesProdutoContingencia = async (produtoId) => {
+    if (!isFarmaceutico || !isContingencia || lotesPorProduto[produtoId]) return;
     try {
-      const lista = await pesquisarAnimaisSfar(buscaAnimal);
-      setAnimaisEncontrados(Array.isArray(lista) ? lista : []);
-    } catch (error) {
-      toast.error(extractApiErrorMessage(error, "Não foi possível pesquisar pacientes."));
-    } finally {
-      setBuscandoAnimais(false);
+      const lotes = await listarLotesDisponiveisParaDispensacao(produtoId);
+      const lista = Array.isArray(lotes) ? lotes : [];
+      setLotesPorProduto((prev) => ({ ...prev, [produtoId]: lista }));
+      if (lista.length > 0) {
+        setItens((prev) =>
+          prev.map((item) =>
+            item.produtoId === produtoId && !item.loteId
+              ? { ...item, loteId: String(lista[0].loteId) }
+              : item
+          )
+        );
+      }
+    } catch {
+      setLotesPorProduto((prev) => ({ ...prev, [produtoId]: [] }));
     }
   };
 
   const handleAdicionarProduto = (produto) => {
+    const lotesExistentes = lotesPorProduto[produto.id];
+    const primeiroLoteId =
+      isFarmaceutico && isContingencia && Array.isArray(lotesExistentes) && lotesExistentes.length > 0
+        ? String(lotesExistentes[0].loteId)
+        : "";
     setItens((prev) => [
       ...prev,
       {
@@ -203,9 +224,14 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         exigeReceituario: Boolean(produto.exigeReceituario),
         quantidadeSolicitada: 1,
         observacao: "",
+        loteId: primeiroLoteId,
+        numeroReceituario: "",
       },
     ]);
     setErrors((prev) => ({ ...prev, itens: undefined }));
+    if (isFarmaceutico && isContingencia) {
+      carregarLotesProdutoContingencia(produto.id);
+    }
   };
 
   const handleAplicarModeloKit = (modelo) => {
@@ -256,24 +282,24 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         }))
       );
       if (ultima.animalId && ultima.animalNome) {
+        setModoPaciente("cadastrado");
         setAnimalSelecionado({
           id: ultima.animalId,
           nome: ultima.animalNome,
           codigoProntuario: ultima.animalProntuario,
         });
-        setPacienteAvulso("");
+        setPacienteAvulsoDados({ ...EMPTY_PACIENTE_AVULSO });
       } else if (ultima.pacienteAvulso) {
+        setModoPaciente("avulso");
         setAnimalSelecionado(null);
-        setPacienteAvulso(ultima.pacienteAvulso);
+        setPacienteAvulsoDados({ ...EMPTY_PACIENTE_AVULSO, nome: ultima.pacienteAvulso });
+      } else {
+        setModoPaciente("nenhum");
+        setAnimalSelecionado(null);
+        setPacienteAvulsoDados({ ...EMPTY_PACIENTE_AVULSO });
       }
       if (ultima.setor) {
-        if (SETORES_HVU.includes(ultima.setor)) {
-          setSetorSelecionado(ultima.setor);
-          setSetorOutro("");
-        } else {
-          setSetorSelecionado(OUTRO_SETOR_VALUE);
-          setSetorOutro(ultima.setor);
-        }
+        setSetor(ultima.setor);
       }
       if (ultima.observacoesMedico) {
         setObservacoesMedico(ultima.observacoesMedico);
@@ -290,19 +316,23 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
     e.preventDefault();
     if (isSubmitting || bloqueadoPorSuspensao) return;
 
-    const setorFinal = resolverSetorFinal(setorSelecionado, setorOutro);
+    const setorFinal = String(setor || "").trim();
+    const animalIdFinal = modoPaciente === "cadastrado" && animalSelecionado?.id ? Number(animalSelecionado.id) : null;
+    const dadosAvulsoFinal =
+      modoPaciente === "avulso" ? buildPacienteAvulsoDadosPayload(pacienteAvulsoDados) : null;
 
     let created = null;
     if (isControlados) {
       const validationErrors = validateNovaSolicitacaoForm(itens);
-      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
+      if (!setorFinal) validationErrors.setor = "Informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
       try {
         const payload = buildAbrirSolicitacaoGeralPayload({
-          animalId: animalSelecionado?.id,
-          pacienteAvulso: animalSelecionado ? null : pacienteAvulso,
+          animalId: animalIdFinal,
+          pacienteAvulso: null,
+          pacienteAvulsoDados: dadosAvulsoFinal,
           setor: setorFinal,
           itens,
           observacoesMedico,
@@ -324,24 +354,36 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
       if (isFarmaceutico && !medicoSelecionadoId) {
         validationErrors.medicoId = "Selecione o médico veterinário responsável.";
       }
-      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
+      if (!setorFinal) validationErrors.setor = "Informe o setor solicitante.";
+      if (isFarmaceutico) {
+        for (const item of itens) {
+          if (item.loteId && item.exigeReceituario && !String(item.numeroReceituario || "").trim()) {
+            validationErrors.itens = `Informe o número do receituário para dar baixa no item controlado ${item.nome}.`;
+            break;
+          }
+        }
+      }
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
       try {
         created = await abrirSolicitacaoContingencia({
-          animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
-          pacienteAvulso: animalSelecionado ? null : (pacienteAvulso.trim() || null),
+          animalId: animalIdFinal,
+          pacienteAvulso: null,
+          pacienteAvulsoDados: dadosAvulsoFinal,
           categoria: null,
           setor: setorFinal,
           medicoId: isFarmaceutico ? Number(medicoSelecionadoId) : null,
           motivoContingencia: motivoContingencia.trim(),
           justificativaContingencia: justificativaContingencia.trim(),
+          dataHoraOcorrencia: dataHoraOcorrencia ? `${dataHoraOcorrencia}:00` : null,
           observacoesMedico: observacoesMedico.trim() || null,
           itens: itens.map((item) => ({
             produtoId: Number(item.produtoId),
             quantidadeSolicitada: Number(item.quantidadeSolicitada),
             observacao: String(item.observacao || "").trim() || null,
+            loteId: isFarmaceutico && item.loteId ? Number(item.loteId) : null,
+            numeroReceituario: String(item.numeroReceituario || "").trim() || null,
           })),
         });
       } catch (error) {
@@ -357,14 +399,15 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         justificativaUrgenciaKit,
         itens,
       });
-      if (!setorFinal) validationErrors.setor = "Selecione ou informe o setor solicitante.";
+      if (!setorFinal) validationErrors.setor = "Informe o setor solicitante.";
       setErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
       setIsSubmitting(true);
       try {
         created = await abrirKitCirurgico({
-          animalId: animalSelecionado?.id ? Number(animalSelecionado.id) : null,
-          pacienteAvulso: animalSelecionado ? null : (pacienteAvulso.trim() || null),
+          animalId: animalIdFinal,
+          pacienteAvulso: null,
+          pacienteAvulsoDados: dadosAvulsoFinal,
           setor: setorFinal,
           dataProcedimento: dataProcedimentoIso,
           urgenciaKit: Boolean(urgenciaKit || exigeUrgencia),
@@ -509,8 +552,11 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
           )}
           {isContingencia && (
             <>
-              <strong>Prazo de regularização:</strong> solicitações em contingência têm atendimento imediato pela
-              farmácia e devem ser regularizadas pelo médico em até <strong>48 horas úteis</strong>.
+              <strong>Registro retroativo de contingência:</strong> utilize este formulário para registrar
+              retiradas já ocorridas fora do sistema (urgência assistencial ou indisponibilidade).{" "}
+              {isFarmaceutico
+                ? "Ao selecionar os lotes abaixo, a baixa no estoque é realizada imediatamente e o registro é salvo como Concluído e Comprovado."
+                : "O registro já é salvo como Concluído e encaminhado à farmácia para comprovação e baixa nos lotes."}
             </>
           )}
           {isKit && (
@@ -579,48 +625,30 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
             Setor Solicitante <span className={ui.requiredMark}>*</span>
           </h2>
           <div className={ui.formGrid}>
-            <div className={ui.formGroup}>
+            <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
               <label className={ui.formLabel} htmlFor="sfar-especial-setor">
                 Setor do HVU <span className={ui.requiredMark}>*</span>
               </label>
-              <select
+              <input
                 id="sfar-especial-setor"
-                className={ui.formControl}
-                value={setorSelecionado}
+                type="text"
+                list="sfar-setores-especial-list"
+                maxLength={120}
+                className={`${ui.formControl} ${errors.setor ? ui.formControlError : ""}`}
+                placeholder="Digite ou escolha uma sugestão de setor (ex.: Centro Cirúrgico, Emergência, Aula Prática)..."
+                value={setor}
                 onChange={(e) => {
-                  setSetorSelecionado(e.target.value);
+                  setSetor(e.target.value);
                   setErrors((prev) => ({ ...prev, setor: undefined }));
                 }}
-              >
-                <option value="">Selecione o setor...</option>
-                {SETORES_HVU.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
+              />
+              <datalist id="sfar-setores-especial-list">
+                {setoresSugestoes.map((s) => (
+                  <option key={s} value={s} />
                 ))}
-                <option value={OUTRO_SETOR_VALUE}>Outro setor...</option>
-              </select>
+              </datalist>
               {errors.setor && <span className={ui.formErrorText}>{errors.setor}</span>}
             </div>
-            {setorSelecionado === OUTRO_SETOR_VALUE && (
-              <div className={ui.formGroup}>
-                <label className={ui.formLabel} htmlFor="sfar-especial-setor-outro">
-                  Especificar Setor <span className={ui.requiredMark}>*</span>
-                </label>
-                <input
-                  id="sfar-especial-setor-outro"
-                  type="text"
-                  maxLength={120}
-                  className={ui.formControl}
-                  placeholder="Informe o nome do setor..."
-                  value={setorOutro}
-                  onChange={(e) => {
-                    setSetorOutro(e.target.value);
-                    setErrors((prev) => ({ ...prev, setor: undefined }));
-                  }}
-                />
-              </div>
-            )}
           </div>
         </section>
 
@@ -741,7 +769,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
           </section>
         )}
 
-        {/* 2B. Motivo e Justificativa (somente modo contingência) */}
+        {/* 2B. Motivo, Data da Ocorrência e Justificativa (somente modo contingência) */}
         {isContingencia && (
           <section
             style={{
@@ -753,10 +781,23 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
             }}
           >
             <h2 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 12px 0", color: "#111827" }}>
-              1. Motivo e Justificativa da Contingência
+              1. Dados da Ocorrência em Contingência
             </h2>
             <div className={ui.formGrid}>
-              <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
+              <div className={ui.formGroup}>
+                <label className={ui.formLabel} htmlFor="sfar-cont-ocorrencia">
+                  Data e Hora da Ocorrência <span className={ui.requiredMark}>*</span>
+                </label>
+                <input
+                  id="sfar-cont-ocorrencia"
+                  type="datetime-local"
+                  max={getDataHoraLocalInput()}
+                  className={ui.formControl}
+                  value={dataHoraOcorrencia}
+                  onChange={(e) => setDataHoraOcorrencia(e.target.value)}
+                />
+              </div>
+              <div className={ui.formGroup}>
                 <label className={ui.formLabel}>
                   Motivo da Contingência <span className={ui.requiredMark}>*</span>
                 </label>
@@ -782,7 +823,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
                 <textarea
                   className={`${ui.formControl} ${ui.formTextarea}`}
                   rows={3}
-                  placeholder="Descreva a situação de urgência assistencial ou indisponibilidade que motivou a contingência..."
+                  placeholder="Descreva o atendimento já realizado fora do sistema e o motivo da contingência..."
                   value={justificativaContingencia}
                   onChange={(e) => setJustificativaContingencia(e.target.value)}
                 />
@@ -795,118 +836,16 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         )}
 
         {/* Paciente / Animal (opcional) */}
-        <section
-          style={{
-            background: "#FFFFFF",
-            border: "1px solid #E5E7EB",
-            borderRadius: 14,
-            padding: 20,
-            marginBottom: 18,
-          }}
-        >
-          <h2 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 12px 0", color: "#111827" }}>
-            Paciente (opcional)
-          </h2>
-          {animalSelecionado ? (
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "12px 14px",
-                borderRadius: 10,
-                background: "#EEF8F3",
-                border: "1px solid #BFE0CF",
-              }}
-            >
-              <div>
-                <strong>{animalSelecionado.nome}</strong>
-                {animalSelecionado.codigoProntuario && (
-                  <span style={{ marginLeft: 8, fontSize: 12, color: "#327053" }}>
-                    Prontuário: {animalSelecionado.codigoProntuario}
-                  </span>
-                )}
-              </div>
-              <SfarButton
-                variant="secondary"
-                icon="close"
-                onClick={() => setAnimalSelecionado(null)}
-              >
-                Remover
-              </SfarButton>
-            </div>
-          ) : (
-            <>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <input
-                  type="text"
-                  className={ui.formControl}
-                  style={{ flex: 1, minWidth: 240 }}
-                  placeholder="Buscar paciente por nome ou número de prontuário..."
-                  value={buscaAnimal}
-                  onChange={(e) => setBuscaAnimal(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleBuscarAnimais();
-                    }
-                  }}
-                />
-                <SfarButton
-                  variant="secondary"
-                  icon="search"
-                  disabled={buscandoAnimais}
-                  onClick={handleBuscarAnimais}
-                >
-                  {buscandoAnimais ? "Buscando..." : "Pesquisar Paciente"}
-                </SfarButton>
-              </div>
-              {animaisEncontrados.length > 0 && (
-                <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {animaisEncontrados.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => {
-                        setAnimalSelecionado(a);
-                        setPacienteAvulso("");
-                        setAnimaisEncontrados([]);
-                      }}
-                      style={{
-                        border: "1px solid #D1D5DB",
-                        background: "#FFFFFF",
-                        borderRadius: 8,
-                        padding: "8px 12px",
-                        fontSize: 13,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <strong>{a.nome}</strong>
-                      {a.codigoProntuario ? ` · Pront. ${a.codigoProntuario}` : ""}
-                      {a.especieNome ? ` (${a.especieNome})` : ""}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className={ui.formGroup} style={{ marginTop: 14 }}>
-                <label className={ui.formLabel} htmlFor="sfar-especial-paciente-avulso">
-                  Ou informe paciente/caso avulso (opcional — sem cadastro no HVU)
-                </label>
-                <input
-                  id="sfar-especial-paciente-avulso"
-                  type="text"
-                  maxLength={180}
-                  className={ui.formControl}
-                  placeholder="Ex.: Canino SRD sem tutor — Necropsia #42, ou deixe vazio para uso do setor"
-                  value={pacienteAvulso}
-                  onChange={(e) => setPacienteAvulso(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-            </>
-          )}
-        </section>
+        <PacienteSolicitacaoSection
+          titulo="Paciente (opcional)"
+          modoPaciente={modoPaciente}
+          onModoPacienteChange={setModoPaciente}
+          animalSelecionado={animalSelecionado}
+          onSelectAnimal={setAnimalSelecionado}
+          pacienteAvulsoDados={pacienteAvulsoDados}
+          onChangePacienteAvulsoDados={setPacienteAvulsoDados}
+          disabled={isSubmitting}
+        />
 
         {/* Seleção de produtos e carrinho */}
         <section
@@ -987,55 +926,94 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
                 <thead>
                   <tr>
                     <th>Produto</th>
-                    <th style={{ width: 130 }}>Quantidade</th>
+                    <th style={{ width: 115 }}>Quantidade</th>
+                    {isFarmaceutico && isContingencia && (
+                      <th style={{ minWidth: 220 }}>Lote para Baixa no Estoque</th>
+                    )}
+                    {isContingencia && <th style={{ width: 165 }}>Nº Receituário</th>}
                     <th>Observação do Item</th>
                     <th className={ui.alignRight}>Ações</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {itens.map((item) => (
-                    <tr key={item.produtoId}>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{item.nome}</div>
-                        <div style={{ fontSize: 12, color: "#6B7280" }}>
-                          {item.codigo} · {item.unidadeMedida}
-                          {item.controleEspecial ? " · Controle especial" : ""}
-                        </div>
-                      </td>
-                      <td>
-                        <input
-                          type="number"
-                          min={1}
-                          className={ui.formControl}
-                          value={item.quantidadeSolicitada}
-                          onChange={(e) =>
-                            handleAlterarItem(item.produtoId, "quantidadeSolicitada", Number(e.target.value))
-                          }
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="text"
-                          className={ui.formControl}
-                          placeholder="Posologia ou observação opcional..."
-                          value={item.observacao}
-                          onChange={(e) =>
-                            handleAlterarItem(item.produtoId, "observacao", e.target.value)
-                          }
-                        />
-                      </td>
-                      <td className={ui.alignRight}>
-                        <button
-                          type="button"
-                          className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
-                          title="Remover item"
-                          onClick={() => handleRemoverItem(item.produtoId)}
-                        >
-                          <SfarIcon name="trash" size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {itens.map((item) => {
+                    const lotesProd = lotesPorProduto[item.produtoId] || [];
+                    return (
+                      <tr key={item.produtoId}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{item.nome}</div>
+                          <div style={{ fontSize: 12, color: "#6B7280" }}>
+                            {item.codigo} · {item.unidadeMedida}
+                            {item.controleEspecial ? " · Controle especial" : ""}
+                          </div>
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min={1}
+                            className={ui.formControl}
+                            value={item.quantidadeSolicitada}
+                            onChange={(e) =>
+                              handleAlterarItem(item.produtoId, "quantidadeSolicitada", Number(e.target.value))
+                            }
+                          />
+                        </td>
+                        {isFarmaceutico && isContingencia && (
+                          <td>
+                            <select
+                              className={ui.formControl}
+                              value={item.loteId || ""}
+                              onChange={(e) =>
+                                handleAlterarItem(item.produtoId, "loteId", e.target.value)
+                              }
+                            >
+                              <option value="">Sem baixa de lote agora</option>
+                              {lotesProd.map((l) => (
+                                <option key={l.loteId} value={l.loteId}>
+                                  {l.numeroLote} · Val. {formatDateBr(l.dataValidade)} · Disp.:{" "}
+                                  {l.quantidadeAtual}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        )}
+                        {isContingencia && (
+                          <td>
+                            <input
+                              type="text"
+                              className={ui.formControl}
+                              placeholder={item.exigeReceituario ? "Nº receituário *" : "Opcional"}
+                              value={item.numeroReceituario || ""}
+                              onChange={(e) =>
+                                handleAlterarItem(item.produtoId, "numeroReceituario", e.target.value)
+                              }
+                            />
+                          </td>
+                        )}
+                        <td>
+                          <input
+                            type="text"
+                            className={ui.formControl}
+                            placeholder="Posologia ou observação opcional..."
+                            value={item.observacao}
+                            onChange={(e) =>
+                              handleAlterarItem(item.produtoId, "observacao", e.target.value)
+                            }
+                          />
+                        </td>
+                        <td className={ui.alignRight}>
+                          <button
+                            type="button"
+                            className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
+                            title="Remover item"
+                            onClick={() => handleRemoverItem(item.produtoId)}
+                          >
+                            <SfarIcon name="trash" size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

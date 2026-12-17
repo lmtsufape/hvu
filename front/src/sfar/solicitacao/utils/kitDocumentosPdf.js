@@ -7,6 +7,11 @@ import {
   formatDateTimeBr,
 } from "./solicitacaoUtils";
 
+const MARGIN_X = 14;
+const PAGE_WIDTH = 210;
+const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2; // 182 mm (A4 portrait)
+const PAGE_BOTTOM = 280;
+
 function formatAgoraBr() {
   const agora = new Date();
   const dd = String(agora.getDate()).padStart(2, "0");
@@ -19,122 +24,316 @@ function formatAgoraBr() {
 
 function addHeader(doc, titulo, protocolo) {
   doc.setFillColor(50, 112, 83);
-  doc.rect(0, 0, doc.internal.pageSize.getWidth(), 22, "F");
+  doc.rect(0, 0, PAGE_WIDTH, 22, "F");
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(13);
-  doc.text("HVU / UFAPE — Farmácia Hospitalar (SFAR)", 14, 10);
-  doc.setFontSize(10);
-  doc.text(`${titulo} · Protocolo ${protocolo}`, 14, 17);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.text("HVU / UFAPE — Farmácia Hospitalar (SFAR)", MARGIN_X, 9.5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  const subtituloLinhas = doc.splitTextToSize(`${titulo} · Protocolo ${protocolo}`, CONTENT_WIDTH);
+  doc.text(subtituloLinhas[0] || "", MARGIN_X, 16.5);
   doc.setTextColor(31, 41, 55);
 }
 
+function addPageNumbers(doc, emitidoEm) {
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i += 1) {
+    doc.setPage(i);
+    doc.setDrawColor(220, 226, 223);
+    doc.line(MARGIN_X, 286, PAGE_WIDTH - MARGIN_X, 286);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(107, 114, 128);
+    doc.text(`Emitido pelo GestãoHVU (SFAR) em ${emitidoEm}`, MARGIN_X, 291);
+    doc.text(`Página ${i} de ${totalPages}`, PAGE_WIDTH - MARGIN_X, 291, { align: "right" });
+  }
+}
+
 function ensureSpace(doc, y, needed, titulo, protocolo) {
-  if (y + needed > 276) {
-    doc.addPage();
+  if (y + needed > PAGE_BOTTOM) {
+    doc.addPage("a4", "portrait");
     addHeader(doc, titulo, protocolo);
     return 30;
   }
   return y;
 }
 
-export function gerarSolicitacaoCompletaPdf(detalhe) {
+function drawSectionTitle(doc, y, label, titulo, protocolo) {
+  let cursor = ensureSpace(doc, y + 2, 12, titulo, protocolo);
+  doc.setFillColor(238, 248, 243);
+  doc.rect(MARGIN_X, cursor - 4.5, CONTENT_WIDTH, 7.2, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(40, 91, 67);
+  doc.text(label, MARGIN_X + 2.5, cursor + 0.3);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(31, 41, 55);
+  doc.setFontSize(9);
+  return cursor + 7.5;
+}
+
+function drawTwoColumnPair(doc, y, leftLabel, leftValue, rightLabel, rightValue, titulo, protocolo) {
+  const colWidth = 88;
+  const leftText = `${leftLabel}: ${leftValue || "—"}`;
+  const rightText = rightLabel ? `${rightLabel}: ${rightValue || "—"}` : "";
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  const leftLines = doc.splitTextToSize(leftText, colWidth);
+  const rightLines = rightText ? doc.splitTextToSize(rightText, colWidth) : [];
+  const maxLines = Math.max(leftLines.length, rightLines.length, 1);
+  const blockHeight = maxLines * 4.6 + 1.5;
+
+  const cursor = ensureSpace(doc, y, blockHeight, titulo, protocolo);
+  doc.text(leftLines, MARGIN_X, cursor);
+  if (rightLines.length > 0) {
+    doc.text(rightLines, MARGIN_X + colWidth + 6, cursor);
+  }
+  return cursor + blockHeight;
+}
+
+function drawFullLine(doc, y, text, titulo, protocolo, indent = 0, bold = false) {
+  doc.setFont("helvetica", bold ? "bold" : "normal");
+  doc.setFontSize(9);
+  const lines = doc.splitTextToSize(String(text || ""), CONTENT_WIDTH - indent);
+  const height = lines.length * 4.5 + 1.4;
+  const cursor = ensureSpace(doc, y, height, titulo, protocolo);
+  doc.text(lines, MARGIN_X + indent, cursor);
+  doc.setFont("helvetica", "normal");
+  return cursor + height;
+}
+
+function drawWrappedTable(doc, y, columns, rows, titulo, protocolo) {
+  const headerHeight = 7;
+
+  const drawHeader = (startY) => {
+    doc.setFillColor(243, 246, 244);
+    doc.setDrawColor(209, 213, 219);
+    doc.rect(MARGIN_X, startY, CONTENT_WIDTH, headerHeight, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(31, 41, 55);
+    let x = MARGIN_X;
+    columns.forEach((col) => {
+      doc.text(col.label, x + 2, startY + 4.7);
+      x += col.width;
+    });
+    doc.setFont("helvetica", "normal");
+    return startY + headerHeight;
+  };
+
+  let cursor = ensureSpace(doc, y, headerHeight + 10, titulo, protocolo);
+  cursor = drawHeader(cursor);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+
+  rows.forEach((rowCells) => {
+    const wrappedCols = columns.map((col, idx) =>
+      doc.splitTextToSize(String(rowCells[idx] ?? "—"), col.width - 3.5)
+    );
+    const maxLines = Math.max(...wrappedCols.map((arr) => arr.length), 1);
+    const rowHeight = maxLines * 4.2 + 3.2;
+
+    if (cursor + rowHeight > PAGE_BOTTOM) {
+      doc.addPage("a4", "portrait");
+      addHeader(doc, titulo, protocolo);
+      cursor = drawHeader(28);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+    }
+
+    doc.setDrawColor(229, 231, 235);
+    doc.rect(MARGIN_X, cursor, CONTENT_WIDTH, rowHeight, "S");
+
+    let x = MARGIN_X;
+    columns.forEach((col, idx) => {
+      if (idx > 0) {
+        doc.line(x, cursor, x, cursor + rowHeight);
+      }
+      doc.text(wrappedCols[idx], x + 1.8, cursor + 4.4);
+      x += col.width;
+    });
+
+    cursor += rowHeight;
+  });
+
+  return cursor + 3;
+}
+
+function buildPacienteDetalhes(detalhe) {
+  if (detalhe.animal) {
+    const a = detalhe.animal;
+    const peso = a.peso ? `${Number(a.peso).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg` : null;
+    const partes = [
+      a.codigoProntuario ? `Prontuário: ${a.codigoProntuario}` : null,
+      a.especieNome ? `Espécie: ${a.especieNome}` : null,
+      a.racaNome ? `Raça: ${a.racaNome}` : null,
+      peso ? `Peso: ${peso}` : null,
+      a.sexo ? `Sexo: ${a.sexo}` : null,
+      a.dataNascimento ? `Nascimento: ${formatDateBr(a.dataNascimento)}` : null,
+      a.castrado !== null && a.castrado !== undefined
+        ? `Castrado: ${a.castrado ? "Sim" : "Não"}`
+        : null,
+      a.tipo ? `Tipo: ${a.tipo}` : null,
+    ].filter(Boolean);
+    return {
+      resumo: `${a.nome} (Cadastrado no HVU)`,
+      complemento: partes.join("  |  "),
+      alergias: a.alergias || null,
+      observacoes: null,
+    };
+  }
+  if (detalhe.pacienteAvulsoDados) {
+    const p = detalhe.pacienteAvulsoDados;
+    const peso = p.peso ? `${Number(p.peso).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg` : null;
+    const partes = [
+      p.codigoProntuario ? `Prontuário: ${p.codigoProntuario}` : null,
+      p.especie ? `Espécie: ${p.especie}` : null,
+      p.raca ? `Raça: ${p.raca}` : null,
+      peso ? `Peso: ${peso}` : null,
+      p.sexo ? `Sexo: ${p.sexo}` : null,
+      p.dataNascimento ? `Nascimento: ${formatDateBr(p.dataNascimento)}` : null,
+      p.tipo ? `Tipo: ${p.tipo}` : null,
+    ].filter(Boolean);
+    return {
+      resumo: `${p.nome || detalhe.pacienteAvulso || "Paciente informado"} (Avulso — sem cadastro no HVU)`,
+      complemento: partes.join("  |  "),
+      alergias: p.alergias || null,
+      observacoes: p.observacoes || null,
+    };
+  }
+  if (detalhe.pacienteAvulso) {
+    return {
+      resumo: `${detalhe.pacienteAvulso} (Avulso — sem cadastro no HVU)`,
+      complemento: "",
+      alergias: null,
+      observacoes: null,
+    };
+  }
+  return {
+    resumo: "Sem paciente vinculado (uso geral do setor)",
+    complemento: "",
+    alergias: null,
+    observacoes: null,
+  };
+}
+
+export function gerarSolicitacaoPdf(detalhe, { incluirHistorico = false } = {}) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const catLabel =
     CATEGORIA_SOLICITACAO_META[detalhe.categoria]?.label || detalhe.categoria || "Solicitação";
   const statusLabel =
     STATUS_SOLICITACAO_META[detalhe.status]?.label || detalhe.status || "—";
+  const sufixoHist = incluirHistorico ? "COM HISTÓRICO" : "SEM HISTÓRICO";
   const titulo = detalhe.contingencia
-    ? `SOLICITAÇÃO ${catLabel.toUpperCase()} (CONTINGÊNCIA)`
-    : `SOLICITAÇÃO — ${catLabel.toUpperCase()}`;
+    ? `SOLICITAÇÃO EM CONTINGÊNCIA (${sufixoHist})`
+    : `SOLICITAÇÃO — ${catLabel.toUpperCase()} (${sufixoHist})`;
 
   addHeader(doc, titulo, detalhe.numeroProtocolo);
 
   let y = 30;
-  const writeSection = (label) => {
-    y = ensureSpace(doc, y, 12, titulo, detalhe.numeroProtocolo);
-    doc.setFillColor(238, 248, 243);
-    doc.rect(14, y - 4.5, 182, 7, "F");
-    doc.setFontSize(10.5);
-    doc.setTextColor(40, 91, 67);
-    doc.text(label, 16, y);
-    doc.setTextColor(31, 41, 55);
-    doc.setFontSize(9.5);
-    y += 7;
-  };
 
-  const writeLine = (texto, indent = 14) => {
-    const linhas = doc.splitTextToSize(String(texto), 196 - indent);
-    y = ensureSpace(doc, y, linhas.length * 4.8 + 1.5, titulo, detalhe.numeroProtocolo);
-    doc.text(linhas, indent, y);
-    y += linhas.length * 4.8 + 1;
-  };
-
-  // 1. Dados gerais
-  writeSection("1. Identificação e Dados Gerais");
-  writeLine(`Protocolo: ${detalhe.numeroProtocolo}    |    Categoria: ${catLabel}${detalhe.contingencia ? " (Contingência)" : ""}`);
-  writeLine(`Status atual: ${statusLabel}    |    Aberta em: ${formatDateTimeBr(detalhe.dataCriacao)}`);
-  writeLine(
-    `Solicitante: ${detalhe.medicoNome || "—"} (${detalhe.medicoCrmv || "—"})${
-      detalhe.setor ? `    |    Setor: ${detalhe.setor}` : ""
-    }`
+  // 1. Dados Gerais
+  y = drawSectionTitle(doc, y, "1. Identificação e Dados Gerais", titulo, detalhe.numeroProtocolo);
+  y = drawTwoColumnPair(
+    doc,
+    y,
+    "Protocolo",
+    detalhe.numeroProtocolo,
+    "Categoria",
+    `${catLabel}${detalhe.contingencia ? " (Contingência)" : ""}`,
+    titulo,
+    detalhe.numeroProtocolo
   );
-  if (detalhe.farmaceuticoNome) {
-    writeLine(
-      `Farmacêutico responsável: ${detalhe.farmaceuticoNome}${
-        detalhe.farmaceuticoCrf ? ` (${detalhe.farmaceuticoCrf})` : ""
-      }`
+  y = drawTwoColumnPair(
+    doc,
+    y,
+    "Status atual",
+    statusLabel,
+    "Registrada em",
+    formatDateTimeBr(detalhe.dataCriacao),
+    titulo,
+    detalhe.numeroProtocolo
+  );
+  y = drawTwoColumnPair(
+    doc,
+    y,
+    "Solicitante",
+    `${detalhe.medicoNome || "—"}${detalhe.medicoCrmv ? ` (${detalhe.medicoCrmv})` : ""}`,
+    "Setor",
+    detalhe.setor || "Não informado",
+    titulo,
+    detalhe.numeroProtocolo
+  );
+  y = drawTwoColumnPair(
+    doc,
+    y,
+    "Farmacêutico",
+    detalhe.farmaceuticoNome
+      ? `${detalhe.farmaceuticoNome}${detalhe.farmaceuticoCrf ? ` (${detalhe.farmaceuticoCrf})` : ""}`
+      : "Aguardando atendimento",
+    detalhe.dataHoraOcorrencia ? "Data/Hora da Ocorrência" : "Entrega registrada",
+    detalhe.dataHoraOcorrencia
+      ? formatDateTimeBr(detalhe.dataHoraOcorrencia)
+      : detalhe.entregueEm
+        ? formatDateTimeBr(detalhe.entregueEm)
+        : "—",
+    titulo,
+    detalhe.numeroProtocolo
+  );
+
+  if (detalhe.dataProcedimento || detalhe.dataLimiteDevolucaoKit) {
+    y = drawTwoColumnPair(
+      doc,
+      y,
+      "Procedimento",
+      detalhe.dataProcedimento ? formatDateTimeBr(detalhe.dataProcedimento) : "—",
+      "Limite de devolução",
+      detalhe.dataLimiteDevolucaoKit ? formatDateTimeBr(detalhe.dataLimiteDevolucaoKit) : "—",
+      titulo,
+      detalhe.numeroProtocolo
     );
   }
-  const pacienteTexto = detalhe.animal
-    ? `${detalhe.animal.nome}${
-        detalhe.animal.codigoProntuario ? ` (Prontuário ${detalhe.animal.codigoProntuario})` : ""
-      }${detalhe.animal.especieNome ? ` — ${detalhe.animal.especieNome}` : ""}${
-        detalhe.animal.racaNome ? ` / ${detalhe.animal.racaNome}` : ""
-      }`
-    : detalhe.pacienteAvulso
-    ? `${detalhe.pacienteAvulso} (Paciente avulso / sem cadastro no HVU)`
-    : "Sem paciente vinculado";
-  writeLine(`Paciente: ${pacienteTexto}`);
-
-  // Datas e prazos relevantes
-  const prazos = [];
-  if (detalhe.dataProcedimento) {
-    prazos.push(`Procedimento: ${formatDateTimeBr(detalhe.dataProcedimento)}`);
-  }
-  if (detalhe.prazoMontagem) {
-    prazos.push(`Prazo de montagem: ${formatDateTimeBr(detalhe.prazoMontagem)}`);
-  }
-  if (detalhe.dataLimiteRetirada) {
-    prazos.push(`Limite de retirada: ${formatDateTimeBr(detalhe.dataLimiteRetirada)}`);
-  }
-  if (detalhe.dataLimiteDevolucaoKit) {
-    prazos.push(`Limite de devolução: ${formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}`);
-  }
-  if (detalhe.prazoRegularizacaoContingencia) {
-    prazos.push(
-      `Prazo regularização contingência: ${formatDateTimeBr(detalhe.prazoRegularizacaoContingencia)}${
-        detalhe.contingenciaRegularizadaEm
-          ? ` (Regularizada em ${formatDateTimeBr(detalhe.contingenciaRegularizadaEm)})`
-          : ""
-      }`
+  if (detalhe.dataLimiteRetirada || detalhe.confirmadoRecebimentoEm) {
+    y = drawTwoColumnPair(
+      doc,
+      y,
+      "Limite de retirada",
+      detalhe.dataLimiteRetirada ? formatDateTimeBr(detalhe.dataLimiteRetirada) : "—",
+      "Recebimento confirmado",
+      detalhe.confirmadoRecebimentoEm ? formatDateTimeBr(detalhe.confirmadoRecebimentoEm) : "—",
+      titulo,
+      detalhe.numeroProtocolo
     );
   }
-  if (detalhe.entregueEm) {
-    prazos.push(`Entrega registrada: ${formatDateTimeBr(detalhe.entregueEm)}`);
-  }
-  if (detalhe.confirmadoRecebimentoEm) {
-    prazos.push(`Recebimento confirmado: ${formatDateTimeBr(detalhe.confirmadoRecebimentoEm)}`);
-  }
-  prazos.forEach((p) => writeLine(p));
 
-  // Justificativas e observações
+  // Paciente
+  const pac = buildPacienteDetalhes(detalhe);
+  y = drawFullLine(doc, y + 1, `Paciente: ${pac.resumo}`, titulo, detalhe.numeroProtocolo, 0, true);
+  if (pac.complemento) {
+    y = drawFullLine(doc, y, pac.complemento, titulo, detalhe.numeroProtocolo, 2);
+  }
+  if (pac.alergias) {
+    y = drawFullLine(doc, y, `Alergias: ${pac.alergias}`, titulo, detalhe.numeroProtocolo, 2, true);
+  }
+  if (pac.observacoes) {
+    y = drawFullLine(doc, y, `Obs. do paciente: ${pac.observacoes}`, titulo, detalhe.numeroProtocolo, 2);
+  }
+
+  // 2. Justificativas e Observações
   const notas = [];
-  if (detalhe.contingencia && (detalhe.motivoContingencia || detalhe.justificativaContingencia)) {
+  if (detalhe.contingencia) {
+    const situacaoCont = detalhe.contingenciaRegularizada
+      ? `Comprovada pela farmácia em ${formatDateTimeBr(detalhe.contingenciaRegularizadaEm)}${
+          detalhe.observacaoRegularizacao ? ` (${detalhe.observacaoRegularizacao})` : ""
+        }`
+      : "Aguardando comprovação da farmácia";
     notas.push(
-      `Contingência: ${detalhe.motivoContingencia || "—"}${
-        detalhe.justificativaContingencia ? ` — ${detalhe.justificativaContingencia}` : ""
-      }`
+      `Contingência (${detalhe.motivoContingencia || "—"}): ${detalhe.justificativaContingencia || "—"}`
     );
+    notas.push(`Situação da contingência: ${situacaoCont}`);
   }
   if (detalhe.justificativaUrgenciaKit) {
     notas.push(`Urgência de kit: ${detalhe.justificativaUrgenciaKit}`);
@@ -143,7 +342,7 @@ export function gerarSolicitacaoCompletaPdf(detalhe) {
     notas.push(`Fora do expediente: ${detalhe.justificativaForaExpediente}`);
   }
   if (detalhe.justificativaReservaPessoal) {
-    notas.push(`Justificativa de consumo acima da média: ${detalhe.justificativaReservaPessoal}`);
+    notas.push(`Justificativa técnica de volume: ${detalhe.justificativaReservaPessoal}`);
   }
   if (detalhe.observacoesMedico) {
     notas.push(`Observações do solicitante: ${detalhe.observacoesMedico}`);
@@ -151,288 +350,150 @@ export function gerarSolicitacaoCompletaPdf(detalhe) {
   if (detalhe.observacoesFarmaceutico) {
     notas.push(`Observações da farmácia: ${detalhe.observacoesFarmaceutico}`);
   }
-  if (notas.length > 0) {
-    y += 2;
-    writeSection("2. Justificativas e Observações");
-    notas.forEach((n) => writeLine(n));
+  if (detalhe.motivoCancelamento) {
+    notas.push(`Motivo do cancelamento: ${detalhe.motivoCancelamento}`);
   }
 
-  // Itens da solicitação
-  y += 2;
-  writeSection("Itens Solicitados e Dispensação");
+  if (notas.length > 0) {
+    y = drawSectionTitle(doc, y, "2. Justificativas e Observações", titulo, detalhe.numeroProtocolo);
+    notas.forEach((n) => {
+      y = drawFullLine(doc, y, n, titulo, detalhe.numeroProtocolo);
+    });
+  }
+
+  // 3. Itens e Dispensação
+  y = drawSectionTitle(
+    doc,
+    y,
+    "Itens Solicitados e Lotes Dispensados",
+    titulo,
+    detalhe.numeroProtocolo
+  );
   const itens = detalhe.itens || [];
   if (itens.length === 0) {
-    writeLine("Nenhum item registrado.");
+    y = drawFullLine(doc, y, "Nenhum item registrado.", titulo, detalhe.numeroProtocolo);
   } else {
-    itens.forEach((item, idx) => {
+    const colsItens = [
+      { label: "Produto / Código", width: 66 },
+      { label: "Solic.", width: 18 },
+      { label: "Disp.", width: 18 },
+      { label: "Lotes / Validade / Receituário", width: 80 },
+    ];
+    const rowsItens = itens.map((item) => {
       const tags = [];
       if (item.controleEspecial) tags.push("Controlado");
-      if (item.exigeReceituario) tags.push("Exige receituário");
-      const tagStr = tags.length > 0 ? ` [${tags.join(" · ")}]` : "";
-      writeLine(
-        `${idx + 1}. ${item.produtoCodigo} — ${item.produtoNome}${tagStr}`
-      );
-      writeLine(
-        `Solicitado: ${item.quantidadeSolicitada} ${item.unidadeMedida || ""}  |  Dispensado: ${
-          item.quantidadeDispensada ?? 0
-        }  |  Devolvido: ${item.quantidadeDevolvida ?? 0}  |  Descartado: ${
-          item.quantidadeDescartada ?? 0
-        }`,
-        18
-      );
-      if (item.observacao) {
-        writeLine(`Obs. do item: ${item.observacao}`, 18);
-      }
+      if (item.exigeReceituario) tags.push("Receituário");
+      const prodCol = `${item.produtoCodigo} — ${item.produtoNome}${
+        tags.length ? ` [${tags.join(", ")}]` : ""
+      }${item.observacao ? `\nObs.: ${item.observacao}` : ""}`;
+
       const disps = (item.dispensacoes || []).filter((d) => !d.estornada);
-      disps.forEach((d) => {
-        writeLine(
-          `Dispensação: Lote ${d.numeroLote} | Val. ${formatDateBr(d.dataValidade)} | Qtd ${
-            d.quantidadeDispensada
-          }${d.numeroReceituario ? ` | Receituário: ${d.numeroReceituario}` : ""} | Em ${formatDateTimeBr(
-            d.dataDispensacao
-          )}`,
-          20
-        );
-      });
-      const reservas = (item.reservas || []).filter((r) => r.ativa);
-      reservas.forEach((r) => {
-        writeLine(
-          `Reserva ativa: Lote ${r.numeroLote} | Val. ${formatDateBr(r.dataValidade)} | Qtd ${
-            r.quantidadeReservada
-          }`,
-          20
-        );
-      });
-      y += 1.5;
+      const lotesCol =
+        disps.length > 0
+          ? disps
+              .map(
+                (d) =>
+                  `Lote ${d.numeroLote} (Val. ${formatDateBr(d.dataValidade)}) — Qtd: ${
+                    d.quantidadeDispensada
+                  }${d.numeroReceituario ? ` · Rec.: ${d.numeroReceituario}` : ""}`
+              )
+              .join("\n")
+          : "Sem baixa de lote registrada";
+
+      return [
+        prodCol,
+        `${item.quantidadeSolicitada} ${item.unidadeMedida || ""}`.trim(),
+        `${item.quantidadeDispensada ?? 0} ${item.unidadeMedida || ""}`.trim(),
+        lotesCol,
+      ];
     });
+    y = drawWrappedTable(doc, y, colsItens, rowsItens, titulo, detalhe.numeroProtocolo);
   }
 
   // Conferência de devolução (quando existir)
   const conferencias = detalhe.conferenciasDevolucao || [];
   if (conferencias.length > 0) {
-    y += 2;
-    writeSection("Conferência de Devolução");
-    conferencias.forEach((conf) => {
+    y = drawSectionTitle(doc, y, "Conferência de Devolução", titulo, detalhe.numeroProtocolo);
+    const colsConf = [
+      { label: "Produto / Lote", width: 64 },
+      { label: "Destinação", width: 48 },
+      { label: "Qtd.", width: 16 },
+      { label: "Detalhes / Prazo", width: 54 },
+    ];
+    const rowsConf = conferencias.map((conf) => {
       const destLabel = DESTINACAO_ITEM_META[conf.destinacao]?.label || conf.destinacao;
-      writeLine(
-        `• ${conf.produtoCodigo} — ${conf.produtoNome} | Lote ${conf.numeroLote} | Qtd: ${
-          conf.quantidade
-        } | Destinação: ${destLabel}${
-          conf.numeroReceituario ? ` | Receituário: ${conf.numeroReceituario}` : ""
-        }${conf.justificativa ? ` | Justificativa: ${conf.justificativa}` : ""}`
-      );
+      const detalhes = [
+        conf.numeroReceituario ? `Rec.: ${conf.numeroReceituario}` : null,
+        conf.justificativa ? `Just.: ${conf.justificativa}` : null,
+        conf.reintegradoAoEstoque ? "Reintegrado ao estoque" : null,
+        conf.regularizadoNoPrazo ? "No prazo" : "Fora do prazo",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return [
+        `${conf.produtoCodigo} — ${conf.produtoNome}\nLote ${conf.numeroLote} (Val. ${formatDateBr(conf.dataValidade)})`,
+        destLabel,
+        String(conf.quantidade),
+        detalhes,
+      ];
     });
+    y = drawWrappedTable(doc, y, colsConf, rowsConf, titulo, detalhe.numeroProtocolo);
   }
 
-  // Histórico / Linha do tempo
+  // Histórico (somente quando incluirHistorico = true)
   const historico = detalhe.historico || [];
-  if (historico.length > 0) {
-    y += 2;
-    writeSection("Histórico de Movimentações da Solicitação");
-    historico.forEach((h) => {
-      const novoLabel = STATUS_SOLICITACAO_META[h.statusNovo]?.label || h.statusNovo;
-      writeLine(
-        `• ${formatDateTimeBr(h.dataHora)} — ${novoLabel}${
-          h.usuarioNome ? ` (${h.usuarioNome})` : ""
-        }${h.descricao ? `: ${h.descricao}` : ""}`
-      );
-    });
+  if (incluirHistorico && historico.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      "Histórico de Movimentações da Solicitação",
+      titulo,
+      detalhe.numeroProtocolo
+    );
+    const colsHist = [
+      { label: "Data / Hora", width: 32 },
+      { label: "Status", width: 38 },
+      { label: "Responsável", width: 38 },
+      { label: "Descrição do Evento", width: 74 },
+    ];
+    const rowsHist = historico.map((h) => [
+      formatDateTimeBr(h.dataHora),
+      STATUS_SOLICITACAO_META[h.statusNovo]?.label || h.statusNovo || "—",
+      h.usuarioNome || "—",
+      h.descricao || "—",
+    ]);
+    y = drawWrappedTable(doc, y, colsHist, rowsHist, titulo, detalhe.numeroProtocolo);
   }
 
-  // Assinaturas e rodapé de emissão
-  y = ensureSpace(doc, y + 8, 28, titulo, detalhe.numeroProtocolo);
-  y += 8;
-  doc.line(14, y, 92, y);
-  doc.line(112, y, 194, y);
-  y += 5;
-  doc.setFontSize(9);
-  doc.text(`${detalhe.medicoNome || "Solicitante"} (${detalhe.medicoCrmv || "Registro"})`, 14, y);
-  doc.text(
-    `${detalhe.farmaceuticoNome || "Farmacêutico SFAR"}${
-      detalhe.farmaceuticoCrf ? ` (${detalhe.farmaceuticoCrf})` : ""
-    }`,
-    112,
-    y
-  );
-  y += 8;
-  doc.setFontSize(8);
-  doc.setTextColor(110, 125, 117);
-  doc.text(`Documento emitido eletronicamente pelo GestãoHVU (SFAR) em ${formatAgoraBr()}.`, 14, y);
+  // Assinaturas (com quebra de linha para nunca colidir nomes longos)
+  const leftSigText = `${detalhe.medicoNome || "Solicitante"}${
+    detalhe.medicoCrmv ? ` (${detalhe.medicoCrmv})` : ""
+  }`;
+  const rightSigText = `${detalhe.farmaceuticoNome || "Farmacêutico SFAR"}${
+    detalhe.farmaceuticoCrf ? ` (${detalhe.farmaceuticoCrf})` : ""
+  }`;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  const leftSigLines = doc.splitTextToSize(leftSigText, 80);
+  const rightSigLines = doc.splitTextToSize(rightSigText, 80);
+  const sigHeight = Math.max(leftSigLines.length, rightSigLines.length) * 4.5 + 16;
 
-  doc.save(`solicitacao-${detalhe.numeroProtocolo}.pdf`);
-}
-
-export function gerarEtiquetaKitPdf(detalhe) {
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [105, 148] });
-  addHeader(doc, "ETIQUETA DE IDENTIFICAÇÃO — KIT CIRÚRGICO", detalhe.numeroProtocolo);
-
-  let y = 30;
-  doc.setFontSize(10);
-  doc.text(`Médico Solicitante: ${detalhe.medicoNome || "—"} (${detalhe.medicoCrmv || "—"})`, 10, y);
-  if (detalhe.setor) {
-    doc.text(`Setor: ${detalhe.setor}`, 95, y);
-  }
-  y += 6;
-  doc.text(
-    `Paciente: ${
-      detalhe.animal
-        ? `${detalhe.animal.nome} (Prontuário ${detalhe.animal.codigoProntuario || "—"})`
-        : detalhe.pacienteAvulso || "Não vinculado"
-    }`,
-    10,
-    y
-  );
-  y += 6;
-  doc.text(`Procedimento: ${formatDateTimeBr(detalhe.dataProcedimento)}`, 10, y);
-  y += 6;
-  doc.text(`Devolução prevista até: ${formatDateTimeBr(detalhe.dataLimiteDevolucaoKit)}`, 10, y);
-  y += 6;
-  doc.text(`Farmacêutico: ${detalhe.farmaceuticoNome || "—"} (${detalhe.farmaceuticoCrf || "—"})`, 10, y);
-
-  y += 8;
-  doc.setFontSize(9);
-  doc.text("Itens dispensados / reservados:", 10, y);
-  y += 5;
-
-  (detalhe.itens || []).forEach((item) => {
-    const disps = (item.dispensacoes || []).filter((d) => !d.estornada);
-    const lotesTexto = disps.length > 0
-      ? disps.map((d) => `Lote ${d.numeroLote} (Val. ${formatDateBr(d.dataValidade)}) x${d.quantidadeDispensada}`).join("; ")
-      : `Solicitado: ${item.quantidadeSolicitada} ${item.unidadeMedida}`;
-    const linha = `• ${item.produtoNome} — ${lotesTexto}`;
-    const quebradas = doc.splitTextToSize(linha, 128);
-    if (y + quebradas.length * 4.5 > 98) {
-      doc.addPage();
-      y = 14;
-    }
-    doc.text(quebradas, 10, y);
-    y += quebradas.length * 4.5;
-  });
-
-  doc.save(`etiqueta-kit-${detalhe.numeroProtocolo}.pdf`);
-}
-
-export function gerarTermoRetiradaPdf(detalhe) {
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  addHeader(doc, "TERMO ELETRÔNICO DE RETIRADA DE MATERIAIS / KIT", detalhe.numeroProtocolo);
-
-  let y = 32;
-  doc.setFontSize(10);
-  doc.text(`Protocolo: ${detalhe.numeroProtocolo}`, 14, y);
-  doc.text(`Status: ${STATUS_SOLICITACAO_META[detalhe.status]?.label || detalhe.status}`, 110, y);
-  y += 6;
-  doc.text(`Médico Solicitante: ${detalhe.medicoNome || "—"} (${detalhe.medicoCrmv || "—"})`, 14, y);
-  if (detalhe.setor) {
-    doc.text(`Setor: ${detalhe.setor}`, 110, y);
-  }
-  y += 6;
-  doc.text(`Farmacêutico Responsável: ${detalhe.farmaceuticoNome || "—"} (${detalhe.farmaceuticoCrf || "—"})`, 14, y);
-  y += 6;
-  doc.text(
-    `Paciente: ${
-      detalhe.animal
-        ? `${detalhe.animal.nome} (Prontuário ${detalhe.animal.codigoProntuario || "—"})`
-        : detalhe.pacienteAvulso || "Não vinculado"
-    }`,
-    14,
-    y
-  );
-  y += 6;
-  if (detalhe.dataProcedimento) {
-    doc.text(`Data/Hora do Procedimento: ${formatDateTimeBr(detalhe.dataProcedimento)}`, 14, y);
-    y += 6;
-  }
-  doc.text(`Entrega registrada em: ${formatDateTimeBr(detalhe.entregueEm)}`, 14, y);
-  doc.text(`Recebimento confirmado em: ${formatDateTimeBr(detalhe.confirmadoRecebimentoEm)}`, 110, y);
+  y = ensureSpace(doc, y + 6, sigHeight, titulo, detalhe.numeroProtocolo);
   y += 10;
+  doc.setDrawColor(107, 114, 128);
+  doc.line(MARGIN_X, y, MARGIN_X + 82, y);
+  doc.line(MARGIN_X + 100, y, PAGE_WIDTH - MARGIN_X, y);
+  y += 4.5;
+  doc.setTextColor(31, 41, 55);
+  doc.text(leftSigLines, MARGIN_X, y);
+  doc.text(rightSigLines, MARGIN_X + 100, y);
 
-  doc.setFontSize(11);
-  doc.text("Materiais Dispensados", 14, y);
-  y += 6;
-  doc.setFontSize(9);
+  addPageNumbers(doc, formatAgoraBr());
 
-  (detalhe.itens || []).forEach((item) => {
-    const disps = (item.dispensacoes || []).filter((d) => !d.estornada);
-    const resumo = disps.length > 0
-      ? disps.map((d) => `Lote ${d.numeroLote} | Val. ${formatDateBr(d.dataValidade)} | Qtd ${d.quantidadeDispensada}${d.numeroReceituario ? ` | Rec. ${d.numeroReceituario}` : ""}`).join(" ; ")
-      : `Solicitado ${item.quantidadeSolicitada} | Dispensado ${item.quantidadeDispensada}`;
-    const linhas = doc.splitTextToSize(`${item.produtoCodigo} — ${item.produtoNome}: ${resumo}`, 182);
-    if (y + linhas.length * 5 > 270) {
-      doc.addPage();
-      y = 20;
-    }
-    doc.text(linhas, 14, y);
-    y += linhas.length * 5 + 1.5;
-  });
-
-  y += 8;
-  const termo = doc.splitTextToSize(
-    "Declaro ter recebido os materiais e/ou kit cirúrgico descritos acima em conformidade para uso clínico-hospitalar, comprometendo-me com a devida conferência e devolução das sobras, embalagens e receituários de itens controlados dentro do prazo operacional estabelecido pela SFAR.",
-    182
-  );
-  doc.text(termo, 14, y);
-  y += termo.length * 5 + 14;
-
-  doc.line(14, y, 92, y);
-  doc.line(112, y, 194, y);
-  y += 5;
-  doc.text(`${detalhe.medicoNome || "Médico Solicitante"} (${detalhe.medicoCrmv || "CRMV"})`, 14, y);
-  doc.text(`${detalhe.farmaceuticoNome || "Farmacêutico SFAR"} (${detalhe.farmaceuticoCrf || "CRF"})`, 112, y);
-
-  doc.save(`termo-retirada-${detalhe.numeroProtocolo}.pdf`);
+  const sufixoArquivo = incluirHistorico ? "com-historico" : "sem-historico";
+  doc.save(`solicitacao-${detalhe.numeroProtocolo}-${sufixoArquivo}.pdf`);
 }
 
-export function gerarTermoDevolucaoConferenciaPdf(detalhe) {
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  addHeader(doc, "TERMO ELETRÔNICO DE DEVOLUÇÃO E CONFERÊNCIA", detalhe.numeroProtocolo);
-
-  let y = 32;
-  doc.setFontSize(10);
-  doc.text(`Protocolo: ${detalhe.numeroProtocolo}`, 14, y);
-  doc.text(`Devolução informada em: ${formatDateTimeBr(detalhe.dataDevolucaoMedico)}`, 105, y);
-  y += 6;
-  doc.text(`Médico Solicitante: ${detalhe.medicoNome || "—"} (${detalhe.medicoCrmv || "—"})`, 14, y);
-  if (detalhe.setor) {
-    doc.text(`Setor: ${detalhe.setor}`, 110, y);
-  }
-  y += 6;
-  doc.text(`Farmacêutico Conferente: ${detalhe.farmaceuticoNome || "—"} (${detalhe.farmaceuticoCrf || "—"})`, 14, y);
-  y += 6;
-  if (detalhe.motivoDevolucao) {
-    doc.text(`Motivo da devolução: ${detalhe.motivoDevolucao}`, 14, y);
-    y += 6;
-  }
-
-  y += 4;
-  doc.setFontSize(11);
-  doc.text("Resultado da Conferência por Item e Lote", 14, y);
-  y += 6;
-  doc.setFontSize(9);
-
-  const conferencias = detalhe.conferenciasDevolucao || [];
-  if (conferencias.length === 0) {
-    doc.text("Nenhuma conferência registrada até o momento.", 14, y);
-    y += 8;
-  } else {
-    conferencias.forEach((conf) => {
-      const destLabel = DESTINACAO_ITEM_META[conf.destinacao]?.label || conf.destinacao;
-      const linha = `${conf.produtoCodigo} — ${conf.produtoNome} | Lote ${conf.numeroLote} (Val. ${formatDateBr(conf.dataValidade)}) | Qtd: ${conf.quantidade} | Destinação: ${destLabel}${conf.numeroReceituario ? ` | Receituário: ${conf.numeroReceituario}` : ""}${conf.justificativa ? ` | Justificativa: ${conf.justificativa}` : ""} | ${conf.regularizadoNoPrazo ? "No prazo" : "Fora do prazo"}`;
-      const quebradas = doc.splitTextToSize(linha, 182);
-      if (y + quebradas.length * 5 > 270) {
-        doc.addPage();
-        y = 20;
-      }
-      doc.text(quebradas, 14, y);
-      y += quebradas.length * 5 + 2;
-    });
-  }
-
-  y += 14;
-  doc.line(14, y, 92, y);
-  doc.line(112, y, 194, y);
-  y += 5;
-  doc.text(`${detalhe.medicoNome || "Médico Solicitante"} (${detalhe.medicoCrmv || "CRMV"})`, 14, y);
-  doc.text(`${detalhe.farmaceuticoNome || "Farmacêutico Conferente"} (${detalhe.farmaceuticoCrf || "CRF"})`, 112, y);
-
-  doc.save(`termo-devolucao-${detalhe.numeroProtocolo}.pdf`);
+export function gerarSolicitacaoCompletaPdf(detalhe) {
+  return gerarSolicitacaoPdf(detalhe, { incluirHistorico: true });
 }

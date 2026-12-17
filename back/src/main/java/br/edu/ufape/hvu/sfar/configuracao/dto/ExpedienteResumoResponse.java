@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.configuracao.dto;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 public record ExpedienteResumoResponse(
@@ -12,6 +13,12 @@ public record ExpedienteResumoResponse(
         int diasUteisRetirada,
         int horasUteisContingencia,
         int horasAntecedenciaKit,
-        int diasUteisDevolucaoKit
+        int diasUteisDevolucaoKit,
+        boolean emExpedienteAgora,
+        boolean diaUtilHoje,
+        boolean feriadoOuRecessoHoje,
+        String descricaoFeriadoHoje,
+        String motivoForaExpediente,
+        LocalDateTime proximoInicioExpediente
 ) {
 }

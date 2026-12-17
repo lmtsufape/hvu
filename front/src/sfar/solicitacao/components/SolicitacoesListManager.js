@@ -15,13 +15,14 @@ import {
   listarMinhasSolicitacoes,
   listarTodasSolicitacoes,
   listarMedicosSfar,
+  listarSetoresSfar,
   buscarIndicadoresSolicitacoes,
   buscarDetalheSolicitacaoFarmaceutico,
   buscarDetalheSolicitacaoMedico,
 } from "../services/solicitacaoService";
-import { gerarSolicitacaoCompletaPdf } from "../utils/kitDocumentosPdf";
+import { gerarSolicitacaoPdf } from "../utils/kitDocumentosPdf";
 import {
-  SETORES_HVU,
+  mergeSetoresSugestoes,
   STATUS_SOLICITACAO_META,
   CATEGORIA_SOLICITACAO_META,
   formatDateTimeBr,
@@ -44,6 +45,7 @@ function SolicitacoesListManager({ role = "medico" }) {
   const [solicitacoes, setSolicitacoes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [medicos, setMedicos] = useState([]);
+  const [setoresSugestoes, setSetoresSugestoes] = useState(() => mergeSetoresSugestoes([]));
   const [indicadores, setIndicadores] = useState({
     abertas: 0,
     emAnalise: 0,
@@ -65,6 +67,9 @@ function SolicitacoesListManager({ role = "medico" }) {
   const [downloadingPdfId, setDownloadingPdfId] = useState(null);
 
   useEffect(() => {
+    listarSetoresSfar()
+      .then((lista) => setSetoresSugestoes(mergeSetoresSugestoes(lista)))
+      .catch(() => {});
     if (!isFarmaceutico) return;
     Promise.all([
       listarMedicosSfar().catch(() => []),
@@ -118,14 +123,14 @@ function SolicitacoesListManager({ role = "medico" }) {
     );
   };
 
-  const handleBaixarPdfRapido = async (row) => {
+  const handleBaixarPdfRapido = async (row, incluirHistorico = false) => {
     if (downloadingPdfId) return;
     setDownloadingPdfId(row.id);
     try {
       const detalhe = isFarmaceutico
         ? await buscarDetalheSolicitacaoFarmaceutico(row.id)
         : await buscarDetalheSolicitacaoMedico(row.id);
-      gerarSolicitacaoCompletaPdf(detalhe);
+      gerarSolicitacaoPdf(detalhe, { incluirHistorico });
     } catch (error) {
       toast.error(
         extractApiErrorMessage(error, "Não foi possível gerar o PDF da solicitação.")
@@ -248,12 +253,22 @@ function SolicitacoesListManager({ role = "medico" }) {
           <button
             type="button"
             className={ui.iconBtn}
-            title="Baixar PDF completo da solicitação"
-            aria-label={`Baixar PDF da solicitação ${row.numeroProtocolo}`}
+            title="Baixar PDF (Sem Histórico)"
+            aria-label={`Baixar PDF sem histórico da solicitação ${row.numeroProtocolo}`}
             disabled={downloadingPdfId === row.id}
-            onClick={() => handleBaixarPdfRapido(row)}
+            onClick={() => handleBaixarPdfRapido(row, false)}
           >
             <SfarIcon name="filePdf" size={14} />
+          </button>
+          <button
+            type="button"
+            className={ui.iconBtn}
+            title="Baixar PDF (Com Histórico)"
+            aria-label={`Baixar PDF com histórico da solicitação ${row.numeroProtocolo}`}
+            disabled={downloadingPdfId === row.id}
+            onClick={() => handleBaixarPdfRapido(row, true)}
+          >
+            <SfarIcon name="clockRotateLeft" size={14} />
           </button>
           <SfarButton
             size="sm"
@@ -399,19 +414,21 @@ function SolicitacoesListManager({ role = "medico" }) {
           ))}
         </select>
 
-        <select
+        <input
+          type="text"
+          list="sfar-lista-setores-filtro"
           className={ui.selectInput}
+          style={{ minWidth: 180 }}
           aria-label="Filtrar por setor"
+          placeholder="Filtrar por setor..."
           value={setor}
           onChange={(e) => setSetor(e.target.value)}
-        >
-          <option value="">Todos os setores</option>
-          {SETORES_HVU.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
+        />
+        <datalist id="sfar-lista-setores-filtro">
+          {setoresSugestoes.map((s) => (
+            <option key={s} value={s} />
           ))}
-        </select>
+        </datalist>
 
         {isFarmaceutico && (
           <select

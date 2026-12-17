@@ -13,8 +13,6 @@ import {
   buscarDetalheSolicitacaoFarmaceutico,
   iniciarAnaliseSolicitacao,
   autorizarUrgenciaKit,
-  reservarKitSolicitacao,
-  liberarReservaKitSolicitacao,
   dispensarItensSolicitacao,
   prorrogarRetiradaSolicitacao,
   prorrogarDevolucaoKitSolicitacao,
@@ -35,12 +33,8 @@ import {
   validateMotivoObrigatorio,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
-import {
-  gerarSolicitacaoCompletaPdf,
-  gerarEtiquetaKitPdf,
-  gerarTermoRetiradaPdf,
-  gerarTermoDevolucaoConferenciaPdf,
-} from "../utils/kitDocumentosPdf";
+import { gerarSolicitacaoPdf } from "../utils/kitDocumentosPdf";
+import { PacienteDetalheCard } from "./PacienteSolicitacaoSection";
 
 function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
   const router = useRouter();
@@ -78,10 +72,12 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
       setDetalhe(data);
       setObsFarmaceutico(data.observacoesFarmaceutico || "");
 
-      if (
+      const precisaCarregarLotes =
         isFarmaceutico &&
-        ["ABERTA", "EM_ANALISE", "ATENDIDA_PARCIALMENTE"].includes(data.status)
-      ) {
+        ((!data.contingencia && data.status === "EM_ANALISE") ||
+          (data.contingencia && !data.contingenciaRegularizada));
+
+      if (precisaCarregarLotes) {
         const itens = data.itens || [];
         const produtoIdsUnicos = Array.from(new Set(itens.map((i) => i.produtoId)));
         const lotesEntries = await Promise.all(
@@ -128,7 +124,8 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
         observacoesFarmaceutico: obsFarmaceutico.trim() || null,
       });
       setDetalhe(atualizada);
-      toast.success("Solicitação colocada em análise.");
+      toast.success("Análise iniciada. Agora você pode selecionar os lotes e disponibilizar para retirada.");
+      await carregar();
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível iniciar a análise."));
     } finally {
@@ -193,7 +190,11 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
       });
       setDetalhe(atualizada);
       setEntregaModal({ open: false, observacao: "" });
-      toast.success("Entrega registrada com sucesso.");
+      toast.success(
+        atualizada?.status === "AGUARDANDO_DEVOLUCAO_KIT"
+          ? "Entrega confirmada. Kit aguardando devolução pós-procedimento."
+          : "Entrega confirmada. Solicitação concluída."
+      );
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível registrar a entrega."));
     } finally {
@@ -264,50 +265,6 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
     }
   };
 
-  const handleReservarKit = async () => {
-    if (isSubmitting || !detalhe) return;
-    const reservas = [];
-    for (const item of detalhe.itens || []) {
-      const sel = selecoesDispensacao[item.id];
-      if (!sel || !sel.loteId || !sel.quantidade || Number(sel.quantidade) <= 0) continue;
-      reservas.push({
-        itemSolicitacaoId: Number(item.id),
-        loteId: Number(sel.loteId),
-        quantidadeReservada: Number(sel.quantidade),
-      });
-    }
-    if (reservas.length === 0) {
-      toast.warning("Selecione lote e quantidade de ao menos um item para reservar.");
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      const atualizada = await reservarKitSolicitacao(detalhe.id, { reservas });
-      setDetalhe(atualizada);
-      toast.success("Materiais reservados em estoque para o kit cirúrgico.");
-      await carregar();
-    } catch (error) {
-      toast.error(extractApiErrorMessage(error, "Não foi possível reservar os itens do kit."));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleLiberarReservasKit = async () => {
-    if (isSubmitting || !detalhe) return;
-    setIsSubmitting(true);
-    try {
-      const atualizada = await liberarReservaKitSolicitacao(detalhe.id);
-      setDetalhe(atualizada);
-      toast.success("Reservas do kit liberadas e devolvidas ao estoque.");
-      await carregar();
-    } catch (error) {
-      toast.error(extractApiErrorMessage(error, "Não foi possível liberar as reservas."));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleProrrogarDevolucaoKit = async (event) => {
     event.preventDefault();
     if (isSubmitting || !detalhe) return;
@@ -339,22 +296,53 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
     if (isSubmitting || !detalhe) return;
     const erro = validateMotivoObrigatorio(
       regularizarModal.observacao,
-      "Registro de regularização"
+      "Registro de comprovação"
     );
     if (erro) {
       setRegularizarModal((p) => ({ ...p, erro }));
       return;
     }
+
+    const dispensacoes = [];
+    for (const item of detalhe.itens || []) {
+      if (item.quantidadeRestante <= 0) continue;
+      const sel = selecoesDispensacao[item.id];
+      if (!sel || !sel.loteId || !sel.quantidade || Number(sel.quantidade) <= 0) continue;
+      const qtd = Number(sel.quantidade);
+      if (!Number.isInteger(qtd) || qtd <= 0 || qtd > item.quantidadeRestante) {
+        setRegularizarModal((p) => ({
+          ...p,
+          erro: `Quantidade inválida para dar baixa em ${item.produtoNome}.`,
+        }));
+        return;
+      }
+      if (item.exigeReceituario && !String(sel.numeroReceituario || "").trim()) {
+        setRegularizarModal((p) => ({
+          ...p,
+          erro: `Informe o número do receituário para dar baixa em ${item.produtoNome}.`,
+        }));
+        return;
+      }
+      dispensacoes.push({
+        itemSolicitacaoId: Number(item.id),
+        loteId: Number(sel.loteId),
+        quantidadeDispensada: qtd,
+        numeroReceituario: String(sel.numeroReceituario || "").trim() || null,
+      });
+    }
+
     setIsSubmitting(true);
     try {
       const atualizada = await regularizarContingencia(detalhe.id, {
         observacao: regularizarModal.observacao.trim(),
+        dispensacoes: dispensacoes.length > 0 ? dispensacoes : null,
       });
       setDetalhe(atualizada);
       setRegularizarModal({ open: false, observacao: "", erro: "" });
-      toast.success("Contingência regularizada com sucesso.");
+      toast.success("Contingência comprovada pela farmácia com sucesso.");
+      await carregar();
     } catch (error) {
-      toast.error(extractApiErrorMessage(error, "Não foi possível regularizar a contingência."));
+      toast.error(extractApiErrorMessage(error, "Não foi possível comprovar a contingência."));
     } finally {
       setIsSubmitting(false);
     }
@@ -395,8 +383,9 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
   };
 
   const podeDispensarFarmaceutico =
-    isFarmaceutico &&
-    ["ABERTA", "EM_ANALISE", "ATENDIDA_PARCIALMENTE"].includes(detalhe.status);
+    isFarmaceutico && !detalhe.contingencia && detalhe.status === "EM_ANALISE";
+  const aguardandoAnaliseFarmaceutico =
+    isFarmaceutico && !detalhe.contingencia && detalhe.status === "ABERTA";
   const aguardandoRetirada = ["DISPONIVEL_PARA_RETIRADA", "ATENDIDA_PARCIALMENTE"].includes(
     detalhe.status
   );
@@ -433,9 +422,9 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               Voltar
             </SfarButton>
 
-            {isFarmaceutico && detalhe.status === "ABERTA" && (
+            {isFarmaceutico && !detalhe.contingencia && detalhe.status === "ABERTA" && (
               <SfarButton
-                variant="secondary"
+                variant="primary"
                 icon="search"
                 disabled={isSubmitting}
                 onClick={handleIniciarAnalise}
@@ -455,7 +444,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               </SfarButton>
             )}
 
-            {isFarmaceutico && aguardandoRetirada && !detalhe.entregueEm && (
+            {isFarmaceutico && !detalhe.contingencia && aguardandoRetirada && !detalhe.entregueEm && (
               <SfarButton
                 variant="primary"
                 icon="check"
@@ -467,6 +456,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             )}
 
             {!isFarmaceutico &&
+              !detalhe.contingencia &&
               !detalhe.confirmadoRecebimentoEm &&
               (aguardandoRetirada ||
                 (Boolean(detalhe.entregueEm) &&
@@ -483,7 +473,11 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               </SfarButton>
             )}
 
-            {isFarmaceutico && detalhe.categoria === "KIT_CIRURGICO" && detalhe.urgenciaKit && !detalhe.urgenciaKitAutorizada && (
+            {isFarmaceutico &&
+              detalhe.status === "EM_ANALISE" &&
+              detalhe.categoria === "KIT_CIRURGICO" &&
+              detalhe.urgenciaKit &&
+              !detalhe.urgenciaKitAutorizada && (
               <SfarButton
                 variant="secondary"
                 icon="bolt"
@@ -494,14 +488,17 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               </SfarButton>
             )}
 
-            {detalhe.contingencia && !detalhe.contingenciaRegularizada && !["CANCELADA", "VENCIDA_NAO_RETIRADA"].includes(detalhe.status) && (
+            {isFarmaceutico &&
+              detalhe.contingencia &&
+              !detalhe.contingenciaRegularizada &&
+              !["CANCELADA", "VENCIDA_NAO_RETIRADA"].includes(detalhe.status) && (
               <SfarButton
                 variant="primary"
                 icon="check"
                 disabled={isSubmitting}
                 onClick={() => setRegularizarModal({ open: true, observacao: "", erro: "" })}
               >
-                Regularizar Contingência
+                Comprovar Contingência
               </SfarButton>
             )}
 
@@ -527,7 +524,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
               </SfarButton>
             )}
 
-            {!isFarmaceutico && detalhe.entregueEm && ["AGUARDANDO_DEVOLUCAO_KIT", "CONCLUIDA"].includes(detalhe.status) && (
+            {!isFarmaceutico && !detalhe.contingencia && detalhe.entregueEm && ["AGUARDANDO_DEVOLUCAO_KIT", "CONCLUIDA"].includes(detalhe.status) && (
               <SfarButton
                 variant="primary"
                 icon="rotateLeft"
@@ -541,40 +538,18 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             <SfarButton
               variant="secondary"
               icon="filePdf"
-              onClick={() => gerarSolicitacaoCompletaPdf(detalhe)}
+              onClick={() => gerarSolicitacaoPdf(detalhe, { incluirHistorico: false })}
             >
-              Baixar PDF
+              PDF (Sem Histórico)
             </SfarButton>
 
-            {detalhe.categoria === "KIT_CIRURGICO" && (
-              <SfarButton
-                variant="secondary"
-                icon="print"
-                onClick={() => gerarEtiquetaKitPdf(detalhe)}
-              >
-                Etiqueta do Kit
-              </SfarButton>
-            )}
-
-            {detalhe.entregueEm && (
-              <SfarButton
-                variant="secondary"
-                icon="filePdf"
-                onClick={() => gerarTermoRetiradaPdf(detalhe)}
-              >
-                Termo de Retirada
-              </SfarButton>
-            )}
-
-            {(detalhe.conferenciasDevolucao || []).length > 0 && (
-              <SfarButton
-                variant="secondary"
-                icon="filePdf"
-                onClick={() => gerarTermoDevolucaoConferenciaPdf(detalhe)}
-              >
-                Termo de Devolução
-              </SfarButton>
-            )}
+            <SfarButton
+              variant="secondary"
+              icon="clockRotateLeft"
+              onClick={() => gerarSolicitacaoPdf(detalhe, { incluirHistorico: true })}
+            >
+              PDF (Com Histórico)
+            </SfarButton>
 
             {(podeCancelarMedico || podeCancelarFarmaceutico) && (
               <SfarButton
@@ -604,8 +579,8 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             icon="warning"
           >
             {detalhe.contingenciaRegularizada
-              ? "Contingência Regularizada"
-              : "Contingência — Aguardando Regularização (48h úteis)"}
+              ? "Contingência Comprovada pela Farmácia"
+              : "Contingência — Aguardando Comprovação da Farmácia"}
           </StatusBadge>
         )}
         {detalhe.urgenciaKit && (
@@ -659,29 +634,22 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             </div>
           </div>
 
-          <div>
-            <div className={ui.formLabel}>Paciente Vinculado</div>
+          {detalhe.dataHoraOcorrencia && (
             <div>
-              {detalhe.animal ? (
-                <>
-                  <strong>{detalhe.animal.nome}</strong>
-                  {detalhe.animal.codigoProntuario
-                    ? ` · Prontuário ${detalhe.animal.codigoProntuario}`
-                    : ""}
-                  {detalhe.animal.especieNome ? ` · ${detalhe.animal.especieNome}` : ""}
-                  {detalhe.animal.racaNome ? ` (${detalhe.animal.racaNome})` : ""}
-                </>
-              ) : detalhe.pacienteAvulso ? (
-                <>
-                  <strong>{detalhe.pacienteAvulso}</strong>
-                  <span style={{ marginLeft: 8, fontSize: 12, color: "var(--sfar-text-muted)" }}>
-                    (sem cadastro no HVU)
-                  </span>
-                </>
-              ) : (
-                "Não vinculado a paciente específico (uso do setor)"
-              )}
+              <div className={ui.formLabel}>Data/Hora da Ocorrência (Contingência)</div>
+              <div>{formatDateTimeBr(detalhe.dataHoraOcorrencia)}</div>
             </div>
+          )}
+
+          <div className={ui.formGroupFull}>
+            <div className={ui.formLabel} style={{ marginBottom: 6 }}>
+              Dados do Paciente
+            </div>
+            <PacienteDetalheCard
+              animal={detalhe.animal}
+              pacienteAvulso={detalhe.pacienteAvulso}
+              pacienteAvulsoDados={detalhe.pacienteAvulsoDados}
+            />
           </div>
 
           <div>
@@ -800,6 +768,41 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
         <h2 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 700 }}>
           Itens da Solicitação
         </h2>
+
+        {aguardandoAnaliseFarmaceutico && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              padding: "12px 16px",
+              borderRadius: "var(--sfar-radius-sm)",
+              background: "#FFFBEB",
+              border: "1px solid #FDE68A",
+              color: "#92400E",
+              marginBottom: 16,
+              fontSize: 13.5,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <SfarIcon name="circleInfo" size={16} />
+              <span>
+                Clique em <strong>Iniciar Análise</strong> antes de selecionar os lotes e disponibilizar para retirada.
+              </span>
+            </div>
+            <SfarButton
+              size="sm"
+              variant="primary"
+              icon="search"
+              disabled={isSubmitting}
+              onClick={handleIniciarAnalise}
+            >
+              Iniciar Análise Agora
+            </SfarButton>
+          </div>
+        )}
 
         <div className={ui.tableScroll}>
           <table className={ui.table}>
@@ -953,36 +956,6 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
-              <SfarButton
-              variant="secondary"
-              icon="filePdf"
-              onClick={() => gerarSolicitacaoCompletaPdf(detalhe)}
-            >
-              Baixar PDF
-            </SfarButton>
-
-            {detalhe.categoria === "KIT_CIRURGICO" && (
-                <>
-                  {(detalhe.itens || []).some((i) => i.quantidadeReservadaAtiva > 0) && (
-                    <SfarButton
-                      variant="secondary"
-                      icon="rotateLeft"
-                      disabled={isSubmitting}
-                      onClick={handleLiberarReservasKit}
-                    >
-                      Liberar Reservas do Kit
-                    </SfarButton>
-                  )}
-                  <SfarButton
-                    variant="secondary"
-                    icon="lock"
-                    disabled={isSubmitting}
-                    onClick={handleReservarKit}
-                  >
-                    Reservar Itens no Estoque
-                  </SfarButton>
-                </>
-              )}
               <SfarButton
                 variant="primary"
                 icon="boxOpen"
@@ -1302,14 +1275,14 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
         </div>
       )}
 
-      {/* Modal Regularizar Contingência */}
-      {regularizarModal.open && (
+      {/* Modal Comprovar Contingência (Farmacêutico) */}
+      {regularizarModal.open && isFarmaceutico && (
         <div className={ui.modalBackdrop} role="dialog" aria-modal="true">
-          <div className={ui.modalDialog}>
+          <div className={ui.modalDialog} style={{ maxWidth: 680 }}>
             <div className={ui.modalHeader}>
               <div className={ui.modalTitleWrap}>
                 <SfarIcon name="check" size={18} />
-                <h2 className={ui.modalTitle}>Regularizar Solicitação em Contingência</h2>
+                <h2 className={ui.modalTitle}>Comprovar Contingência (Farmácia)</h2>
               </div>
               <button
                 type="button"
@@ -1323,9 +1296,90 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             </div>
             <form onSubmit={handleRegularizarContingencia}>
               <div className={ui.modalBody}>
+                <p style={{ marginTop: 0, fontSize: 13.5, color: "var(--sfar-text-secondary)" }}>
+                  Confirme a veracidade do atendimento retroativo e, se necessário, selecione os lotes
+                  utilizados para dar baixa imediata no estoque.
+                </p>
+
+                {(detalhe.itens || []).some((i) => i.quantidadeRestante > 0) && (
+                  <div style={{ marginBottom: 16 }}>
+                    <div className={ui.formLabel} style={{ marginBottom: 8 }}>
+                      Baixa Retroativa de Lotes (opcional)
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      {(detalhe.itens || [])
+                        .filter((i) => i.quantidadeRestante > 0)
+                        .map((item) => {
+                          const lotesProd = lotesPorProduto[item.produtoId] || [];
+                          const sel = selecoesDispensacao[item.id] || {
+                            loteId: "",
+                            quantidade: String(item.quantidadeRestante),
+                            numeroReceituario: "",
+                          };
+                          return (
+                            <div
+                              key={item.id}
+                              style={{
+                                padding: 10,
+                                borderRadius: 8,
+                                border: "1px solid var(--sfar-border)",
+                                background: "var(--sfar-bg-subtle)",
+                              }}
+                            >
+                              <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>
+                                {item.produtoNome} ({item.quantidadeRestante} {item.unidadeMedida})
+                              </div>
+                              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                <select
+                                  className={ui.formControl}
+                                  style={{ flex: 2, minWidth: 180 }}
+                                  value={sel.loteId}
+                                  onChange={(e) => updateSelecao(item.id, "loteId", e.target.value)}
+                                  disabled={isSubmitting}
+                                >
+                                  <option value="">Não dar baixa de lote agora</option>
+                                  {lotesProd.map((l) => (
+                                    <option key={l.loteId} value={l.loteId}>
+                                      Lote {l.numeroLote} · Val. {formatDateBr(l.dataValidade)} · Disp.:{" "}
+                                      {l.quantidadeAtual}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={item.quantidadeRestante}
+                                  className={ui.formControl}
+                                  style={{ width: 90 }}
+                                  value={sel.quantidade}
+                                  onChange={(e) => updateSelecao(item.id, "quantidade", e.target.value)}
+                                  disabled={isSubmitting || !sel.loteId}
+                                  placeholder="Qtd."
+                                />
+                                {item.exigeReceituario && (
+                                  <input
+                                    type="text"
+                                    className={ui.formControl}
+                                    style={{ flex: 1, minWidth: 140 }}
+                                    value={sel.numeroReceituario}
+                                    onChange={(e) =>
+                                      updateSelecao(item.id, "numeroReceituario", e.target.value)
+                                    }
+                                    disabled={isSubmitting || !sel.loteId}
+                                    placeholder="Nº Receituário *"
+                                  />
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+
                 <div className={ui.formGroup}>
                   <label className={ui.formLabel} htmlFor="reg-obs">
-                    Registro / Justificativa de Regularização <span className={ui.requiredMark}>*</span>
+                    Registro / Observação de Comprovação <span className={ui.requiredMark}>*</span>
                   </label>
                   <textarea
                     id="reg-obs"
@@ -1335,7 +1389,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                     onChange={(e) =>
                       setRegularizarModal((p) => ({ ...p, observacao: e.target.value, erro: "" }))
                     }
-                    placeholder="Informe número de prontuário, prescrição formalizada ou justificativa técnica..."
+                    placeholder="Ex.: Conferido com o livro físico / prescrição apresentada e baixa confirmada..."
                     disabled={isSubmitting}
                   />
                   {regularizarModal.erro && (
@@ -1352,7 +1406,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                   Voltar
                 </SfarButton>
                 <SfarButton type="submit" variant="primary" icon="check" disabled={isSubmitting}>
-                  {isSubmitting ? "Regularizando..." : "Confirmar Regularização"}
+                  {isSubmitting ? "Comprovando..." : "Confirmar Comprovação"}
                 </SfarButton>
               </div>
             </form>

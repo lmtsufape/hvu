@@ -117,12 +117,15 @@ class ConfiguracaoSfarIntegrationTest {
         assertThat(expedientePolicy.obterParametros().diasUteisRetirada()).isEqualTo(5);
         assertThat(expedientePolicy.obterParametros().diasAlertaVencimento()).isEqualTo(45);
 
-        // Médico pode consultar resumo de expediente atualizado
+        // Médico pode consultar resumo de expediente atualizado (incluindo status ao vivo)
         mockMvc.perform(get("/api/v1/sfar/configuracoes/expediente")
                         .with(jwt().jwt(j -> j.subject("sub-med")).authorities(new SimpleGrantedAuthority("ROLE_MEDICO"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.diasUteisRetirada").value(5))
-                .andExpect(jsonPath("$.horasUteisContingencia").value(72));
+                .andExpect(jsonPath("$.horasUteisContingencia").value(72))
+                .andExpect(jsonPath("$.emExpedienteAgora").isBoolean())
+                .andExpect(jsonPath("$.diaUtilHoje").isBoolean())
+                .andExpect(jsonPath("$.feriadoOuRecessoHoje").isBoolean());
 
         // Restaurar padrões
         mockMvc.perform(post("/api/v1/sfar/configuracoes/restaurar-padroes").with(jwtFarma))
@@ -164,10 +167,27 @@ class ConfiguracaoSfarIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(14));
 
-        // Remoção restaura dia útil
+        // Edição de feriado para período de recesso (ex.: 24/06 a 26/06) via PUT
+        CriarFeriadoSfarRequest editReq = new CriarFeriadoSfarRequest(
+                LocalDate.of(2026, 6, 24),
+                LocalDate.of(2026, 6, 26),
+                "Recesso Junino UFAPE",
+                true);
+        mockMvc.perform(put("/api/v1/sfar/configuracoes/feriados/{id}", feriadoId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(editReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataFim").value("2026-06-26"))
+                .andExpect(jsonPath("$.descricao").value("Recesso Junino UFAPE"));
+        assertThat(expedientePolicy.isFeriado(LocalDate.of(2026, 6, 25))).isTrue();
+        assertThat(expedientePolicy.isFeriado(LocalDate.of(2026, 6, 26))).isTrue();
+        assertThat(expedientePolicy.isFeriado(LocalDate.of(2027, 6, 25))).isTrue();
+
+        // Remoção restaura dias úteis do período
         mockMvc.perform(delete("/api/v1/sfar/configuracoes/feriados/{id}", feriadoId))
                 .andExpect(status().isNoContent());
         assertThat(expedientePolicy.isFeriado(LocalDate.of(2026, 6, 24))).isFalse();
+        assertThat(expedientePolicy.isFeriado(LocalDate.of(2026, 6, 25))).isFalse();
 
         // Execução manual de rotinas sob demanda
         mockMvc.perform(post("/api/v1/sfar/configuracoes/executar-rotinas"))

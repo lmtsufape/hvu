@@ -75,6 +75,14 @@ public class ConfiguracaoSfarController {
     }
 
     @PreAuthorize("hasRole('FARMACEUTICO')")
+    @PutMapping("/feriados/{id}")
+    public FeriadoSfarResponse atualizarFeriado(
+            @PathVariable Long id,
+            @Valid @RequestBody CriarFeriadoSfarRequest request) {
+        return configuracaoService.atualizarFeriado(id, request, obterIdSessao());
+    }
+
+    @PreAuthorize("hasRole('FARMACEUTICO')")
     @DeleteMapping("/feriados/{id}")
     public ResponseEntity<Void> removerFeriado(@PathVariable Long id) {
         configuracaoService.removerFeriado(id);

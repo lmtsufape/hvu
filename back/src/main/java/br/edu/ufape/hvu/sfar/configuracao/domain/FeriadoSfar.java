@@ -28,8 +28,11 @@ public class FeriadoSfar {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "data", nullable = false, unique = true)
+    @Column(name = "data", nullable = false)
     private LocalDate data;
+
+    @Column(name = "data_fim", nullable = false)
+    private LocalDate dataFim;
 
     @Column(name = "descricao", nullable = false, length = 160)
     private String descricao;
@@ -45,29 +48,58 @@ public class FeriadoSfar {
     private Farmaceutico criadoPor;
 
     public static FeriadoSfar criar(LocalDate data, String descricao, boolean recorrenteAnual, Farmaceutico autor) {
-        if (data == null) {
-            throw new SfarDomainException("A data do feriado é obrigatória.");
-        }
-        if (descricao == null || descricao.isBlank()) {
-            throw new SfarDomainException("A descrição do feriado é obrigatória.");
-        }
+        return criar(data, data, descricao, recorrenteAnual, autor);
+    }
+
+    public static FeriadoSfar criar(
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            String descricao,
+            boolean recorrenteAnual,
+            Farmaceutico autor) {
         FeriadoSfar feriado = new FeriadoSfar();
-        feriado.setData(data);
-        feriado.setDescricao(descricao.trim());
-        feriado.setRecorrenteAnual(recorrenteAnual);
+        feriado.atualizar(dataInicio, dataFim, descricao, recorrenteAnual);
         feriado.setCriadoEm(LocalDateTime.now());
         feriado.setCriadoPor(autor);
         return feriado;
+    }
+
+    public void atualizar(LocalDate dataInicio, LocalDate dataFimInformada, String descricao, boolean recorrenteAnual) {
+        if (dataInicio == null) {
+            throw new SfarDomainException("A data inicial do feriado/recesso é obrigatória.");
+        }
+        LocalDate fimEfetivo = dataFimInformada != null ? dataFimInformada : dataInicio;
+        if (fimEfetivo.isBefore(dataInicio)) {
+            throw new SfarDomainException("A data final não pode ser anterior à data inicial.");
+        }
+        if (descricao == null || descricao.isBlank()) {
+            throw new SfarDomainException("A descrição do feriado/recesso é obrigatória.");
+        }
+        if (recorrenteAnual && !fimEfetivo.equals(dataInicio) && fimEfetivo.getYear() != dataInicio.getYear()) {
+            throw new SfarDomainException("Períodos recorrentes anuais devem iniciar e terminar no mesmo ano.");
+        }
+        this.data = dataInicio;
+        this.dataFim = fimEfetivo;
+        this.descricao = descricao.trim();
+        this.recorrenteAnual = recorrenteAnual;
     }
 
     public boolean correspondeAData(LocalDate alvo) {
         if (alvo == null || this.data == null) {
             return false;
         }
+        LocalDate fim = this.dataFim != null ? this.dataFim : this.data;
         if (this.recorrenteAnual) {
-            return alvo.getMonth() == this.data.getMonth()
-                    && alvo.getDayOfMonth() == this.data.getDayOfMonth();
+            int ano = alvo.getYear();
+            LocalDate iniAno = ajustarParaAno(this.data, ano);
+            LocalDate fimAno = ajustarParaAno(fim, ano);
+            return !alvo.isBefore(iniAno) && !alvo.isAfter(fimAno);
         }
-        return this.data.equals(alvo);
+        return !alvo.isBefore(this.data) && !alvo.isAfter(fim);
+    }
+
+    private LocalDate ajustarParaAno(LocalDate origem, int ano) {
+        int dia = Math.min(origem.getDayOfMonth(), LocalDate.of(ano, origem.getMonth(), 1).lengthOfMonth());
+        return LocalDate.of(ano, origem.getMonth(), dia);
     }
 }

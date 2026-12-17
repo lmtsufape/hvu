@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -74,6 +75,7 @@ import br.edu.ufape.hvu.sfar.solicitacao.dto.ExpedienteStatusResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.IndicadoresSolicitacaoResponse;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.IniciarAnaliseRequest;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ItemSolicitacaoCreateRequest;
+import br.edu.ufape.hvu.sfar.solicitacao.dto.PacienteAvulsoDados;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ProrrogarDevolucaoKitRequest;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.ProrrogarRetiradaRequest;
 import br.edu.ufape.hvu.sfar.solicitacao.dto.RegistrarDevolucaoMedicoRequest;
@@ -111,6 +113,7 @@ public class SolicitacaoService {
     private final PrazoUtilCalculator prazoUtilCalculator;
     private final SolicitacaoMapper mapper;
     private final NotificacaoService notificacaoService;
+    private final ObjectMapper objectMapper;
 
     public ExpedienteStatusResponse obterStatusExpediente() {
         LocalDateTime agora = LocalDateTime.now();
@@ -130,6 +133,11 @@ public class SolicitacaoService {
     @Transactional(readOnly = true)
     public List<MedicoResumoSfar> listarMedicos() {
         return medicoLookupPort.listarTodos();
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> listarSetoresUtilizados() {
+        return solicitacaoRepository.findDistinctSetores();
     }
 
     @Transactional(readOnly = true)
@@ -364,7 +372,7 @@ public class SolicitacaoService {
                 foraExpediente, request.justificativaForaExpediente(),
                 alertaReserva, request.justificativaReservaPessoal(), agora);
         sol.definirSetor(request.setor());
-        sol.definirPacienteAvulso(request.pacienteAvulso());
+        aplicarPacienteAvulso(sol, request.pacienteAvulso(), request.pacienteAvulsoDados());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -395,7 +403,7 @@ public class SolicitacaoService {
                 foraExpediente, request.justificativaForaExpediente(),
                 alertaReserva, request.justificativaReservaPessoal(), agora);
         sol.definirSetor(request.setor());
-        sol.definirPacienteAvulso(request.pacienteAvulso());
+        aplicarPacienteAvulso(sol, request.pacienteAvulso(), request.pacienteAvulsoDados());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -438,13 +446,16 @@ public class SolicitacaoService {
         }
 
         LocalDateTime agora = LocalDateTime.now();
+        if (request.dataHoraOcorrencia() != null && request.dataHoraOcorrencia().isAfter(agora.plusMinutes(5))) {
+            throw new SfarDomainException("A data e hora da ocorrência em contingência não pode estar no futuro.");
+        }
 
         List<Solicitacao> atrasadas = solicitacaoRepository.findContingenciasVencidasPorMedico(medico.getId(), agora);
         if (!atrasadas.isEmpty()) {
             String lista = atrasadas.stream().map(Solicitacao::getNumeroProtocolo).collect(Collectors.joining(", "));
             throw new SfarDomainException(
                     "O benefício de contingência está suspenso para Dr(a). " + medico.getNome()
-                            + " até a regularização das solicitações em atraso: " + lista + ".");
+                            + " até a comprovação das solicitações em atraso: " + lista + ".");
         }
 
         CategoriaSolicitacao categoria = request.categoria();
@@ -462,6 +473,7 @@ public class SolicitacaoService {
         }
         boolean foraExpediente = !expedientePolicy.estaNoExpediente(agora);
         LocalDateTime prazoRegularizacao = prazoUtilCalculator.calcularPrazoRegularizacaoContingencia(agora);
+        LocalDateTime ocorrencia = request.dataHoraOcorrencia() != null ? request.dataHoraOcorrencia() : agora;
 
         String protocolo = gerarProximoProtocolo(agora.getYear());
         Solicitacao sol = Solicitacao.abrirContingencia(
@@ -475,27 +487,62 @@ public class SolicitacaoService {
                 request.observacoesMedico(),
                 foraExpediente,
                 agora,
+                ocorrencia,
                 autorRegistro,
                 farmaceuticoResponsavel);
         sol.definirSetor(request.setor());
-        sol.definirPacienteAvulso(request.pacienteAvulso());
+        aplicarPacienteAvulso(sol, request.pacienteAvulso(), request.pacienteAvulsoDados());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
         if (abertoPorFarmaceutico) {
+            List<ItemSolicitacaoCreateRequest> itensComLote = request.itens().stream()
+                    .filter(i -> i.loteId() != null)
+                    .sorted(Comparator.comparing(ItemSolicitacaoCreateRequest::loteId)
+                            .thenComparing(ItemSolicitacaoCreateRequest::produtoId))
+                    .toList();
+            if (!itensComLote.isEmpty()) {
+                List<ItemSolicitacao> itensSalvos = itemRepository.findAllBySolicitacaoIdWithProduto(salva.getId());
+                Map<Long, ItemSolicitacao> itemPorProduto = itensSalvos.stream()
+                        .collect(Collectors.toMap(i -> i.getProduto().getId(), Function.identity()));
+                for (ItemSolicitacaoCreateRequest itemReq : itensComLote) {
+                    ItemSolicitacao item = itemPorProduto.get(itemReq.produtoId());
+                    if (item == null) {
+                        continue;
+                    }
+                    String obsReceituario = itemReq.numeroReceituario() != null && !itemReq.numeroReceituario().isBlank()
+                            ? "Receituário: " + itemReq.numeroReceituario().trim()
+                            : null;
+                    Lote loteFinal = estoqueService.debitarParaDispensacao(
+                            itemReq.loteId(),
+                            itemReq.quantidadeSolicitada(),
+                            farmaceuticoResponsavel,
+                            "Dispensação retroativa em contingência " + salva.getNumeroProtocolo(),
+                            obsReceituario,
+                            salva.getId());
+                    DispensacaoItem dispensacao = DispensacaoItem.criar(
+                            item,
+                            loteFinal,
+                            farmaceuticoResponsavel,
+                            itemReq.quantidadeSolicitada(),
+                            itemReq.numeroReceituario(),
+                            ocorrencia);
+                    item.registrarDispensacao(dispensacao);
+                    itemRepository.save(item);
+                }
+            }
             notificacaoService.notificarUsuario(
                     medico,
                     "Contingência registrada pela farmácia: " + salva.getNumeroProtocolo(),
-                    "A farmácia registrou a solicitação em contingência " + salva.getNumeroProtocolo()
-                            + " em seu nome (" + request.motivoContingencia().trim()
-                            + "). Realize a regularização em até 48 horas úteis.",
+                    "A farmácia registrou e comprovou o atendimento retroativo em contingência "
+                            + salva.getNumeroProtocolo() + " em seu nome (" + request.motivoContingencia().trim() + ").",
                     TipoReferenciaNotificacao.CONTINGENCIA,
                     salva.getId());
         } else {
             notificacaoService.notificarFarmaceuticos(
-                    "Solicitação em contingência: " + salva.getNumeroProtocolo(),
-                    "Atendimento prioritário em contingência aberto por " + medico.getNome()
-                            + " (" + request.motivoContingencia().trim() + ").",
+                    "Contingência registrada aguardando comprovação: " + salva.getNumeroProtocolo(),
+                    "Dr(a). " + medico.getNome() + " registrou atendimento retroativo em contingência ("
+                            + request.motivoContingencia().trim() + "). Acesse para comprovar e dar baixa nos lotes.",
                     TipoReferenciaNotificacao.CONTINGENCIA,
                     salva.getId(),
                     false);
@@ -509,21 +556,59 @@ public class SolicitacaoService {
             RegularizarContingenciaRequest request,
             String userId,
             boolean visaoFarmaceutico) {
+        if (!visaoFarmaceutico) {
+            throw new ForbiddenOperationException("Somente o farmacêutico pode comprovar uma solicitação em contingência.");
+        }
         Solicitacao sol = solicitacaoRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new IdNotFoundException(id, "Solicitação"));
-        Usuario responsavel;
-        if (visaoFarmaceutico) {
-            responsavel = buscarFarmaceuticoLogado(userId);
-        } else {
-            Medico medico = buscarMedicoLogado(userId);
-            if (sol.getMedico().getId() != medico.getId()) {
-                throw new ForbiddenOperationException("Somente o médico solicitante pode regularizar esta contingência.");
+        Farmaceutico farmaceutico = buscarFarmaceuticoLogado(userId);
+        LocalDateTime agora = LocalDateTime.now();
+
+        if (request.dispensacoes() != null && !request.dispensacoes().isEmpty()) {
+            List<ItemSolicitacao> itens = itemRepository.findAllBySolicitacaoIdWithProduto(sol.getId());
+            Map<Long, ItemSolicitacao> itensPorId = itens.stream()
+                    .collect(Collectors.toMap(ItemSolicitacao::getId, Function.identity()));
+            List<DispensarItemRequest> ordenadas = request.dispensacoes().stream()
+                    .sorted(Comparator.comparing(DispensarItemRequest::loteId)
+                            .thenComparing(DispensarItemRequest::itemSolicitacaoId))
+                    .toList();
+            for (DispensarItemRequest dispReq : ordenadas) {
+                ItemSolicitacao item = itensPorId.get(dispReq.itemSolicitacaoId());
+                if (item == null) {
+                    throw new SfarDomainException(
+                            "Item " + dispReq.itemSolicitacaoId() + " não pertence à solicitação " + sol.getNumeroProtocolo() + ".");
+                }
+                String obsReceituario = dispReq.numeroReceituario() != null && !dispReq.numeroReceituario().isBlank()
+                        ? "Receituário: " + dispReq.numeroReceituario().trim()
+                        : null;
+                Lote loteFinal = estoqueService.debitarParaDispensacao(
+                        dispReq.loteId(),
+                        dispReq.quantidadeDispensada(),
+                        farmaceutico,
+                        "Baixa retroativa na comprovação da contingência " + sol.getNumeroProtocolo(),
+                        obsReceituario,
+                        sol.getId());
+                DispensacaoItem dispensacao = DispensacaoItem.criar(
+                        item,
+                        loteFinal,
+                        farmaceutico,
+                        dispReq.quantidadeDispensada(),
+                        dispReq.numeroReceituario(),
+                        sol.getDataHoraOcorrencia() != null ? sol.getDataHoraOcorrencia() : agora);
+                item.registrarDispensacao(dispensacao);
+                itemRepository.save(item);
             }
-            responsavel = medico;
         }
-        sol.regularizarContingencia(responsavel, request.observacao(), LocalDateTime.now());
+
+        sol.regularizarContingencia(farmaceutico, request.observacao(), agora);
         Solicitacao salva = solicitacaoRepository.save(sol);
-        return montarDetalhe(salva, visaoFarmaceutico);
+        notificacaoService.notificarUsuario(
+                salva.getMedico(),
+                "Contingência comprovada pela farmácia: " + salva.getNumeroProtocolo(),
+                "A farmácia comprovou o registro de contingência " + salva.getNumeroProtocolo() + ".",
+                TipoReferenciaNotificacao.CONTINGENCIA,
+                salva.getId());
+        return montarDetalhe(salva, true);
     }
 
     @Transactional
@@ -571,7 +656,7 @@ public class SolicitacaoService {
                 foraExpediente,
                 agora);
         sol.definirSetor(request.setor());
-        sol.definirPacienteAvulso(request.pacienteAvulso());
+        aplicarPacienteAvulso(sol, request.pacienteAvulso(), request.pacienteAvulsoDados());
         adicionarItens(sol, request.itens(), produtosPorId);
 
         Solicitacao salva = solicitacaoRepository.save(sol);
@@ -711,7 +796,19 @@ public class SolicitacaoService {
         Farmaceutico farmaceutico = buscarFarmaceuticoLogado(farmaceuticoUserId);
         Solicitacao sol = solicitacaoRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new IdNotFoundException(id, "Solicitação"));
-        if (!sol.getStatus().isAnalisavelOuDispensavel() || sol.getEntregueEm() != null) {
+        if (sol.isContingencia()) {
+            throw new SfarDomainException(
+                    "Solicitações em contingência são registradas como concluídas e não passam por disponibilização de retirada.");
+        }
+        if (sol.getStatus() == StatusSolicitacao.ABERTA) {
+            throw new SfarDomainException(
+                    "Clique em Iniciar Análise antes de dispensar e disponibilizar para retirada.");
+        }
+        if (sol.getStatus().isAguardandoRetirada()) {
+            throw new SfarDomainException(
+                    "Esta solicitação já foi disponibilizada para retirada e não permite nova dispensação.");
+        }
+        if (sol.getStatus() != StatusSolicitacao.EM_ANALISE || sol.getEntregueEm() != null) {
             throw new SfarDomainException(
                     "A solicitação não pode ser dispensada no status atual (" + sol.getStatus() + ").");
         }
@@ -1419,6 +1516,27 @@ public class SolicitacaoService {
         }
         return animalLookupPort.buscarEntidadePorId(animalId)
                 .orElseThrow(() -> new IdNotFoundException(animalId, "Animal"));
+    }
+
+    private void aplicarPacienteAvulso(Solicitacao sol, String textoLivre, PacienteAvulsoDados dados) {
+        if (sol.getAnimal() != null) {
+            sol.definirPacienteAvulsoDados(null, null);
+            return;
+        }
+        if (dados != null && !dados.isVazio()) {
+            PacienteAvulsoDados norm = dados.normalizado();
+            try {
+                String json = objectMapper.writeValueAsString(norm);
+                String resumo = (textoLivre != null && !textoLivre.isBlank())
+                        ? textoLivre.trim()
+                        : norm.gerarResumoTexto();
+                sol.definirPacienteAvulsoDados(json, resumo);
+                return;
+            } catch (Exception ex) {
+                log.warn("Falha ao serializar dados estruturados do paciente avulso: {}", ex.getMessage());
+            }
+        }
+        sol.definirPacienteAvulso(textoLivre);
     }
 
     private Map<Long, Produto> validarECarregarProdutos(
