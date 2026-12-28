@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,7 +31,9 @@ public record SolicitacaoDevolvivelResponse(
             long loteId,
             String numeroLote,
             LocalDate dataValidade,
-            int quantidadeDispensada
+            BigDecimal quantidadeDispensada,
+            boolean fracionavel,
+            String unidadeConteudo
     ) {
     }
 }

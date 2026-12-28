@@ -58,13 +58,21 @@ function PacientesBySecretario() {
         setSearchTerm(term);
     };
 
+    const normalizarTexto = (texto) =>
+        (texto || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase();
+
     const filteredPacientes = pacientes.filter(item => {
-        const term = searchTerm.trim().toLowerCase();
+        const term = normalizarTexto(searchTerm.trim());
         if (!term) return true;
         return (
-            (item.animalNome || "").toLowerCase().includes(term) ||
-            (item.racaNome || "").toLowerCase().includes(term) ||
-            (item.especieNome || "").toLowerCase().includes(term)
+            normalizarTexto(item.animalNome).includes(term) ||
+            normalizarTexto(item.racaNome).includes(term) ||
+            normalizarTexto(item.especieNome).includes(term) ||
+            normalizarTexto(item.codigoProntuario).includes(term) ||
+            normalizarTexto(item.tutorNome).includes(term)
         );
     });
 
@@ -75,7 +83,7 @@ function PacientesBySecretario() {
             <div className={styles.navbar}>
                 <SearchBar
                     className={styles.pesquisa}
-                    placeholder={"Buscar paciente, raça ou espécie"}
+                    placeholder={"Buscar por paciente, prontuário, tutor, raça ou espécie"}
                     onSearchChange={handleSearchChange}
                 />
             </div>
@@ -84,10 +92,18 @@ function PacientesBySecretario() {
             ) : (
                 <ul className={styles.lista}>
                     {filteredPacientes.map(item => (
-                        <li key={item.animalId} className={styles.info_box} style={{ flexDirection: "row", alignItems: "center" }}>
+                        <li key={item.animalId} className={styles.info_box}>
                             <div className={styles.info}>
                                 <h6>Paciente</h6>
                                 <p>{item.animalNome || "Não informado"}</p>
+                            </div>
+                            <div className={styles.info}>
+                                <h6>Prontuário</h6>
+                                <p>{item.codigoProntuario || "Sem prontuário"}</p>
+                            </div>
+                            <div className={styles.info}>
+                                <h6>Tutor</h6>
+                                <p>{item.tutorNome || "Não informado"}</p>
                             </div>
                             <div className={styles.info}>
                                 <h6>Espécie</h6>

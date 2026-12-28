@@ -271,8 +271,12 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
     document.documentElement.style.setProperty("--hvu-sidebar-width", width);
 
     return () => {
-      document.body.classList.remove("hvu-has-sidebar");
-      document.documentElement.style.removeProperty("--hvu-sidebar-width");
+      window.requestAnimationFrame(() => {
+        if (!document.querySelector('[data-hvu-sidebar="true"]')) {
+          document.body.classList.remove("hvu-has-sidebar");
+          document.documentElement.style.removeProperty("--hvu-sidebar-width");
+        }
+      });
     };
   }, [collapsed]);
 
@@ -475,6 +479,7 @@ function AppSidebar({ variant = "hvu", forcedRole = null, forcedUsuario = null }
       )}
 
       <aside
+        data-hvu-sidebar="true"
         className={`${styles.sidebar} ${isCompact ? styles.sidebarCollapsed : ""} ${
           mobileOpen ? styles.sidebarMobileOpen : ""
         }`}

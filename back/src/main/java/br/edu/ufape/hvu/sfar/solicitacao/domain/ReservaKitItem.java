@@ -1,9 +1,12 @@
 package br.edu.ufape.hvu.sfar.solicitacao.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.shared.validation.SfarValidationUtils;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -40,8 +43,8 @@ public class ReservaKitItem {
     @JoinColumn(name = "farmaceutico_id", nullable = false)
     private Farmaceutico farmaceutico;
 
-    @Column(name = "quantidade_reservada", nullable = false)
-    private int quantidadeReservada;
+    @Column(name = "quantidade_reservada", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidadeReservada;
 
     @Column(name = "ativa", nullable = false)
     private boolean ativa = true;
@@ -56,11 +59,12 @@ public class ReservaKitItem {
             ItemSolicitacao item,
             Lote lote,
             Farmaceutico farmaceutico,
-            int quantidadeReservada,
+            BigDecimal quantidadeReservada,
             LocalDateTime agora) {
-        if (quantidadeReservada <= 0) {
-            throw new SfarDomainException("A quantidade reservada deve ser maior que zero.");
-        }
+        SfarValidationUtils.validarQuantidadePorTipoProduto(
+                quantidadeReservada,
+                item.getProduto().isFracionavel() || lote.isFracionavel(),
+                item.getProduto().getNome());
         if (lote.getProduto().getId() != item.getProduto().getId()) {
             throw new SfarDomainException(
                     "O lote " + lote.getNumeroLote() + " não pertence ao produto " + item.getProduto().getNome() + ".");
@@ -69,7 +73,7 @@ public class ReservaKitItem {
         reserva.itemSolicitacao = item;
         reserva.lote = lote;
         reserva.farmaceutico = farmaceutico;
-        reserva.quantidadeReservada = quantidadeReservada;
+        reserva.quantidadeReservada = quantidadeReservada.setScale(3, RoundingMode.HALF_UP);
         reserva.ativa = true;
         reserva.dataReserva = agora != null ? agora : LocalDateTime.now();
         return reserva;

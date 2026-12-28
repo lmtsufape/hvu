@@ -17,38 +17,51 @@
     background-color: #c94157;
 }
 
+.modalOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    background-color: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
 .modal {
-    position: absolute;
-    z-index: 1000;
-    margin-top: 5px;
-    margin-left: -500px;
-    width: 620px;
-    height: 181px;
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    min-height: 181px;
+    padding: 24px;
+    box-sizing: border-box;
     border-radius: 20px;
     border: 2px solid #ECECEC;
     box-shadow: 4px 5px 15px 0px #00000014;
     background-color: #FFFFFF;
     display: flex;
     flex-direction: column;
-    gap: 40px;
+    gap: 32px;
     justify-content: center;
     align-items: center;
 }
 
 .box1 {
-    width: 580px;
-    height:45px;
+    width: 100%;
+    min-height: 45px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
 }
 
 .box2 {
-    width: 580px;
+    width: 100%;
     display: flex;
-    justify-content: right;
+    justify-content: flex-end;
     align-items: center;
-    gap: 32px;
+    gap: 16px;
 }
 
 .box1 div {
@@ -113,17 +126,16 @@
 
 @media (max-width: 700px) {
     .modal {
-        width: 70vw;
-        margin-left: 1em;
-        transform: translate(-70%, -110%);
+        max-width: calc(100vw - 32px);
+        padding: 20px;
     }
 
     .box1 {
-        width: 90%; 
+        width: 100%;
     }
 
-    .box2{
-        width: 90%; 
+    .box2 {
+        width: 100%;
     }
 }
 

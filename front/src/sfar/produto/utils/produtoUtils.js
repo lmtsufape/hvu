@@ -17,6 +17,8 @@ const UNIDADES_PADRAO_PRODUTO = [
   "PCT",
 ];
 
+const UNIDADES_CONTEUDO_PADRAO = ["mL", "mg", "g", "UI", "gotas"];
+
 function mergeOpcoesTexto(padroes = [], existentes = []) {
   const mapa = new Map();
   [...padroes, ...existentes].forEach((valor) => {
@@ -44,12 +46,30 @@ function parseValorUnitario(valor) {
   return Number(normalized);
 }
 
+function parseDecimalOpcional(valor) {
+  if (valor === null || valor === undefined || String(valor).trim() === "") {
+    return null;
+  }
+  const parsed = parseValorUnitario(valor);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
 function parseInteiroOpcional(valor) {
   if (valor === null || valor === undefined || String(valor).trim() === "") {
     return null;
   }
   const parsed = Number(valor);
   return Number.isInteger(parsed) ? parsed : NaN;
+}
+
+function formatQuantidadeSfar(valor) {
+  const num = Number(valor);
+  if (!Number.isFinite(num)) return "0";
+  if (Number.isInteger(num)) return String(num);
+  return num.toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  });
 }
 
 function validateProdutoForm(produto) {
@@ -107,6 +127,20 @@ function validateProdutoForm(produto) {
     errors.estoqueMaximo = "Estoque máximo não pode ser menor que o estoque mínimo";
   }
 
+  if (Boolean(produto?.fracionavel)) {
+    const conteudo = parseDecimalOpcional(produto?.conteudoPorUnidade);
+    if (conteudo === null || Number.isNaN(conteudo) || conteudo <= 0) {
+      errors.conteudoPorUnidade =
+        "Informe o volume/conteúdo por frasco/unidade maior que zero (ex.: 10)";
+    }
+    const unidadeCont = String(produto?.unidadeConteudo || "").trim();
+    if (!unidadeCont) {
+      errors.unidadeConteudo = "Informe a unidade de conteúdo (ex.: mL, mg, g)";
+    } else if (unidadeCont.length > 30) {
+      errors.unidadeConteudo = "Unidade de conteúdo deve ter no máximo 30 caracteres";
+    }
+  }
+
   if (produto?.descricao && String(produto.descricao).trim().length > 1000) {
     errors.descricao = "Descrição deve ter no máximo 1000 caracteres";
   }
@@ -129,6 +163,13 @@ function buildProdutoPayload(produto) {
       : produto.estoqueMinimo
   );
   const estoqueMaximo = parseInteiroOpcional(produto?.estoqueMaximo);
+  const fracionavel = Boolean(produto?.fracionavel);
+  const conteudoPorUnidade = fracionavel
+    ? parseDecimalOpcional(produto?.conteudoPorUnidade)
+    : null;
+  const unidadeConteudo = fracionavel
+    ? String(produto?.unidadeConteudo || "").trim() || null
+    : null;
 
   return {
     codigo: String(produto.codigo).trim(),
@@ -143,6 +184,9 @@ function buildProdutoPayload(produto) {
     estoqueMinimo: estoqueMinimo ?? 0,
     estoqueMaximo,
     ativo: produto.ativo === undefined ? true : Boolean(produto.ativo),
+    fracionavel,
+    conteudoPorUnidade,
+    unidadeConteudo,
   };
 }
 
@@ -175,9 +219,12 @@ function extractApiErrorMessage(error, fallbackMessage = "") {
 module.exports = {
   CATEGORIAS_PADRAO_PRODUTO,
   UNIDADES_PADRAO_PRODUTO,
+  UNIDADES_CONTEUDO_PADRAO,
   mergeOpcoesTexto,
   parseValorUnitario,
+  parseDecimalOpcional,
   parseInteiroOpcional,
+  formatQuantidadeSfar,
   validateProdutoForm,
   buildProdutoPayload,
   formatCurrencyBRL,

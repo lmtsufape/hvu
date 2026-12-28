@@ -87,7 +87,7 @@ function HubMedicoContent({ usuario }) {
       icon: "warning",
       tone: "warning",
       href: "/sfar/medico/contingencia",
-      suspenso: Boolean(restricoes?.suspensoContingencia),
+      suspenso: false,
     },
   ];
 

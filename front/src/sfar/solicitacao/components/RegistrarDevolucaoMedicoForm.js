@@ -19,6 +19,8 @@ import {
   TIPOS_DEVOLUCAO,
   formatDateBr,
   formatDateTimeBr,
+  formatQtdSolicitacao,
+  parseQtdSolicitacao,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
 import dashStyles from "../../shared/components/SfarDashboard.module.css";
@@ -90,10 +92,16 @@ function RegistrarDevolucaoMedicoForm({ initialSolicitacaoId = null }) {
     const itensPayload = [];
     for (const item of selecionada.itensDispensados || []) {
       const key = `${item.itemSolicitacaoId}_${item.loteId}`;
-      const qtd = Number(quantidades[key] || 0);
-      if (qtd < 0 || qtd > item.quantidadeDispensada) {
+      const rawVal = quantidades[key];
+      const qtd = rawVal === undefined || rawVal === "" ? 0 : parseQtdSolicitacao(rawVal);
+      if (
+        !Number.isFinite(qtd) ||
+        qtd < 0 ||
+        qtd > Number(item.quantidadeDispensada) + 0.0001 ||
+        (!item.fracionavel && !Number.isInteger(qtd))
+      ) {
         toast.warning(
-          `Quantidade de devolução inválida para ${item.produtoNome} (máximo ${item.quantidadeDispensada}).`
+          `Quantidade de devolução inválida para ${item.produtoNome} (máximo ${formatQtdSolicitacao(item.quantidadeDispensada)} ${item.unidadeMedida || ""}).`
         );
         return;
       }
@@ -310,22 +318,30 @@ function RegistrarDevolucaoMedicoForm({ initialSolicitacaoId = null }) {
                             </div>
                           </td>
                           <td>
-                            <strong>{item.quantidadeDispensada}</strong>
+                            <strong>
+                              {formatQtdSolicitacao(item.quantidadeDispensada)} {item.unidadeMedida}
+                            </strong>
                           </td>
                           <td>
-                            <input
-                              type="number"
-                              min={0}
-                              max={item.quantidadeDispensada}
-                              className={ui.formControl}
-                              value={quantidades[key] ?? 0}
-                              onChange={(e) =>
-                                setQuantidades((prev) => ({
-                                  ...prev,
-                                  [key]: Number(e.target.value),
-                                }))
-                              }
-                            />
+                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                              <input
+                                type="number"
+                                min={0}
+                                max={item.quantidadeDispensada}
+                                step={item.fracionavel ? "any" : "1"}
+                                className={ui.formControl}
+                                value={quantidades[key] ?? "0"}
+                                onChange={(e) =>
+                                  setQuantidades((prev) => ({
+                                    ...prev,
+                                    [key]: e.target.value,
+                                  }))
+                                }
+                              />
+                              <span style={{ fontSize: 12, color: "#6B7280", whiteSpace: "nowrap" }}>
+                                {item.unidadeMedida}
+                              </span>
+                            </div>
                           </td>
                           <td>
                             <input

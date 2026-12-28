@@ -1,5 +1,7 @@
 package br.edu.ufape.hvu.sfar.estoque.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.model.Usuario;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
@@ -47,14 +49,17 @@ public class MovimentacaoEstoque {
     @Column(name = "tipo_movimentacao", nullable = false, length = 40)
     private TipoMovimentacao tipoMovimentacao;
 
-    @Column(name = "quantidade", nullable = false)
-    private int quantidade;
+    @Column(name = "quantidade", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidade;
 
-    @Column(name = "saldo_anterior", nullable = false)
-    private int saldoAnterior;
+    @Column(name = "saldo_anterior", nullable = false, precision = 12, scale = 3)
+    private BigDecimal saldoAnterior;
 
-    @Column(name = "saldo_posterior", nullable = false)
-    private int saldoPosterior;
+    @Column(name = "saldo_posterior", nullable = false, precision = 12, scale = 3)
+    private BigDecimal saldoPosterior;
+
+    @Column(name = "unidade_movimentada", length = 30)
+    private String unidadeMovimentada;
 
     @Column(name = "motivo", nullable = false, length = 255)
     private String motivo;
@@ -76,7 +81,26 @@ public class MovimentacaoEstoque {
             String observacao,
             Long referenciaId,
             LocalDateTime dataHora) {
-        if (quantidade <= 0) {
+        return registrar(
+                lote, usuario, tipoMovimentacao,
+                BigDecimal.valueOf(quantidade),
+                BigDecimal.valueOf(saldoAnterior),
+                BigDecimal.valueOf(saldoPosterior),
+                motivo, observacao, referenciaId, dataHora);
+    }
+
+    public static MovimentacaoEstoque registrar(
+            Lote lote,
+            Usuario usuario,
+            TipoMovimentacao tipoMovimentacao,
+            BigDecimal quantidade,
+            BigDecimal saldoAnterior,
+            BigDecimal saldoPosterior,
+            String motivo,
+            String observacao,
+            Long referenciaId,
+            LocalDateTime dataHora) {
+        if (quantidade == null || quantidade.compareTo(BigDecimal.ZERO) <= 0) {
             throw new SfarDomainException("A quantidade movimentada deve ser maior que zero.");
         }
         if (motivo == null || motivo.isBlank()) {
@@ -87,9 +111,10 @@ public class MovimentacaoEstoque {
         mov.produto = lote.getProduto();
         mov.usuario = usuario;
         mov.tipoMovimentacao = tipoMovimentacao;
-        mov.quantidade = quantidade;
-        mov.saldoAnterior = saldoAnterior;
-        mov.saldoPosterior = saldoPosterior;
+        mov.quantidade = quantidade.setScale(3, RoundingMode.HALF_UP);
+        mov.saldoAnterior = (saldoAnterior != null ? saldoAnterior : BigDecimal.ZERO).setScale(3, RoundingMode.HALF_UP);
+        mov.saldoPosterior = (saldoPosterior != null ? saldoPosterior : BigDecimal.ZERO).setScale(3, RoundingMode.HALF_UP);
+        mov.unidadeMovimentada = lote.getUnidadeConsumo();
         mov.motivo = motivo.trim();
         mov.observacao = (observacao == null || observacao.isBlank()) ? null : observacao.trim();
         mov.referenciaId = referenciaId;

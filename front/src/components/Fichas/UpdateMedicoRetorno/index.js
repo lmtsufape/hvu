@@ -166,69 +166,71 @@ function FichaMedicaRetorno({ animalId: animalIdProp, fichaId: fichaIdProp, modo
   }, []);
 
   useEffect(() => {
-    if (!animalId) return;
+    if (!router.isReady) return;
 
-    const fetchDataForPDF = async () => {
+    const targetAnimalId = animalId || queryAnimalId;
+    const targetFichaId = fichaId || queryFichaId;
+
+    let active = true;
+    setLoading(true);
+
+    const fetchAll = async () => {
       try {
-        const [animalData, tutorData] = await Promise.all([
-          getAnimalById(animalId),
-          getTutorByAnimal(animalId)
-        ]);
-        setAnimal(animalData || {});
-        setTutor(tutorData || {});
+        const tasks = [];
+
+        if (targetAnimalId) {
+          tasks.push(
+            Promise.all([
+              getAnimalById(targetAnimalId),
+              getTutorByAnimal(targetAnimalId),
+            ]).then(([animalData, tutorData]) => {
+              if (!active) return;
+              setAnimal(animalData || {});
+              setTutor(tutorData || {});
+            })
+          );
+        }
+
         if (modo === "criar") {
-          const userData = await getCurrentUsuario();
-          if (userData?.usuario?.id) {
-            const medicoData = await getMedicoById(userData.usuario.id);
-            setMedicoLogado(medicoData);
-          }
+          tasks.push(
+            getCurrentUsuario().then(async (userData) => {
+              if (!active) return;
+              if (userData?.usuario?.id) {
+                const medicoData = await getMedicoById(userData.usuario.id);
+                if (active) setMedicoLogado(medicoData || null);
+              }
+            })
+          );
+        } else if (targetFichaId) {
+          tasks.push(
+            getFichaById(targetFichaId).then((formDataResponse) => {
+              if (!active) return;
+              if (formDataResponse?.conteudo) {
+                setFormData(
+                  typeof formDataResponse.conteudo === 'string'
+                    ? JSON.parse(formDataResponse.conteudo)
+                    : formDataResponse.conteudo
+                );
+              }
+              setData(formDataResponse?.dataHora || "");
+              setMedicoLogado(formDataResponse?.medico || null);
+            })
+          );
         }
+
+        await Promise.all(tasks);
       } catch (error) {
-        console.error('Erro ao buscar dados para o PDF:', error);
-      }
-    };
-    fetchDataForPDF();
-  }, [animalId, modo]);
-
-  useEffect(() => {
-    if (modo === "criar") {
-      setLoading(false);
-      return;
-    }
-
-    if (!fichaId) return;
-
-    const fetchData = async () => {
-      try {
-        const formDataResponse = await getFichaById(fichaId);
-        if (formDataResponse?.conteudo) {
-          setFormData(typeof formDataResponse.conteudo === 'string'
-            ? JSON.parse(formDataResponse.conteudo)
-            : formDataResponse.conteudo);
-        }
-        setData(formDataResponse?.dataHora);
-        setMedicoLogado(formDataResponse?.medico || null);
-      } catch (error) {
-        console.error('Erro ao buscar dados da ficha:', error);
+        console.error('Erro ao carregar dados da ficha de retorno:', error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    fetchData();
-  }, [fichaId, modo]);
 
-  useEffect(() => {
-    const loadUser = async () => {
-      try {
-        await getCurrentUsuario();
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
+    fetchAll();
+    return () => {
+      active = false;
     };
-    loadUser();
-  }, []);
+  }, [router.isReady, animalId, queryAnimalId, fichaId, queryFichaId, modo]);
 
   if (loading) return <p>Carregando…</p>;
   if (!token) return <p>Acesso negado – faça login.</p>;
@@ -433,6 +435,7 @@ function FichaMedicaRetorno({ animalId: animalIdProp, fichaId: fichaIdProp, modo
             handleCheckboxChange={handleCheckboxChange}
             prevStep={prevStep}
             handleSubmit={handleSubmit}
+            medicoLogado={medicoLogado}
           />
         );
       default:

@@ -23,6 +23,7 @@ import {
   formatDateBr,
   formatDateTimeBr,
   formatCurrencyBRL,
+  formatQtd,
   validatePdfFile,
   extractApiErrorMessage,
   SITUACAO_LOTE_META,
@@ -40,6 +41,7 @@ function NotasEntradaManager() {
   const [fornecedorId, setFornecedorId] = useState("");
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+  const [dateResetKey, setDateResetKey] = useState(0);
 
   const [detalhe, setDetalhe] = useState(null);
   const [loadingDetalhe, setLoadingDetalhe] = useState(false);
@@ -57,7 +59,12 @@ function NotasEntradaManager() {
       .catch(() => setFornecedores([]));
   }, []);
 
+  const periodoInvalido = Boolean(dataInicio && dataFim && dataInicio > dataFim);
+
   const carregarNotas = useCallback(async () => {
+    if (dataInicio && dataFim && dataInicio > dataFim) {
+      return;
+    }
     setLoading(true);
     try {
       const data = await listarNotasEntrada({
@@ -357,9 +364,10 @@ function NotasEntradaManager() {
         </select>
 
         <input
+          key={`nf-inicio-${dateResetKey}`}
           type="date"
           className={ui.selectInput}
-          style={{ width: 160 }}
+          style={{ width: 150, minWidth: 140 }}
           value={dataInicio}
           onChange={(e) => setDataInicio(e.target.value)}
           aria-label="Data inicial de entrada"
@@ -367,9 +375,10 @@ function NotasEntradaManager() {
         />
 
         <input
+          key={`nf-fim-${dateResetKey}`}
           type="date"
           className={ui.selectInput}
-          style={{ width: 160 }}
+          style={{ width: 150, minWidth: 140 }}
           value={dataFim}
           onChange={(e) => setDataFim(e.target.value)}
           aria-label="Data final de entrada"
@@ -385,12 +394,19 @@ function NotasEntradaManager() {
               setFornecedorId("");
               setDataInicio("");
               setDataFim("");
+              setDateResetKey((k) => k + 1);
             }}
           >
             Limpar
           </SfarButton>
         )}
       </FilterBar>
+
+      {periodoInvalido && (
+        <p className={ui.formErrorText} style={{ margin: "-8px 0 12px" }}>
+          A data inicial não pode ser posterior à data final. Ajuste o período para filtrar.
+        </p>
+      )}
 
       <DataTable
         columns={columns}
@@ -527,7 +543,16 @@ function NotasEntradaManager() {
                               </td>
                               <td>{formatDateBr(item.dataValidade)}</td>
                               <td>
-                                {item.quantidadeInicial} / <strong>{item.quantidadeAtual}</strong>
+                                <div>
+                                  {item.quantidadeInicial} / <strong>{item.quantidadeAtual}</strong>{" "}
+                                  {item.unidadeMedida}
+                                </div>
+                                {item.fracionavel && item.conteudoPorUnidade && (
+                                  <div style={{ fontSize: 12, color: "var(--sfar-primary)" }}>
+                                    {formatQtd(item.conteudoPorUnidade)} {item.unidadeConteudo || "mL"}/{item.unidadeMedida} ·{" "}
+                                    Saldo: {formatQtd(item.saldoTotalConteudo)} {item.unidadeConteudo || "mL"}
+                                  </div>
+                                )}
                               </td>
                               <td>{formatCurrencyBRL(item.valorUnitarioCompra)}</td>
                               <td>

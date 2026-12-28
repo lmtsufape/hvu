@@ -17,6 +17,7 @@ import {
   STATUS_SOLICITACAO_META,
   formatDateBr,
   formatDateTimeBr,
+  formatQtdSolicitacao,
   validateConferenciaDevolucaoForm,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
@@ -74,13 +75,15 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
               itemSolicitacaoId: item.id,
               produtoCodigo: item.produtoCodigo,
               produtoNome: item.produtoNome,
+              unidadeMedida: item.unidadeMedida,
+              fracionavel: Boolean(item.fracionavel),
               exigeReceituario: Boolean(item.exigeReceituario),
               loteId: loteInfo.loteId,
               numeroLote: loteInfo.numeroLote,
               dataValidade: loteInfo.dataValidade,
               quantidadeDispensada: loteInfo.quantidadeDispensada,
               destinacao: "RETORNO_ESTOQUE",
-              quantidade: qtdDev,
+              quantidade: String(qtdDev),
               numeroReceituario: "",
               justificativa: "",
               observacao: "",
@@ -92,13 +95,15 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
               itemSolicitacaoId: item.id,
               produtoCodigo: item.produtoCodigo,
               produtoNome: item.produtoNome,
+              unidadeMedida: item.unidadeMedida,
+              fracionavel: Boolean(item.fracionavel),
               exigeReceituario: Boolean(item.exigeReceituario),
               loteId: loteInfo.loteId,
               numeroLote: loteInfo.numeroLote,
               dataValidade: loteInfo.dataValidade,
               quantidadeDispensada: loteInfo.quantidadeDispensada,
               destinacao: "BAIXA_USO",
-              quantidade: qtdUso > 0 ? qtdUso : loteInfo.quantidadeDispensada,
+              quantidade: String(qtdUso > 0 ? qtdUso : loteInfo.quantidadeDispensada),
               numeroReceituario: loteInfo.numeroReceituario || "",
               justificativa: "",
               observacao: "",
@@ -290,7 +295,9 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
                           </div>
                         </td>
                         <td>
-                          <strong>{linha.quantidadeDispensada}</strong>
+                          <strong>
+                            {formatQtdSolicitacao(linha.quantidadeDispensada)} {linha.unidadeMedida || ""}
+                          </strong>
                         </td>
                         <td>
                           <select
@@ -306,16 +313,24 @@ function ConferenciaDevolucaoManager({ solicitacaoId }) {
                           </select>
                         </td>
                         <td>
-                          <input
-                            type="number"
-                            min={1}
-                            max={linha.quantidadeDispensada}
-                            className={ui.formControl}
-                            value={linha.quantidade}
-                            onChange={(e) =>
-                              handleAlterarLinha(linha.uid, "quantidade", Number(e.target.value))
-                            }
-                          />
+                          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <input
+                              type="number"
+                              min={linha.fracionavel ? "0.001" : "1"}
+                              max={linha.quantidadeDispensada}
+                              step={linha.fracionavel ? "any" : "1"}
+                              className={ui.formControl}
+                              value={linha.quantidade}
+                              onChange={(e) =>
+                                handleAlterarLinha(linha.uid, "quantidade", e.target.value)
+                              }
+                            />
+                            {linha.unidadeMedida && (
+                              <span style={{ fontSize: 11, color: "#6B7280", whiteSpace: "nowrap" }}>
+                                {linha.unidadeMedida}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td>
                           {precisaRec && (

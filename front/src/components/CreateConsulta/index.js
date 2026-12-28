@@ -316,8 +316,12 @@ function CreateConsulta() {
         setShowErrorAlert(false);
         try {
           const parsedData = JSON.parse(savedData);
+          const { especialidade: savedEspecialidade, ...savedConsulta } = parsedData || {};
           // Atualiza o estado 'consulta' com os dados salvos
-          setConsulta(parsedData);
+          setConsulta((prev) => ({ ...prev, ...savedConsulta }));
+          if (savedEspecialidade !== undefined && savedEspecialidade !== null) {
+            setEspecialidade(String(savedEspecialidade));
+          }
         } catch (error) {
           console.error("Erro ao carregar dados do formulário do localStorage:", error);
           // Se houver erro, limpa o item inválido
@@ -328,13 +332,22 @@ function CreateConsulta() {
   }, []);
 
   useEffect(() => {
-    // Este efeito roda sempre que o estado 'consulta' for atualizado.
-    // A verificação inicial evita salvar o estado padrão vazio na primeira renderização,
-    // embora salvá-lo não seja um grande problema.
-    if (consulta.queixaPrincipal || consulta.pesoAtual || consulta.idadeAtual) {
-      localStorage.setItem('consultaFormData', JSON.stringify(consulta));
+    // Este efeito roda sempre que o estado 'consulta' ou 'especialidade' for atualizado.
+    if (
+      consulta.queixaPrincipal ||
+      consulta.pesoAtual ||
+      consulta.idadeAtual ||
+      consulta.alteracoesClinicasDiversas ||
+      consulta.suspeitasClinicas ||
+      consulta.alimentacao ||
+      especialidade
+    ) {
+      localStorage.setItem(
+        'consultaFormData',
+        JSON.stringify({ ...consulta, especialidade: especialidade || "" })
+      );
     }
-  }, [consulta]);
+  }, [consulta, especialidade]);
 
   useEffect(() => {
     const fetchFichas = async () => {
@@ -466,11 +479,15 @@ function CreateConsulta() {
 
   const handleConsultaChange = (event) => {
     const { name, value } = event.target;
-    if (name === "pesoAtual") {
-      setConsulta({ ...consulta, [name]: sanitizeWeightValue(value) });
-      return;
+    const nextValue = name === "pesoAtual" ? sanitizeWeightValue(value) : value;
+    setConsulta((prev) => ({ ...prev, [name]: nextValue }));
+    if (errors[name]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
     }
-    setConsulta({ ...consulta, [name]: value });
   };
 
   const handleProximaConsultaChange = (event) => {

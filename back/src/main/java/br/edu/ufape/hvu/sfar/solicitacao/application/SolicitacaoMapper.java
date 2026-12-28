@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.application;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +47,7 @@ public class SolicitacaoMapper {
             List<ConferenciaDevolucaoItem> conferencias,
             List<HistoricoSolicitacao> historico,
             boolean visaoFarmaceutico,
-            Map<Long, Integer> saldoDisponivelPorProduto,
+            Map<Long, BigDecimal> saldoDisponivelPorProduto,
             Map<Long, Double> mediaHistoricaPorProduto) {
 
         Map<Long, List<DispensacaoItem>> dispPorItem = dispensacoes.stream()
@@ -64,16 +65,16 @@ public class SolicitacaoMapper {
                             .toList();
 
                     List<ReservaKitItem> itemReservas = reservasPorItem.getOrDefault(item.getId(), Collections.emptyList());
-                    int qtdReservadaAtiva = itemReservas.stream()
+                    BigDecimal qtdReservadaAtiva = itemReservas.stream()
                             .filter(ReservaKitItem::isAtiva)
-                            .mapToInt(ReservaKitItem::getQuantidadeReservada)
-                            .sum();
+                            .map(ReservaKitItem::getQuantidadeReservada)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
                     List<ReservaKitItemResponse> reservasDto = visaoFarmaceutico
                             ? itemReservas.stream().map(this::toReservaResponse).toList()
                             : Collections.emptyList();
 
-                    Integer saldoEstoque = visaoFarmaceutico
-                            ? saldoDisponivelPorProduto.getOrDefault(produtoId, 0)
+                    BigDecimal saldoEstoque = visaoFarmaceutico
+                            ? saldoDisponivelPorProduto.getOrDefault(produtoId, BigDecimal.ZERO)
                             : null;
                     Double mediaHistorica = visaoFarmaceutico
                             ? mediaHistoricaPorProduto.get(produtoId)
@@ -86,7 +87,7 @@ public class SolicitacaoMapper {
                             produtoId,
                             item.getProduto().getCodigo(),
                             item.getProduto().getNome(),
-                            item.getProduto().getUnidadeMedida(),
+                            item.getProduto().getUnidadeConsumo(),
                             item.getProduto().isControleEspecial(),
                             item.getProduto().isExigeReceituario(),
                             item.getQuantidadeSolicitada(),
@@ -100,7 +101,10 @@ public class SolicitacaoMapper {
                             mediaHistorica != null ? Math.round(mediaHistorica * 10.0) / 10.0 : null,
                             acimaMedia,
                             disps,
-                            reservasDto
+                            reservasDto,
+                            item.getProduto().isFracionavel(),
+                            item.getProduto().getConteudoPorUnidade(),
+                            item.getProduto().getUnidadeConteudo()
                     );
                 })
                 .toList();
@@ -116,7 +120,8 @@ public class SolicitacaoMapper {
                         d.getLote().getDataValidade(),
                         d.getQuantidadeInformada(),
                         d.getObservacao(),
-                        d.isConferido()
+                        d.isConferido(),
+                        d.getLote().getUnidadeConsumo()
                 ))
                 .toList();
 
@@ -137,7 +142,8 @@ public class SolicitacaoMapper {
                         c.isRegularizadoNoPrazo(),
                         c.getObservacao(),
                         c.getFarmaceutico().getNome(),
-                        c.getDataRegistro()
+                        c.getDataRegistro(),
+                        c.getLote().getUnidadeConsumo()
                 ))
                 .toList();
 
@@ -169,8 +175,8 @@ public class SolicitacaoMapper {
                 sol.isContingenciaRegularizada(),
                 sol.getContingenciaRegularizadaEm(),
                 sol.getObservacaoRegularizacao(),
-                sol.getDataCriacao(),
                 sol.getDataHoraOcorrencia(),
+                sol.getDataCriacao(),
                 sol.getDataProcedimento(),
                 sol.getPrazoMontagem(),
                 sol.isUrgenciaKit(),
@@ -212,11 +218,16 @@ public class SolicitacaoMapper {
     }
 
     public boolean isAcimaMediaHistorica(int quantidadeSolicitada, Double mediaHistorica) {
-        if (mediaHistorica == null || mediaHistorica <= 0) {
+        return isAcimaMediaHistorica(BigDecimal.valueOf(quantidadeSolicitada), mediaHistorica);
+    }
+
+    public boolean isAcimaMediaHistorica(BigDecimal quantidadeSolicitada, Double mediaHistorica) {
+        if (quantidadeSolicitada == null || mediaHistorica == null || mediaHistorica <= 0) {
             return false;
         }
-        return quantidadeSolicitada > mediaHistorica * FATOR_ALERTA_RESERVA_PESSOAL
-                && (quantidadeSolicitada - mediaHistorica) >= DIFERENCA_MINIMA_ALERTA_RESERVA;
+        double qtd = quantidadeSolicitada.doubleValue();
+        return qtd > mediaHistorica * FATOR_ALERTA_RESERVA_PESSOAL
+                && (qtd - mediaHistorica) >= DIFERENCA_MINIMA_ALERTA_RESERVA;
     }
 
     private DispensacaoItemResponse toDispensacaoResponse(DispensacaoItem disp) {
@@ -229,7 +240,9 @@ public class SolicitacaoMapper {
                 disp.getDataDispensacao(),
                 disp.getNumeroReceituario(),
                 disp.getFarmaceutico().getNome(),
-                disp.isEstornada()
+                disp.isEstornada(),
+                disp.getLote().getConteudoPorUnidade(),
+                disp.getLote().getUnidadeConteudo()
         );
     }
 

@@ -33,11 +33,14 @@ public interface AnimalRepository extends JpaRepository<Animal, Long> {
                 a.id,
                 a.nome,
                 e.nome,
-                r.nome
+                r.nome,
+                a.codigoProntuario,
+                t.nome
             )
             FROM Animal a
             LEFT JOIN a.raca r
             LEFT JOIN r.especie e
+            LEFT JOIN a.tutor t
             WHERE (CAST(:nome AS string) IS NULL OR CAST(:nome AS string) = '' OR LOWER(a.nome) LIKE LOWER(CONCAT('%', CAST(:nome AS string), '%')))
               AND (CAST(:raca AS string) IS NULL OR CAST(:raca AS string) = '' OR LOWER(r.nome) LIKE LOWER(CONCAT('%', CAST(:raca AS string), '%')))
             ORDER BY a.nome ASC
@@ -51,11 +54,14 @@ public interface AnimalRepository extends JpaRepository<Animal, Long> {
                 a.id,
                 a.nome,
                 e.nome,
-                r.nome
+                r.nome,
+                a.codigoProntuario,
+                t.nome
             )
             FROM Animal a
             LEFT JOIN a.raca r
             LEFT JOIN r.especie e
+            LEFT JOIN a.tutor t
             WHERE a.origemAnimal = :origem
               AND (CAST(:nome AS string) IS NULL OR CAST(:nome AS string) = '' OR LOWER(a.nome) LIKE LOWER(CONCAT('%', CAST(:nome AS string), '%')))
               AND (CAST(:raca AS string) IS NULL OR CAST(:raca AS string) = '' OR LOWER(r.nome) LIKE LOWER(CONCAT('%', CAST(:raca AS string), '%')))

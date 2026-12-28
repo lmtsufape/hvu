@@ -50,6 +50,40 @@ export function formatCurrencyBRL(value) {
   });
 }
 
+export function parseNumeroDecimal(value) {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return NaN;
+  }
+  return Number(String(value).trim().replace(",", "."));
+}
+
+export function formatQtd(value) {
+  const num = Number(value ?? 0);
+  if (!Number.isFinite(num)) return "0";
+  if (Number.isInteger(num)) return String(num);
+  return num.toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  });
+}
+
+export function formatSaldoLoteResumo(lote) {
+  if (!lote) return "—";
+  if (lote.fracionavel && Number(lote.conteudoPorUnidade) > 0) {
+    const unCont = lote.unidadeConteudo || "mL";
+    const cap = formatQtd(lote.conteudoPorUnidade);
+    const total = formatQtd(lote.saldoTotalConteudo ?? 0);
+    const aberto = Number(lote.conteudoAbertoAtual ?? 0);
+    const fechados = Number(lote.quantidadeAtual ?? 0);
+    const unEmb = lote.unidadeMedida || "un.";
+    if (aberto > 0) {
+      return `${total} ${unCont} (${fechados} ${unEmb} × ${cap} ${unCont} + ${formatQtd(aberto)} ${unCont} aberto)`;
+    }
+    return `${total} ${unCont} (${fechados} ${unEmb} × ${cap} ${unCont})`;
+  }
+  return `${formatQtd(lote.quantidadeAtual)} ${lote.unidadeMedida || ""}`.trim();
+}
+
 export function validatePdfFile(file) {
   if (!file) return null;
   const name = String(file.name || "").toLowerCase();
@@ -89,8 +123,10 @@ export function validateNotaEntradaForm(form, itens = [], arquivoPdf = null) {
   if (!Array.isArray(itens) || itens.length === 0) {
     errors.itens = "Adicione ao menos um item/lote na nota fiscal.";
   } else {
-    const itemInvalido = itens.find(
-      (item) =>
+    const itemInvalido = itens.find((item) => {
+      const capInformada = String(item.conteudoPorUnidade ?? "").trim() !== "";
+      const capNum = capInformada ? parseNumeroDecimal(item.conteudoPorUnidade) : null;
+      return (
         !item.produtoId ||
         !String(item.numeroLote || "").trim() ||
         !String(item.fabricante || "").trim() ||
@@ -98,11 +134,13 @@ export function validateNotaEntradaForm(form, itens = [], arquivoPdf = null) {
         !Number.isInteger(Number(item.quantidade)) ||
         Number(item.quantidade) <= 0 ||
         item.valorUnitarioCompra === "" ||
-        Number(item.valorUnitarioCompra) < 0
-    );
+        Number(item.valorUnitarioCompra) < 0 ||
+        (capInformada && (!Number.isFinite(capNum) || capNum <= 0))
+      );
+    });
     if (itemInvalido) {
       errors.itens =
-        "Preencha todos os campos obrigatórios dos itens (produto, lote, fabricante, validade, quantidade > 0 e valor unitário).";
+        "Preencha todos os campos obrigatórios dos itens (produto, lote, fabricante, validade, quantidade > 0, valor unitário e conteúdo por frasco válido quando aplicável).";
     }
   }
 
@@ -120,16 +158,26 @@ export function buildNotaEntradaPayload(form, itens = []) {
     processoVinculado: String(form.processoVinculado || "").trim() || null,
     atesteTecnico: String(form.atesteTecnico || "").trim(),
     observacao: String(form.observacao || "").trim() || null,
-    itens: itens.map((item) => ({
-      produtoId: Number(item.produtoId),
-      numeroLote: String(item.numeroLote || "").trim(),
-      fabricante: String(item.fabricante || "").trim(),
-      dataFabricacao: item.dataFabricacao || null,
-      dataValidade: item.dataValidade,
-      quantidade: Number(item.quantidade),
-      valorUnitarioCompra: Number(Number(item.valorUnitarioCompra).toFixed(2)),
-      localizacaoArmazenamento: String(item.localizacaoArmazenamento || "").trim() || null,
-    })),
+    itens: itens.map((item) => {
+      const capRaw = String(item.conteudoPorUnidade ?? "").trim();
+      const cap = capRaw !== "" ? parseNumeroDecimal(capRaw) : null;
+      const unCont = String(item.unidadeConteudo || "").trim() || null;
+      const base = {
+        produtoId: Number(item.produtoId),
+        numeroLote: String(item.numeroLote || "").trim(),
+        fabricante: String(item.fabricante || "").trim(),
+        dataFabricacao: item.dataFabricacao || null,
+        dataValidade: item.dataValidade,
+        quantidade: Number(item.quantidade),
+        valorUnitarioCompra: Number(Number(item.valorUnitarioCompra).toFixed(2)),
+        localizacaoArmazenamento: String(item.localizacaoArmazenamento || "").trim() || null,
+      };
+      if (cap !== null && Number.isFinite(cap) && cap > 0) {
+        base.conteudoPorUnidade = cap;
+        base.unidadeConteudo = unCont || "mL";
+      }
+      return base;
+    }),
   };
 }
 
@@ -150,34 +198,69 @@ export function validateEntradaAvulsaForm(form) {
   if (form.valorUnitarioCompra === "" || !Number.isFinite(valor) || valor < 0) {
     errors.valorUnitarioCompra = "Informe um valor unitário válido.";
   }
+  if (String(form.conteudoPorUnidade ?? "").trim() !== "") {
+    const cap = parseNumeroDecimal(form.conteudoPorUnidade);
+    if (!Number.isFinite(cap) || cap <= 0) {
+      errors.conteudoPorUnidade = "Informe um conteúdo por frasco/unidade maior que zero.";
+    }
+  }
   if (!String(form.motivo || "").trim()) {
     errors.motivo = "Informe o motivo da entrada avulsa.";
   }
   return errors;
 }
 
-export function validateAjusteInventarioForm(form, saldoAtual) {
+export function validateAjusteInventarioForm(form, saldoAtual, lote = null) {
   const errors = {};
   const novoSaldo = Number(form.novoSaldo);
+  const fracionavel = Boolean(lote?.fracionavel);
+
   if (form.novoSaldo === "" || !Number.isInteger(novoSaldo) || novoSaldo < 0) {
     errors.novoSaldo = "Informe um saldo inteiro maior ou igual a zero.";
-  } else if (novoSaldo === Number(saldoAtual)) {
+  }
+
+  if (fracionavel) {
+    const capRaw = String(form.novoConteudoPorUnidade ?? "").trim();
+    const cap = capRaw !== "" ? parseNumeroDecimal(capRaw) : Number(lote.conteudoPorUnidade);
+    if (!Number.isFinite(cap) || cap <= 0) {
+      errors.novoConteudoPorUnidade = "Conteúdo por frasco deve ser maior que zero.";
+    }
+
+    const abertoRaw = String(form.novoConteudoAberto ?? "").trim();
+    const aberto = abertoRaw === "" ? 0 : parseNumeroDecimal(abertoRaw);
+    if (!Number.isFinite(aberto) || aberto < 0) {
+      errors.novoConteudoAberto = "Informe um valor maior ou igual a zero para o frasco aberto.";
+    } else if (Number.isFinite(cap) && cap > 0 && aberto >= cap) {
+      errors.novoConteudoAberto = `O saldo aberto deve ser menor que 1 frasco (${formatQtd(cap)} ${lote.unidadeConteudo || "mL"}).`;
+    }
+
+    const mudouFechados = novoSaldo !== Number(lote.quantidadeAtual);
+    const mudouAberto = Math.abs(aberto - Number(lote.conteudoAbertoAtual ?? 0)) > 0.0001;
+    const mudouCap = Math.abs(cap - Number(lote.conteudoPorUnidade ?? 0)) > 0.0001;
+    if (!errors.novoSaldo && !errors.novoConteudoAberto && !errors.novoConteudoPorUnidade && !mudouFechados && !mudouAberto && !mudouCap) {
+      errors.novoSaldo = "Altere os frascos fechados, o saldo do frasco aberto ou o conteúdo por frasco.";
+    }
+  } else if (!errors.novoSaldo && novoSaldo === Number(saldoAtual)) {
     errors.novoSaldo = "O novo saldo deve ser diferente do saldo atual.";
   }
+
   if (!String(form.justificativa || "").trim()) {
     errors.justificativa = "Informe a justificativa do ajuste.";
   }
   return errors;
 }
 
-export function validateBaixaEspecialForm(form, saldoAtual) {
+export function validateBaixaEspecialForm(form, saldoAtual, fracionavel = false) {
   const errors = {};
   if (!form.tipoBaixa) errors.tipoBaixa = "Selecione o tipo de baixa.";
-  const qtd = Number(form.quantidade);
-  if (!Number.isInteger(qtd) || qtd <= 0) {
+  const qtd = parseNumeroDecimal(form.quantidade);
+  const saldoNum = Number(saldoAtual);
+  if (!Number.isFinite(qtd) || qtd <= 0) {
     errors.quantidade = "Informe uma quantidade maior que zero.";
-  } else if (qtd > Number(saldoAtual)) {
-    errors.quantidade = `Quantidade excede o saldo disponível (${saldoAtual}).`;
+  } else if (!fracionavel && !Number.isInteger(qtd)) {
+    errors.quantidade = "Informe uma quantidade inteira maior que zero.";
+  } else if (qtd > saldoNum + 0.0001) {
+    errors.quantidade = `Quantidade excede o saldo disponível (${formatQtd(saldoNum)}).`;
   }
   if (!String(form.justificativa || "").trim()) {
     errors.justificativa = "Informe a justificativa obrigatória da baixa.";

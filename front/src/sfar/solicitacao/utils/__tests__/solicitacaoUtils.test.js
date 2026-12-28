@@ -16,6 +16,8 @@ import {
   validateMotivoObrigatorio,
   extractApiErrorMessage,
   getDataLocalInput,
+  formatLoteOptionLabel,
+  formatQtdSolicitacao,
 } from "../solicitacaoUtils.js";
 
 test("formatDateBr e formatDateTimeBr formatam datas e horários no padrão brasileiro", () => {
@@ -196,4 +198,36 @@ test("validateConferenciaDevolucaoForm valida receituário em controlado e justi
   assert.equal(resOk.erros.length, 0);
   assert.equal(resOk.itens.length, 1);
   assert.match(getDataLocalInput(0), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("validação de solicitação/dispensação e rótulo de lote suportam itens fracionáveis em mL", () => {
+  // Não fracionável rejeita decimal
+  assert.ok(
+    validateNovaSolicitacaoForm([{ produtoId: 1, quantidadeSolicitada: "2.5", fracionavel: false }]).itens
+  );
+  // Fracionável aceita decimal com vírgula ou ponto
+  assert.deepEqual(
+    validateNovaSolicitacaoForm([{ produtoId: 1, quantidadeSolicitada: "5,5", fracionavel: true }]),
+    {}
+  );
+
+  const dispFrac = validateDispensacaoForm(
+    [{ id: 1, produtoNome: "Dipirona", quantidadeRestante: 5, fracionavel: true, exigeReceituario: false }],
+    { 1: { loteId: 9, quantidade: "2,5", numeroReceituario: "" } }
+  );
+  assert.equal(dispFrac.erros.length, 0);
+  assert.equal(dispFrac.dispensacoes[0].quantidadeDispensada, 2.5);
+
+  const label = formatLoteOptionLabel({
+    numeroLote: "L-10",
+    dataValidade: "2027-06-30",
+    quantidadeAtual: 2,
+    conteudoPorUnidade: 10,
+    unidadeConteudo: "mL",
+    conteudoAbertoAtual: 5,
+    saldoTotalConteudo: 25,
+  });
+  assert.ok(label.includes("25 mL"));
+  assert.ok(label.includes("1 aberto (5 mL) + 2 fechado(s) de 10 mL"));
+  assert.equal(formatQtdSolicitacao(2.5), "2,5");
 });

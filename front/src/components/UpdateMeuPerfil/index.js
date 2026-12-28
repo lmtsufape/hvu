@@ -15,7 +15,10 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import styles from "./index.module.css";
 import { updateUsuario, getUsuarioById } from "../../../services/userService";
-import { definirValorInicialProntuario } from "../../../services/animalService";
+import {
+  definirValorInicialProntuario,
+  getConfiguracaoProntuario,
+} from "../../../services/animalService";
 import Alert from "../Alert";
 import ErrorAlert from "../ErrorAlert";
 
@@ -83,6 +86,9 @@ function UpdateMeuPerfil() {
   const [showProntuarioErrorAlert, setShowProntuarioErrorAlert] = useState(false);
   const [prontuarioErrorMessage, setProntuarioErrorMessage] = useState("");
   const [baseProntuario, setBaseProntuario] = useState("");
+  const [prontuarioConfigurado, setProntuarioConfigurado] = useState(false);
+  const [prontuarioLoading, setProntuarioLoading] = useState(false);
+  const [formValidationNotice, setFormValidationNotice] = useState("");
 
   const [roles, setRoles] = useState([]);
   const [token, setToken] = useState("");
@@ -147,6 +153,13 @@ function UpdateMeuPerfil() {
         if (!active) return;
         const temEndereco = Boolean(usuarioData?.endereco);
         setHasEndereco(temEndereco);
+        const numeroCarregado =
+          temEndereco &&
+          usuarioData.endereco.numero !== null &&
+          usuarioData.endereco.numero !== undefined
+            ? String(usuarioData.endereco.numero)
+            : "";
+
         setUsuario({
           id: usuarioData?.id ?? null,
           nome: usuarioData?.nome || "",
@@ -160,11 +173,24 @@ function UpdateMeuPerfil() {
                 rua: usuarioData.endereco.rua || "",
                 estado: usuarioData.endereco.estado || "",
                 cidade: usuarioData.endereco.cidade || "",
-                numero: usuarioData.endereco.numero || "",
+                numero: numeroCarregado,
                 bairro: usuarioData.endereco.bairro || "",
               }
             : null,
         });
+
+        const legacyErrors = {};
+        if (usuarioData?.cpf && !validarCPF(usuarioData.cpf)) {
+          legacyErrors.cpf =
+            "CPF inválido no cadastro atual. Informe um CPF válido para salvar.";
+        }
+        if (usuarioData?.telefone && !validarTelefone(usuarioData.telefone)) {
+          legacyErrors.telefone =
+            "Telefone inválido no cadastro atual. Informe um telefone válido para salvar.";
+        }
+        if (Object.keys(legacyErrors).length > 0) {
+          setErrors((prev) => ({ ...prev, ...legacyErrors }));
+        }
       } catch (error) {
         if (!active) return;
         setErrorMessage("Não foi possível carregar os dados do usuário.");
@@ -178,6 +204,36 @@ function UpdateMeuPerfil() {
       active = false;
     };
   }, [authChecked, token, id]);
+
+  const isSecretario = normalizedRoles.includes("secretario");
+
+  useEffect(() => {
+    if (!authChecked || !token || !isSecretario) return;
+
+    let active = true;
+    setProntuarioLoading(true);
+    getConfiguracaoProntuario()
+      .then((config) => {
+        if (!active || !config) return;
+        if (config.valorInicialConfigurado === true) {
+          setProntuarioConfigurado(true);
+          const valorExibido = config.valorInicial ?? config.ultimoValor;
+          if (valorExibido !== null && valorExibido !== undefined) {
+            setBaseProntuario(String(valorExibido));
+          }
+        }
+      })
+      .catch(() => {
+        // Mantém formulário habilitado se não for possível consultar a configuração
+      })
+      .finally(() => {
+        if (active) setProntuarioLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authChecked, token, isSecretario]);
 
   if (!authChecked || loading) {
     return (
@@ -226,6 +282,7 @@ function UpdateMeuPerfil() {
   const handleUsuarioChange = (event) => {
     const { name, value } = event.target;
     setUsuario((prev) => ({ ...prev, [name]: value }));
+    setFormValidationNotice("");
 
     if (name === "cpf") {
       const cpfLimpo = value.replace(/[^\d]/g, "");
@@ -264,6 +321,7 @@ function UpdateMeuPerfil() {
       },
     }));
     setErrors((prev) => ({ ...prev, [name]: "" }));
+    setFormValidationNotice("");
   };
 
   const fetchCepData = async (cep) => {
@@ -336,7 +394,7 @@ function UpdateMeuPerfil() {
   };
 
   const handleBaseProntuarioSave = async () => {
-    if (savingProntuario) return;
+    if (savingProntuario || prontuarioConfigurado) return;
     const numero = Number(baseProntuario);
     if (!baseProntuario || !Number.isInteger(numero) || numero < 1) {
       setErrors((prev) => ({
@@ -352,7 +410,10 @@ function UpdateMeuPerfil() {
     setProntuarioErrorMessage("");
 
     try {
-      await definirValorInicialProntuario(numero);
+      const response = await definirValorInicialProntuario(numero);
+      setProntuarioConfigurado(true);
+      const valorSalvo = response?.valorInicial ?? response?.ultimoValor ?? numero;
+      setBaseProntuario(String(valorSalvo));
       setShowProntuarioAlert(true);
       setErrors((prev) => ({ ...prev, baseProntuario: "" }));
     } catch (error) {
@@ -367,6 +428,14 @@ function UpdateMeuPerfil() {
     }
   };
 
+  const parseNumeroEndereco = (valor) => {
+    const trimmed = String(valor ?? "").trim();
+    if (!trimmed) return null;
+    if (/^s\/?n$/i.test(trimmed)) return 0;
+    if (/^\d+$/.test(trimmed)) return parseInt(trimmed, 10);
+    return Number.NaN;
+  };
+
   const validateForm = () => {
     const newErrors = {};
 
@@ -379,12 +448,12 @@ function UpdateMeuPerfil() {
     if (!usuario.cpf) {
       newErrors.cpf = "Campo obrigatório";
     } else if (!validarCPF(usuario.cpf)) {
-      newErrors.cpf = "CPF inválido";
+      newErrors.cpf = "CPF inválido. Informe um CPF válido com 11 dígitos.";
     }
     if (!usuario.telefone) {
       newErrors.telefone = "Campo obrigatório";
     } else if (!validarTelefone(usuario.telefone)) {
-      newErrors.telefone = "Telefone inválido";
+      newErrors.telefone = "Telefone inválido. Informe DDD + número válido.";
     }
 
     if (hasEndereco && usuario.endereco) {
@@ -392,18 +461,59 @@ function UpdateMeuPerfil() {
       if (!String(usuario.endereco.rua || "").trim()) newErrors.rua = "Campo obrigatório";
       if (!String(usuario.endereco.estado || "").trim()) newErrors.estado = "Campo obrigatório";
       if (!String(usuario.endereco.cidade || "").trim()) newErrors.cidade = "Campo obrigatório";
-      if (!String(usuario.endereco.numero || "").trim()) newErrors.numero = "Campo obrigatório";
+      const numeroParsed = parseNumeroEndereco(usuario.endereco.numero);
+      if (numeroParsed === null) {
+        newErrors.numero = "Campo obrigatório (informe um número, 0 ou S/N)";
+      } else if (Number.isNaN(numeroParsed)) {
+        newErrors.numero = "Número inválido (use dígitos, 0 ou S/N)";
+      }
       if (!String(usuario.endereco.bairro || "").trim()) newErrors.bairro = "Campo obrigatório";
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+
+    const errorKeys = Object.keys(newErrors);
+    if (errorKeys.length > 0) {
+      const labels = {
+        nome: "Nome completo",
+        email: "E-mail",
+        cpf: "CPF",
+        telefone: "Telefone",
+        cep: "CEP",
+        rua: "Rua",
+        numero: "Número",
+        bairro: "Bairro",
+        cidade: "Cidade",
+        estado: "Estado (UF)",
+      };
+      const camposComErro = errorKeys.map((k) => labels[k] || k).join(", ");
+      setFormValidationNotice(
+        `Corrija os campos destacados antes de salvar: ${camposComErro}.`
+      );
+      if (typeof document !== "undefined") {
+        const firstId = `perfil-${errorKeys[0]}`;
+        const el = document.getElementById(firstId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.focus?.();
+        }
+      }
+      return false;
+    }
+
+    setFormValidationNotice("");
+    return true;
   };
 
   const handleUsuarioUpdate = async (event) => {
     event?.preventDefault?.();
     if (isSubmitting) return;
     if (!validateForm()) return;
+
+    const numeroNormalizado =
+      hasEndereco && usuario.endereco
+        ? parseNumeroEndereco(usuario.endereco.numero)
+        : null;
 
     const usuarioToUpdate = {
       nome: usuario.nome.trim(),
@@ -418,7 +528,7 @@ function UpdateMeuPerfil() {
               rua: usuario.endereco.rua,
               estado: usuario.endereco.estado,
               cidade: usuario.endereco.cidade,
-              numero: usuario.endereco.numero,
+              numero: numeroNormalizado ?? 0,
               bairro: usuario.endereco.bairro,
             }
           : null,
@@ -472,6 +582,11 @@ function UpdateMeuPerfil() {
       </div>
 
       <form className={styles.formStack} onSubmit={handleUsuarioUpdate} noValidate>
+        {formValidationNotice && (
+          <div role="alert" className={styles.validationBanner}>
+            {formValidationNotice}
+          </div>
+        )}
         <section className={styles.sectionCard}>
           <div className={styles.sectionHeader}>
             <div className={styles.sectionHeaderLeft}>
@@ -674,7 +789,7 @@ function UpdateMeuPerfil() {
           </div>
         </section>
 
-        {normalizedRoles.includes("secretario") && (
+        {isSecretario && (
           <section className={styles.sectionCard}>
             <div className={styles.sectionHeader}>
               <div className={styles.sectionHeaderLeft}>
@@ -683,10 +798,18 @@ function UpdateMeuPerfil() {
                 </span>
                 <h2 className={styles.sectionTitle}>Numeração do Prontuário</h2>
               </div>
+              {prontuarioConfigurado && (
+                <span className={styles.configuredBadge}>
+                  <FontAwesomeIcon icon={faCheck} />
+                  <span>Base já configurada</span>
+                </span>
+              )}
             </div>
             <div className={styles.sectionBody}>
               <p className={styles.helpText}>
-                Defina o número inicial da contagem para novos prontuários gerados pelo HVU.
+                {prontuarioConfigurado
+                  ? "A base inicial da numeração de prontuários já foi definida e não pode ser alterada novamente."
+                  : "Defina o número inicial da contagem para novos prontuários gerados pelo HVU."}
               </p>
               <div className={styles.inlineActionRow}>
                 <div className={`${styles.fieldGroup} ${styles.inlineFieldGrow}`}>
@@ -701,26 +824,29 @@ function UpdateMeuPerfil() {
                     className={`${styles.input} ${
                       errors.baseProntuario ? styles.inputError : ""
                     }`}
-                    placeholder="Ex.: 1000"
+                    placeholder={prontuarioLoading ? "Carregando..." : "Ex.: 1000"}
                     value={baseProntuario}
                     onChange={handleBaseProntuarioChange}
+                    disabled={prontuarioConfigurado || prontuarioLoading}
                   />
                   {errors.baseProntuario && (
                     <span className={styles.errorText}>{errors.baseProntuario}</span>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  className={styles.primaryBtn}
-                  onClick={handleBaseProntuarioSave}
-                  disabled={savingProntuario}
-                >
-                  <FontAwesomeIcon icon={faCheck} />
-                  <span>
-                    {savingProntuario ? "Salvando..." : "Salvar base do prontuário"}
-                  </span>
-                </button>
+                {!prontuarioConfigurado && (
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    onClick={handleBaseProntuarioSave}
+                    disabled={savingProntuario || prontuarioLoading}
+                  >
+                    <FontAwesomeIcon icon={faCheck} />
+                    <span>
+                      {savingProntuario ? "Salvando..." : "Salvar base do prontuário"}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </section>

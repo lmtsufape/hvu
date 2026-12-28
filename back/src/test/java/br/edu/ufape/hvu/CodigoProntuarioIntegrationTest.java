@@ -170,6 +170,13 @@ class CodigoProntuarioIntegrationTest {
         assertEquals("001", buscarAnimal(animal.getId()).getCodigoProntuario());
     }
 
+    @Test
+    void consultarValorInicialProntuario_retornaValorConfigurado() {
+        var resposta = facade.consultarValorInicialProntuario();
+        assertEquals(1, resposta.valorInicial());
+        assertEquals(true, resposta.valorInicialConfigurado());
+    }
+
     private Animal criarAnimal(TipoAnimal tipo) {
         Animal animal = new Animal();
         animal.setNome("Paciente Teste");

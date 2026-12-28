@@ -275,20 +275,22 @@ class SolicitacaoEspecialEDevolucaoIntegrationTest {
         long contId = contJson.get("id").asLong();
         long contItemId = contJson.get("itens").get(0).get("id").asLong();
 
-        // 4. Retroage prazo > 48h -> bloqueia nova contingência e reporta suspensão em /minhas/restricoes
+        // 4. Contingência NUNCA suspende o médico — mesmo com prazo retroagido, médico continua podendo abrir nova contingência
         Solicitacao contEntity = solicitacaoRepository.findById(contId).orElseThrow();
         contEntity.setPrazoRegularizacaoContingencia(LocalDateTime.now().minusHours(2));
         solicitacaoRepository.save(contEntity);
 
         mockMvc.perform(get("/api/v1/sfar/solicitacoes/minhas/restricoes").with(medicoJwt()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.suspensoContingencia").value(true));
+                .andExpect(jsonPath("$.suspensoContingencia").value(false));
 
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/contingencia")
                         .with(medicoJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(contReq)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
+                .andExpect(jsonPath("$.contingenciaRegularizada").value(false));
 
         // 5. Médico não pode comprovar sua própria contingência (403); somente farmacêutico comprova (com baixa de lote)
         mockMvc.perform(post("/api/v1/sfar/solicitacoes/{id}/regularizar-contingencia", contId)

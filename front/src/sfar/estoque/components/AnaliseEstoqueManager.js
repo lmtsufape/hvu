@@ -28,6 +28,8 @@ import {
   formatDateBr,
   formatDateTimeBr,
   formatCurrencyBRL,
+  formatQtd,
+  parseNumeroDecimal,
   validateAjusteInventarioForm,
   validateBaixaEspecialForm,
   extractApiErrorMessage,
@@ -87,6 +89,8 @@ function AnaliseEstoqueManager() {
     open: false,
     lote: null,
     novoSaldo: "",
+    novoConteudoAberto: "",
+    novoConteudoPorUnidade: "",
     justificativa: "",
     observacao: "",
     errors: {},
@@ -230,7 +234,11 @@ function AnaliseEstoqueManager() {
   const handleSubmitAjuste = async (event) => {
     event.preventDefault();
     if (isSubmitting || !ajusteModal.lote) return;
-    const errors = validateAjusteInventarioForm(ajusteModal, ajusteModal.lote.quantidadeAtual);
+    const errors = validateAjusteInventarioForm(
+      ajusteModal,
+      ajusteModal.lote.quantidadeAtual,
+      ajusteModal.lote
+    );
     if (Object.keys(errors).length > 0) {
       setAjusteModal((prev) => ({ ...prev, errors }));
       return;
@@ -238,16 +246,27 @@ function AnaliseEstoqueManager() {
 
     setIsSubmitting(true);
     try {
-      await ajustarInventarioLote(ajusteModal.lote.loteId, {
+      const payload = {
         novoSaldo: Number(ajusteModal.novoSaldo),
         justificativa: ajusteModal.justificativa.trim(),
         observacao: ajusteModal.observacao.trim() || null,
-      });
+      };
+      if (ajusteModal.lote.fracionavel) {
+        const abertoRaw = String(ajusteModal.novoConteudoAberto ?? "").trim();
+        payload.novoConteudoAberto = abertoRaw === "" ? 0 : parseNumeroDecimal(abertoRaw);
+        const capRaw = String(ajusteModal.novoConteudoPorUnidade ?? "").trim();
+        if (capRaw !== "") {
+          payload.novoConteudoPorUnidade = parseNumeroDecimal(capRaw);
+        }
+      }
+      await ajustarInventarioLote(ajusteModal.lote.loteId, payload);
       toast.success("Ajuste de inventário registrado com sucesso.");
       setAjusteModal({
         open: false,
         lote: null,
         novoSaldo: "",
+        novoConteudoAberto: "",
+        novoConteudoPorUnidade: "",
         justificativa: "",
         observacao: "",
         errors: {},
@@ -263,7 +282,14 @@ function AnaliseEstoqueManager() {
   const handleSubmitBaixa = async (event) => {
     event.preventDefault();
     if (isSubmitting || !baixaModal.lote) return;
-    const errors = validateBaixaEspecialForm(baixaModal, baixaModal.lote.quantidadeAtual);
+    const saldoDisp = baixaModal.lote.fracionavel
+      ? baixaModal.lote.saldoTotalConteudo
+      : baixaModal.lote.quantidadeAtual;
+    const errors = validateBaixaEspecialForm(
+      baixaModal,
+      saldoDisp,
+      Boolean(baixaModal.lote.fracionavel)
+    );
     if (Object.keys(errors).length > 0) {
       setBaixaModal((prev) => ({ ...prev, errors }));
       return;
@@ -273,7 +299,7 @@ function AnaliseEstoqueManager() {
     try {
       await registrarBaixaEspecialLote(baixaModal.lote.loteId, {
         tipoBaixa: baixaModal.tipoBaixa,
-        quantidade: Number(baixaModal.quantidade),
+        quantidade: parseNumeroDecimal(baixaModal.quantidade),
         justificativa: baixaModal.justificativa.trim(),
         observacao: baixaModal.observacao.trim() || null,
       });
@@ -357,6 +383,12 @@ function AnaliseEstoqueManager() {
       open: true,
       lote,
       novoSaldo: String(lote.quantidadeAtual),
+      novoConteudoAberto: lote.fracionavel
+        ? String(Number(lote.conteudoAbertoAtual ?? 0))
+        : "",
+      novoConteudoPorUnidade: lote.fracionavel && lote.conteudoPorUnidade
+        ? String(lote.conteudoPorUnidade)
+        : "",
       justificativa: "",
       observacao: "",
       errors: {},
@@ -364,11 +396,14 @@ function AnaliseEstoqueManager() {
   };
 
   const abrirBaixaModal = (lote) => {
+    const saldoInicial = lote.fracionavel
+      ? Number(lote.saldoTotalConteudo ?? 0)
+      : Number(lote.quantidadeAtual ?? 0);
     setBaixaModal({
       open: true,
       lote,
       tipoBaixa: lote.situacao === "VENCIDO" ? "DESCARTE" : "DOACAO",
-      quantidade: String(lote.quantidadeAtual),
+      quantidade: String(saldoInicial),
       justificativa: "",
       observacao: "",
       errors: {},
@@ -429,7 +464,18 @@ function AnaliseEstoqueManager() {
         <div>
           <div style={{ fontWeight: 700 }}>
             {row.quantidadeAtual} / {row.quantidadeInicial} {row.unidadeMedida}
+            {row.fracionavel && row.conteudoPorUnidade
+              ? ` (${formatQtd(row.conteudoPorUnidade)} ${row.unidadeConteudo || "mL"}/${row.unidadeMedida})`
+              : ""}
           </div>
+          {row.fracionavel && (
+            <div style={{ fontSize: 12, color: "var(--sfar-primary)", fontWeight: 600 }}>
+              Total: {formatQtd(row.saldoTotalConteudo)} {row.unidadeConteudo || "mL"}
+              {Number(row.conteudoAbertoAtual) > 0
+                ? ` · Frasco aberto: ${formatQtd(row.conteudoAbertoAtual)} ${row.unidadeConteudo || "mL"}`
+                : ""}
+            </div>
+          )}
           <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
             Unit.: {formatCurrencyBRL(row.valorUnitarioCompra)} · Total:{" "}
             {formatCurrencyBRL(row.valorTotalAtual)}
@@ -495,7 +541,7 @@ function AnaliseEstoqueManager() {
           >
             <SfarIcon name="edit" size={14} />
           </button>
-          {row.quantidadeAtual > 0 && (
+          {(row.quantidadeAtual > 0 || Number(row.conteudoAbertoAtual) > 0) && (
             <button
               type="button"
               className={`${ui.iconBtn} ${ui.iconBtnDanger}`}
@@ -545,9 +591,11 @@ function AnaliseEstoqueManager() {
       label: "Movimento",
       render: (row) => (
         <div>
-          <div style={{ fontWeight: 700 }}>{row.quantidade} {row.unidadeMedida}</div>
+          <div style={{ fontWeight: 700 }}>
+            {formatQtd(row.quantidade)} {row.unidadeMedida}
+          </div>
           <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
-            Saldo: {row.saldoAnterior} → {row.saldoPosterior}
+            Saldo: {formatQtd(row.saldoAnterior)} → {formatQtd(row.saldoPosterior)} {row.unidadeMedida}
           </div>
         </div>
       ),
@@ -973,11 +1021,18 @@ function AnaliseEstoqueManager() {
                 <p style={{ marginTop: 0 }}>
                   <strong>{ajusteModal.lote.produtoNome}</strong> — Lote{" "}
                   <strong>{ajusteModal.lote.numeroLote}</strong> (Saldo atual:{" "}
-                  <strong>{ajusteModal.lote.quantidadeAtual}</strong>)
+                  <strong>
+                    {ajusteModal.lote.fracionavel
+                      ? `${formatQtd(ajusteModal.lote.saldoTotalConteudo)} ${ajusteModal.lote.unidadeConteudo || "mL"} (${ajusteModal.lote.quantidadeAtual} fechado(s) + ${formatQtd(ajusteModal.lote.conteudoAbertoAtual)} ${ajusteModal.lote.unidadeConteudo || "mL"} aberto)`
+                      : `${ajusteModal.lote.quantidadeAtual} ${ajusteModal.lote.unidadeMedida}`}
+                  </strong>)
                 </p>
                 <div className={ui.formGroup} style={{ marginBottom: 14 }}>
                   <label className={ui.formLabel}>
-                    Novo Saldo Contado <span className={ui.requiredMark}>*</span>
+                    {ajusteModal.lote.fracionavel
+                      ? `Frascos/Unidades Fechados (${ajusteModal.lote.unidadeMedida})`
+                      : "Novo Saldo Contado"}{" "}
+                    <span className={ui.requiredMark}>*</span>
                   </label>
                   <input
                     type="number"
@@ -988,13 +1043,75 @@ function AnaliseEstoqueManager() {
                     }`}
                     value={ajusteModal.novoSaldo}
                     onChange={(e) =>
-                      setAjusteModal((prev) => ({ ...prev, novoSaldo: e.target.value }))
+                      setAjusteModal((prev) => ({
+                        ...prev,
+                        novoSaldo: e.target.value,
+                        errors: { ...prev.errors, novoSaldo: undefined },
+                      }))
                     }
                   />
                   {ajusteModal.errors.novoSaldo && (
                     <span className={ui.formErrorText}>{ajusteModal.errors.novoSaldo}</span>
                   )}
                 </div>
+
+                {ajusteModal.lote.fracionavel && (
+                  <div className={ui.formGrid} style={{ marginBottom: 14 }}>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Saldo no frasco aberto ({ajusteModal.lote.unidadeConteudo || "mL"})
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={`${ui.formControl} ${
+                          ajusteModal.errors.novoConteudoAberto ? ui.formControlError : ""
+                        }`}
+                        value={ajusteModal.novoConteudoAberto}
+                        onChange={(e) =>
+                          setAjusteModal((prev) => ({
+                            ...prev,
+                            novoConteudoAberto: e.target.value,
+                            errors: { ...prev.errors, novoConteudoAberto: undefined },
+                          }))
+                        }
+                        placeholder="0"
+                      />
+                      {ajusteModal.errors.novoConteudoAberto && (
+                        <span className={ui.formErrorText}>
+                          {ajusteModal.errors.novoConteudoAberto}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Conteúdo por {ajusteModal.lote.unidadeMedida} (
+                        {ajusteModal.lote.unidadeConteudo || "mL"})
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={`${ui.formControl} ${
+                          ajusteModal.errors.novoConteudoPorUnidade ? ui.formControlError : ""
+                        }`}
+                        value={ajusteModal.novoConteudoPorUnidade}
+                        onChange={(e) =>
+                          setAjusteModal((prev) => ({
+                            ...prev,
+                            novoConteudoPorUnidade: e.target.value,
+                            errors: { ...prev.errors, novoConteudoPorUnidade: undefined },
+                          }))
+                        }
+                      />
+                      {ajusteModal.errors.novoConteudoPorUnidade && (
+                        <span className={ui.formErrorText}>
+                          {ajusteModal.errors.novoConteudoPorUnidade}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 <div className={ui.formGroup} style={{ marginBottom: 14 }}>
                   <label className={ui.formLabel}>
@@ -1193,7 +1310,11 @@ function AnaliseEstoqueManager() {
                 <p style={{ marginTop: 0 }}>
                   <strong>{baixaModal.lote.produtoNome}</strong> — Lote{" "}
                   <strong>{baixaModal.lote.numeroLote}</strong> (Saldo disponível:{" "}
-                  <strong>{baixaModal.lote.quantidadeAtual}</strong>)
+                  <strong>
+                    {baixaModal.lote.fracionavel
+                      ? `${formatQtd(baixaModal.lote.saldoTotalConteudo)} ${baixaModal.lote.unidadeConteudo || "mL"}`
+                      : `${baixaModal.lote.quantidadeAtual} ${baixaModal.lote.unidadeMedida}`}
+                  </strong>)
                 </p>
 
                 <div className={ui.formGrid}>
@@ -1216,13 +1337,18 @@ function AnaliseEstoqueManager() {
 
                   <div className={ui.formGroup}>
                     <label className={ui.formLabel}>
-                      Quantidade <span className={ui.requiredMark}>*</span>
+                      Quantidade ({baixaModal.lote.fracionavel ? baixaModal.lote.unidadeConteudo || "mL" : baixaModal.lote.unidadeMedida}){" "}
+                      <span className={ui.requiredMark}>*</span>
                     </label>
                     <input
                       type="number"
-                      min="1"
-                      max={baixaModal.lote.quantidadeAtual}
-                      step="1"
+                      min={baixaModal.lote.fracionavel ? "0.001" : "1"}
+                      max={
+                        baixaModal.lote.fracionavel
+                          ? baixaModal.lote.saldoTotalConteudo
+                          : baixaModal.lote.quantidadeAtual
+                      }
+                      step={baixaModal.lote.fracionavel ? "any" : "1"}
                       className={`${ui.formControl} ${
                         baixaModal.errors.quantidade ? ui.formControlError : ""
                       }`}

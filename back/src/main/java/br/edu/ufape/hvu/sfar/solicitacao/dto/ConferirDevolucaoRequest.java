@@ -1,9 +1,11 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DestinacaoItem;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -31,8 +33,8 @@ public record ConferirDevolucaoRequest(
             DestinacaoItem destinacao,
 
             @NotNull(message = "Quantidade conferida é obrigatória.")
-            @Positive(message = "Quantidade conferida deve ser maior que zero.")
-            Integer quantidade,
+            @DecimalMin(value = "0.001", message = "Quantidade conferida deve ser maior que zero.")
+            BigDecimal quantidade,
 
             @Size(max = 120, message = "Número do receituário deve ter no máximo 120 caracteres.")
             String numeroReceituario,
@@ -43,5 +45,17 @@ public record ConferirDevolucaoRequest(
             @Size(max = 1000, message = "Observação deve ter no máximo 1000 caracteres.")
             String observacao
     ) {
+        public ItemConferenciaRequest(
+                Long itemSolicitacaoId,
+                Long loteId,
+                DestinacaoItem destinacao,
+                Integer quantidade,
+                String numeroReceituario,
+                String justificativa,
+                String observacao) {
+            this(itemSolicitacaoId, loteId, destinacao,
+                    quantidade != null ? BigDecimal.valueOf(quantidade) : null,
+                    numeroReceituario, justificativa, observacao);
+        }
     }
 }

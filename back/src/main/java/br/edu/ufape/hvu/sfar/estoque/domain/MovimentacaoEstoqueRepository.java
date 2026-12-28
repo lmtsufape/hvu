@@ -19,7 +19,7 @@ public interface MovimentacaoEstoqueRepository extends JpaRepository<Movimentaca
                 p.id,
                 p.codigo,
                 p.nome,
-                p.unidadeMedida,
+                COALESCE(m.unidadeMovimentada, p.unidadeMedida),
                 m.quantidade,
                 m.saldoAnterior,
                 m.saldoPosterior,

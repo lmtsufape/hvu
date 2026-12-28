@@ -55,7 +55,7 @@ class AnimalServiceTest {
     @Test
     void deveBuscarPacientesFlatSemOrigem() {
         List<PacienteFlatResponse> mockList = List.of(
-                new PacienteFlatResponse(1L, "Rex", "Canina", "Pastor Alemão")
+                new PacienteFlatResponse(1L, "Rex", "Canina", "Pastor Alemão", "001", "João Tutor")
         );
         when(animalRepository.findPacientesFlat("Rex", null)).thenReturn(mockList);
 
@@ -63,13 +63,15 @@ class AnimalServiceTest {
 
         assertThat(resultado).hasSize(1);
         assertThat(resultado.get(0).animalNome()).isEqualTo("Rex");
+        assertThat(resultado.get(0).codigoProntuario()).isEqualTo("001");
+        assertThat(resultado.get(0).tutorNome()).isEqualTo("João Tutor");
         verify(animalRepository).findPacientesFlat("Rex", null);
     }
 
     @Test
     void deveBuscarPacientesFlatComOrigem() {
         List<PacienteFlatResponse> mockList = List.of(
-                new PacienteFlatResponse(2L, "Mimi", "Felina", "Siamês")
+                new PacienteFlatResponse(2L, "Mimi", "Felina", "Siamês", "002SIL", "Maria Tutora")
         );
         when(animalRepository.findPacientesFlatByOrigem(OrigemAnimal.HVU, null, "Siamês")).thenReturn(mockList);
 
@@ -77,6 +79,8 @@ class AnimalServiceTest {
 
         assertThat(resultado).hasSize(1);
         assertThat(resultado.get(0).animalNome()).isEqualTo("Mimi");
+        assertThat(resultado.get(0).codigoProntuario()).isEqualTo("002SIL");
+        assertThat(resultado.get(0).tutorNome()).isEqualTo("Maria Tutora");
         verify(animalRepository).findPacientesFlatByOrigem(OrigemAnimal.HVU, null, "Siamês");
     }
 }

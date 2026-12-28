@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.relatorio.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao;
 
@@ -12,11 +13,12 @@ public record RelatorioMovimentacaoItemResponse(
         String produtoNome,
         boolean controleEspecial,
         String numeroLote,
-        int quantidade,
-        int saldoAnterior,
-        int saldoPosterior,
+        BigDecimal quantidade,
+        BigDecimal saldoAnterior,
+        BigDecimal saldoPosterior,
         String motivo,
         String usuarioNome,
-        Long referenciaId
+        Long referenciaId,
+        String unidadeMedida
 ) {
 }

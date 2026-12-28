@@ -21,4 +21,7 @@ public class ContadorProntuario {
 
     @Column(nullable = false)
     private boolean valorInicialConfigurado;
+
+    @Column(name = "valor_inicial")
+    private Integer valorInicial;
 }

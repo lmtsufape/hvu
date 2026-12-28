@@ -124,6 +124,15 @@ export async function createAnimalByPatologista(animalData) {
   }
 }
 
+export async function getConfiguracaoProntuario() {
+  try {
+    const response = await api.get('/animal/prontuario/valor-inicial');
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+}
+
 export async function definirValorInicialProntuario(valorInicial) {
   try {
     const response = await api.post('/animal/prontuario/valor-inicial', {

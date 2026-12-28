@@ -47,6 +47,49 @@ export const SETORES_HVU = [
 
 export const OUTRO_SETOR_VALUE = "__OUTRO__";
 
+export function parseQtdSolicitacao(valor) {
+  if (valor === null || valor === undefined || String(valor).trim() === "") {
+    return NaN;
+  }
+  return Number(String(valor).trim().replace(",", "."));
+}
+
+export function formatQtdSolicitacao(valor) {
+  const num = Number(valor ?? 0);
+  if (!Number.isFinite(num)) return "0";
+  if (Number.isInteger(num)) return String(num);
+  return num.toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  });
+}
+
+export function getUnidadeConsumoProduto(produto) {
+  if (!produto) return "";
+  if (produto.fracionavel && produto.unidadeConteudo) {
+    return produto.unidadeConteudo;
+  }
+  return produto.unidadeMedida || "";
+}
+
+export function formatLoteOptionLabel(lote) {
+  if (!lote) return "";
+  const val = formatDateBr(lote.dataValidade);
+  const cap = Number(lote.conteudoPorUnidade ?? 0);
+  if (cap > 0) {
+    const un = lote.unidadeConteudo || "mL";
+    const total = formatQtdSolicitacao(lote.saldoTotalConteudo ?? 0);
+    const aberto = Number(lote.conteudoAbertoAtual ?? 0);
+    const fechados = Number(lote.quantidadeAtual ?? 0);
+    const detalhe =
+      aberto > 0
+        ? `1 aberto (${formatQtdSolicitacao(aberto)} ${un}) + ${fechados} fechado(s) de ${formatQtdSolicitacao(cap)} ${un}`
+        : `${fechados} fechado(s) de ${formatQtdSolicitacao(cap)} ${un}`;
+    return `${lote.numeroLote} · Disp.: ${total} ${un} (${detalhe}) · Val.: ${val}`;
+  }
+  return `${lote.numeroLote} · Saldo: ${formatQtdSolicitacao(lote.quantidadeAtual)} · Val.: ${val}`;
+}
+
 export function resolverSetorFinal(setorSelecionado, setorOutro = "") {
   if (setorSelecionado === OUTRO_SETOR_VALUE) {
     const custom = String(setorOutro || "").trim();
@@ -143,7 +186,8 @@ export function validateNovaSolicitacaoForm(itens = []) {
   const ids = new Set();
   for (const item of itens) {
     const prodId = Number(item.produtoId);
-    const qtd = Number(item.quantidadeSolicitada);
+    const qtd = parseQtdSolicitacao(item.quantidadeSolicitada);
+    const fracionavel = Boolean(item.fracionavel);
     if (!prodId || prodId <= 0) {
       errors.itens = "Selecione um produto válido para todos os itens.";
       return errors;
@@ -153,8 +197,12 @@ export function validateNovaSolicitacaoForm(itens = []) {
       return errors;
     }
     ids.add(prodId);
-    if (!Number.isInteger(qtd) || qtd <= 0) {
-      errors.itens = "Todas as quantidades solicitadas devem ser inteiras e maiores que zero.";
+    if (!Number.isFinite(qtd) || qtd <= 0) {
+      errors.itens = "Todas as quantidades solicitadas devem ser maiores que zero.";
+      return errors;
+    }
+    if (!fracionavel && !Number.isInteger(qtd)) {
+      errors.itens = "Itens não fracionáveis exigem quantidades inteiras e maiores que zero.";
       return errors;
     }
   }
@@ -214,8 +262,13 @@ export function validateConferenciaDevolucaoForm(linhas = []) {
   }
 
   for (const linha of linhas) {
-    const qtd = Number(linha.quantidade);
-    if (!Number.isInteger(qtd) || qtd <= 0) {
+    const qtd = parseQtdSolicitacao(linha.quantidade);
+    const fracionavel = Boolean(linha.fracionavel);
+    if (!Number.isFinite(qtd) || qtd <= 0) {
+      erros.push(`Informe quantidade maior que zero para ${linha.produtoNome}.`);
+      continue;
+    }
+    if (!fracionavel && !Number.isInteger(qtd)) {
       erros.push(`Informe quantidade inteira maior que zero para ${linha.produtoNome}.`);
       continue;
     }
@@ -269,7 +322,7 @@ export function buildAbrirSolicitacaoGeralPayload({
     setor: String(setor || "").trim() || null,
     itens: itens.map((item) => ({
       produtoId: Number(item.produtoId),
-      quantidadeSolicitada: Number(item.quantidadeSolicitada),
+      quantidadeSolicitada: parseQtdSolicitacao(item.quantidadeSolicitada),
       observacao: String(item.observacao || "").trim() || null,
     })),
     observacoesMedico: String(observacoesMedico || "").trim() || null,
@@ -284,18 +337,23 @@ export function validateDispensacaoForm(itens = [], selecoes = {}) {
 
   for (const item of itens) {
     const sel = selecoes[item.id];
-    if (!sel || !sel.quantidade || Number(sel.quantidade) <= 0) {
+    const qtd = sel ? parseQtdSolicitacao(sel.quantidade) : NaN;
+    if (!sel || sel.quantidade === "" || sel.quantidade === null || sel.quantidade === undefined || qtd === 0) {
       continue;
     }
-    const qtd = Number(sel.quantidade);
     const loteId = Number(sel.loteId);
-    if (!Number.isInteger(qtd) || qtd <= 0) {
+    const fracionavel = Boolean(item.fracionavel);
+    if (!Number.isFinite(qtd) || qtd <= 0) {
       erros.push(`Quantidade inválida para ${item.produtoNome}.`);
       continue;
     }
-    if (qtd > Number(item.quantidadeRestante)) {
+    if (!fracionavel && !Number.isInteger(qtd)) {
+      erros.push(`Quantidade inteira obrigatória para ${item.produtoNome}.`);
+      continue;
+    }
+    if (qtd > Number(item.quantidadeRestante) + 0.0001) {
       erros.push(
-        `Quantidade de ${item.produtoNome} excede o restante solicitado (${item.quantidadeRestante}).`
+        `Quantidade de ${item.produtoNome} excede o restante solicitado (${formatQtdSolicitacao(item.quantidadeRestante)}).`
       );
       continue;
     }

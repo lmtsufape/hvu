@@ -1,12 +1,17 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600;700&display=swap');
 
 .pagina {
+    width: 100%;
     display: flex;
     justify-content: center;
+    padding: 0 20px;
+    box-sizing: border-box;
 }
 
 .container {
-    width: 1200px;
+    width: 100%;
+    max-width: 1200px;
+    box-sizing: border-box;
     min-height: 900px;
     margin-top: 42px;
     display: flex;
@@ -24,10 +29,13 @@
 }
 
 .cadendar_container {
-    width: 1200px;
-    height: 42.58px;
+    width: 100%;
+    max-width: 1200px;
+    min-height: 42.58px;
     margin-top: 56px;
     display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
     justify-content: space-between;
     align-items: center;
 }
@@ -39,9 +47,12 @@
 }
 
 .menu {
-    width: 1200px;
-    margin-top: 56px;
+    width: 100%;
+    max-width: 1200px;
+    margin-top: 40px;
     display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
     justify-content: space-between;
     align-items: center;
 }
@@ -70,8 +81,10 @@
 }
 
 .table {
-    width: 1200px;
-    height: 588px;
+    width: 100%;
+    max-width: 1200px;
+    box-sizing: border-box;
+    min-height: 588px;
     margin-top: 50px;
     border: 2px solid #ECECEC;
     border-radius: 12px;
@@ -107,11 +120,13 @@
 }
 
 .th {
-    width: 1100px;
+    width: 100%;
+    max-width: 1100px;
+    box-sizing: border-box;
     height: 88px;
     border-left: 2px solid #ECECEC;
     border-bottom: 1px solid #ECECEC;
-    padding-left: 1em;
+    padding: 8px 1em;
 }
 
 .time {
@@ -463,6 +478,7 @@
 
 .cardsJuntos{
     display: flex;
+    flex-wrap: wrap;
     gap: 1em;
 }
   

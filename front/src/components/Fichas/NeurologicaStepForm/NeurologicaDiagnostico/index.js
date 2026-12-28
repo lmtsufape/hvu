@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 import "bootstrap/dist/css/bootstrap.min.css";
 import styles from "./index.module.css";
 import VoltarButton from "../../../VoltarButton";
@@ -316,7 +317,7 @@ function FichaNeurologica({ formData, handleChange, prevStep, handleCheckboxChan
                      <div className={styles.assinaturaSombreada}>
                                 {medicoLogado ? (
                                 <p style={{ margin: 0 }}>
-                                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>, CRMV {medicoLogado.crmv}
+                                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}
                             </p>
                             ) : (
                           <p style={{ margin: 0 }}>Carregando dados do médico...</p>

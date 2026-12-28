@@ -100,7 +100,51 @@ test("buildProdutoPayload deve normalizar textos, converter números e incluir f
     estoqueMinimo: 15,
     estoqueMaximo: 120,
     ativo: false,
+    fracionavel: false,
+    conteudoPorUnidade: null,
+    unidadeConteudo: null,
   });
+});
+
+test("validateProdutoForm e buildProdutoPayload suportam produto fracionável em mL", () => {
+  const errSemCap = validateProdutoForm({
+    codigo: "DIP-10",
+    nome: "Dipirona 10mL",
+    categoria: "Medicamento",
+    unidadeMedida: "FR",
+    valorUnitario: "12.50",
+    fracionavel: true,
+    conteudoPorUnidade: "",
+    unidadeConteudo: "mL",
+  });
+  assert.ok(errSemCap.conteudoPorUnidade);
+
+  const ok = validateProdutoForm({
+    codigo: "DIP-10",
+    nome: "Dipirona 10mL",
+    categoria: "Medicamento",
+    unidadeMedida: "FR",
+    valorUnitario: "12.50",
+    fracionavel: true,
+    conteudoPorUnidade: "10",
+    unidadeConteudo: "mL",
+  });
+  assert.deepEqual(ok, {});
+
+  const payload = buildProdutoPayload({
+    codigo: "DIP-10",
+    nome: "Dipirona 10mL",
+    categoria: "Medicamento",
+    unidadeMedida: "FR",
+    valorUnitario: "12,50",
+    fracionavel: true,
+    conteudoPorUnidade: "10,5",
+    unidadeConteudo: "mL",
+    ativo: true,
+  });
+  assert.equal(payload.fracionavel, true);
+  assert.equal(payload.conteudoPorUnidade, 10.5);
+  assert.equal(payload.unidadeConteudo, "mL");
 });
 
 test("formatCurrencyBRL deve formatar valores numéricos em reais", () => {

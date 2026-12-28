@@ -26,7 +26,7 @@ public class PatologistaSeeder {
             return;
         }
 
-        Faker faker = new Faker();
+        Faker faker = SeederDataGenerator.novoFakerPtBr();
 
         List<Especialidade> especialidades = especialidadeRepository.findAll();
         List<Instituicao> instituicoes = instituicaoRepository.findAll();
@@ -44,18 +44,17 @@ public class PatologistaSeeder {
 
     protected Patologista criarPatologista(Faker faker, Endereco endereco, Especialidade especialidade, Instituicao instituicao) {
         Patologista patologista = new Patologista();
-        patologista.setNome("patologista");
+        patologista.setNome("Patologista LAPA");
         patologista.setEmail("patologista@patologista.com");
-        patologista.setTelefone(faker.phoneNumber().cellPhone());
-        patologista.setCpf(faker.idNumber().valid());
+        patologista.setTelefone(SeederDataGenerator.gerarCelularPtBr());
+        patologista.setCpf(SeederDataGenerator.gerarCpfValido());
         patologista.setDeleted(false);
         patologista.setEndereco(endereco);
-        patologista.setCrmv(faker.idNumber().valid());
+        patologista.setCrmv(SeederDataGenerator.gerarCrmvValido());
         patologista.setEspecialidade(Collections.singletonList(especialidade));
         patologista.setInstituicao(instituicao);
         patologista.setUserId("db15a5e9-c0ad-4ea3-903c-142a3e08dbe7"); // UUID do Keycloak
 
         return patologista;
     }
-
 }

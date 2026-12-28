@@ -583,6 +583,7 @@ function OrtopedicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: m
             ladosVisiveis={ladosVisiveisGrupoExame}
             toggleItem={toggleItem}
             toggleLadoVisivel={toggleLadoVisivel}
+            medicoLogado={medicoLogado}
           />
         );
       default:

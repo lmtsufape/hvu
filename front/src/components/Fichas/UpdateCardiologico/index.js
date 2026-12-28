@@ -475,6 +475,7 @@ export default function UpdateCardiologicaSteps({ animalId: animalIdProp, fichaI
             adicionarLinhaTratamento={adicionarLinhaTratamento}
             removerUltimaLinhaTratamento={removerUltimaLinhaTratamento}
             medicacoes={medicacoes}
+            medicoLogado={medicoLogado}
           />
         );
       default:

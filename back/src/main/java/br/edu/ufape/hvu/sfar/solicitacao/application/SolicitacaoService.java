@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.application;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -151,13 +152,12 @@ public class SolicitacaoService {
         medicoLookupPort.buscarEntidadePorId(medicoId)
                 .orElseThrow(() -> new IdNotFoundException(medicoId, "Médico"));
         LocalDateTime agora = LocalDateTime.now();
-        List<String> contAtrasadas = solicitacaoRepository.findContingenciasVencidasPorMedico(medicoId, agora)
-                .stream().map(Solicitacao::getNumeroProtocolo).toList();
+        // Contingência permanece sempre aberta para o médico (sem suspensão); apenas kits atrasados restringem novos kits
         List<String> kitsAtrasados = solicitacaoRepository.findKitsAtrasadosPorMedico(medicoId, agora)
                 .stream().map(Solicitacao::getNumeroProtocolo).toList();
         return new RestricoesMedicoResponse(
-                !contAtrasadas.isEmpty(),
-                contAtrasadas,
+                false,
+                List.of(),
                 !kitsAtrasados.isEmpty(),
                 kitsAtrasados
         );
@@ -264,15 +264,27 @@ public class SolicitacaoService {
         List<ItemSolicitacao> itens = itemRepository.findAllBySolicitacaoIdWithProduto(origem.getId());
         List<UltimaSolicitacaoRepetirResponse.ItemRepetirResponse> itensAtivos = itens.stream()
                 .filter(i -> i.getProduto().isAtivo())
+                .filter(i -> {
+                    if (cat == CategoriaSolicitacao.GERAL) {
+                        return !i.getProduto().isControleEspecial();
+                    }
+                    if (cat == CategoriaSolicitacao.MEDICAMENTOS_CONTROLADOS) {
+                        return i.getProduto().isControleEspecial();
+                    }
+                    return true;
+                })
                 .map(i -> new UltimaSolicitacaoRepetirResponse.ItemRepetirResponse(
                         i.getProduto().getId(),
                         i.getProduto().getCodigo(),
                         i.getProduto().getNome(),
-                        i.getProduto().getUnidadeMedida(),
+                        i.getProduto().getUnidadeConsumo(),
                         i.getProduto().isControleEspecial(),
                         i.getProduto().isExigeReceituario(),
                         i.getQuantidadeSolicitada(),
-                        i.getObservacao()
+                        i.getObservacao(),
+                        i.getProduto().isFracionavel(),
+                        i.getProduto().getConteudoPorUnidade(),
+                        i.getProduto().getUnidadeConteudo()
                 ))
                 .toList();
 
@@ -306,7 +318,7 @@ public class SolicitacaoService {
             if (dispensacoes.isEmpty()) {
                 continue;
             }
-            Map<String, Integer> jaConferidoPorItemELote = mapearJaConferidoPorItemELote(sol.getId());
+            Map<String, BigDecimal> jaConferidoPorItemELote = mapearJaConferidoPorItemELote(sol.getId());
             // Agrupa dispensações ativas por (itemSolicitacaoId, loteId) descontando o já conferido
             Map<String, List<DispensacaoItem>> agrupado = dispensacoes.stream()
                     .collect(Collectors.groupingBy(d -> d.getItemSolicitacao().getId() + "|" + d.getLote().getId()));
@@ -315,9 +327,11 @@ public class SolicitacaoService {
                 List<DispensacaoItem> grupo = entry.getValue();
                 DispensacaoItem ref = grupo.get(0);
                 ItemSolicitacao item = ref.getItemSolicitacao();
-                int totalDisp = grupo.stream().mapToInt(DispensacaoItem::getQuantidadeDispensada).sum();
-                int restanteDevolvivel = totalDisp - jaConferidoPorItemELote.getOrDefault(entry.getKey(), 0);
-                if (restanteDevolvivel <= 0) {
+                BigDecimal totalDisp = grupo.stream()
+                        .map(DispensacaoItem::getQuantidadeDispensada)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal restanteDevolvivel = totalDisp.subtract(jaConferidoPorItemELote.getOrDefault(entry.getKey(), BigDecimal.ZERO));
+                if (restanteDevolvivel.compareTo(BigDecimal.ZERO) <= 0) {
                     continue;
                 }
                 itensDto.add(new SolicitacaoDevolvivelResponse.ItemDispensadoDevolucaoResponse(
@@ -325,13 +339,15 @@ public class SolicitacaoService {
                         item.getProduto().getId(),
                         item.getProduto().getCodigo(),
                         item.getProduto().getNome(),
-                        item.getProduto().getUnidadeMedida(),
+                        ref.getLote().getUnidadeConsumo(),
                         item.getProduto().isControleEspecial(),
                         item.getProduto().isExigeReceituario(),
                         ref.getLote().getId(),
                         ref.getLote().getNumeroLote(),
                         ref.getLote().getDataValidade(),
-                        restanteDevolvivel
+                        restanteDevolvivel,
+                        ref.getLote().isFracionavel(),
+                        ref.getLote().getUnidadeConteudo()
                 ));
             }
             if (itensDto.isEmpty()) {
@@ -360,7 +376,7 @@ public class SolicitacaoService {
             String medicoUserId) {
         Medico medico = buscarMedicoLogado(medicoUserId);
         Animal animal = resolverAnimal(request.animalId());
-        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), false);
+        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), PoliticaControleEspecial.APENAS_NORMAIS);
 
         LocalDateTime agora = LocalDateTime.now();
         boolean foraExpediente = !expedientePolicy.estaNoExpediente(agora);
@@ -391,7 +407,7 @@ public class SolicitacaoService {
             String medicoUserId) {
         Medico medico = buscarMedicoLogado(medicoUserId);
         Animal animal = resolverAnimal(request.animalId());
-        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), true);
+        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), PoliticaControleEspecial.APENAS_CONTROLADOS);
 
         LocalDateTime agora = LocalDateTime.now();
         boolean foraExpediente = !expedientePolicy.estaNoExpediente(agora);
@@ -450,22 +466,16 @@ public class SolicitacaoService {
             throw new SfarDomainException("A data e hora da ocorrência em contingência não pode estar no futuro.");
         }
 
-        List<Solicitacao> atrasadas = solicitacaoRepository.findContingenciasVencidasPorMedico(medico.getId(), agora);
-        if (!atrasadas.isEmpty()) {
-            String lista = atrasadas.stream().map(Solicitacao::getNumeroProtocolo).collect(Collectors.joining(", "));
-            throw new SfarDomainException(
-                    "O benefício de contingência está suspenso para Dr(a). " + medico.getNome()
-                            + " até a comprovação das solicitações em atraso: " + lista + ".");
-        }
-
         CategoriaSolicitacao categoria = request.categoria();
         if (categoria == CategoriaSolicitacao.KIT_CIRURGICO) {
             throw new SfarDomainException(
                     "Para kits cirúrgicos urgentes, utilize o fluxo de Kit Cirúrgico com indicação de urgência.");
         }
         Animal animal = resolverAnimal(request.animalId());
-        boolean exigirControlados = categoria == CategoriaSolicitacao.MEDICAMENTOS_CONTROLADOS;
-        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), exigirControlados);
+        PoliticaControleEspecial politica = categoria == CategoriaSolicitacao.MEDICAMENTOS_CONTROLADOS
+                ? PoliticaControleEspecial.APENAS_CONTROLADOS
+                : PoliticaControleEspecial.AMBOS;
+        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), politica);
 
         if (categoria == null) {
             boolean todosControlados = produtosPorId.values().stream().allMatch(Produto::isControleEspecial);
@@ -638,7 +648,7 @@ public class SolicitacaoService {
         }
 
         Animal animal = resolverAnimal(request.animalId());
-        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), false);
+        Map<Long, Produto> produtosPorId = validarECarregarProdutos(request.itens(), PoliticaControleEspecial.AMBOS);
 
         boolean foraExpediente = !expedientePolicy.estaNoExpediente(agora);
         LocalDateTime prazoMontagem = prazoUtilCalculator.calcularPrazoMontagemKit(agora);
@@ -702,10 +712,10 @@ public class SolicitacaoService {
         Map<Long, ItemSolicitacao> itensPorId = itens.stream()
                 .collect(Collectors.toMap(ItemSolicitacao::getId, Function.identity()));
         List<ReservaKitItem> reservasAtivas = reservaKitRepository.findAtivasBySolicitacaoId(sol.getId());
-        Map<Long, Integer> jaReservadoPorItem = reservasAtivas.stream()
+        Map<Long, BigDecimal> jaReservadoPorItem = reservasAtivas.stream()
                 .collect(Collectors.groupingBy(
                         r -> r.getItemSolicitacao().getId(),
-                        Collectors.summingInt(ReservaKitItem::getQuantidadeReservada)));
+                        Collectors.reducing(BigDecimal.ZERO, ReservaKitItem::getQuantidadeReservada, BigDecimal::add)));
 
         LocalDateTime agora = LocalDateTime.now();
         List<ReservarKitRequest.ItemReservaRequest> reservasOrdenadas = request.reservas().stream()
@@ -717,12 +727,15 @@ public class SolicitacaoService {
             if (item == null) {
                 throw new SfarDomainException("Item " + resReq.itemSolicitacaoId() + " não pertence a este kit.");
             }
-            int jaReservado = jaReservadoPorItem.getOrDefault(item.getId(), 0);
-            int limiteDisponivelParaReserva = item.getQuantidadeRestante() - jaReservado;
-            if (resReq.quantidadeReservada() > limiteDisponivelParaReserva) {
+            BigDecimal jaReservado = jaReservadoPorItem.getOrDefault(item.getId(), BigDecimal.ZERO);
+            BigDecimal limiteDisponivelParaReserva = item.getQuantidadeRestante().subtract(jaReservado);
+            if (resReq.quantidadeReservada().compareTo(limiteDisponivelParaReserva) > 0) {
+                BigDecimal limExib = limiteDisponivelParaReserva.compareTo(BigDecimal.ZERO) > 0
+                        ? limiteDisponivelParaReserva : BigDecimal.ZERO;
                 throw new SfarDomainException(
                         "A quantidade reservada de " + item.getProduto().getNome()
-                                + " excede o restante ainda não reservado (" + Math.max(0, limiteDisponivelParaReserva) + ").");
+                                + " excede o restante ainda não reservado ("
+                                + limExib.stripTrailingZeros().toPlainString() + ").");
             }
             Lote loteReservado = estoqueService.reservarParaKit(
                     resReq.loteId(),
@@ -734,7 +747,7 @@ public class SolicitacaoService {
             ReservaKitItem reserva = ReservaKitItem.criar(
                     item, loteReservado, farmaceutico, resReq.quantidadeReservada(), agora);
             reservaKitRepository.save(reserva);
-            jaReservadoPorItem.put(item.getId(), jaReservado + resReq.quantidadeReservada());
+            jaReservadoPorItem.put(item.getId(), jaReservado.add(resReq.quantidadeReservada()));
         }
 
         if (sol.getStatus() == StatusSolicitacao.ABERTA) {
@@ -834,21 +847,21 @@ public class SolicitacaoService {
             }
 
             // Consome primeiro eventual reserva ativa para o mesmo (item, lote) evitando baixa duplicada
-            int restanteParaDebitar = dispReq.quantidadeDispensada();
-            int cobertoPorReserva = 0;
+            BigDecimal restanteParaDebitar = dispReq.quantidadeDispensada();
+            BigDecimal cobertoPorReserva = BigDecimal.ZERO;
             for (ReservaKitItem reserva : reservasAtivas) {
-                if (!reserva.isAtiva() || restanteParaDebitar == 0) {
+                if (!reserva.isAtiva() || restanteParaDebitar.compareTo(BigDecimal.ZERO) == 0) {
                     continue;
                 }
                 if (reserva.getItemSolicitacao().getId().equals(item.getId())
                         && reserva.getLote().getId().equals(dispReq.loteId())) {
-                    int usar = Math.min(restanteParaDebitar, reserva.getQuantidadeReservada());
-                    cobertoPorReserva += usar;
-                    restanteParaDebitar -= usar;
-                    if (usar == reserva.getQuantidadeReservada()) {
+                    BigDecimal usar = restanteParaDebitar.min(reserva.getQuantidadeReservada());
+                    cobertoPorReserva = cobertoPorReserva.add(usar);
+                    restanteParaDebitar = restanteParaDebitar.subtract(usar);
+                    if (usar.compareTo(reserva.getQuantidadeReservada()) == 0) {
                         reserva.encerrar(agora);
                     } else {
-                        reserva.setQuantidadeReservada(reserva.getQuantidadeReservada() - usar);
+                        reserva.setQuantidadeReservada(reserva.getQuantidadeReservada().subtract(usar));
                     }
                     reservaKitRepository.save(reserva);
                 }
@@ -859,7 +872,7 @@ public class SolicitacaoService {
                     : null;
 
             Lote loteFinal = null;
-            if (cobertoPorReserva > 0) {
+            if (cobertoPorReserva.compareTo(BigDecimal.ZERO) > 0) {
                 loteFinal = estoqueService.registrarConversaoReservaEmDispensacao(
                         dispReq.loteId(),
                         cobertoPorReserva,
@@ -868,7 +881,7 @@ public class SolicitacaoService {
                         obsReceituario,
                         sol.getId());
             }
-            if (restanteParaDebitar > 0) {
+            if (restanteParaDebitar.compareTo(BigDecimal.ZERO) > 0) {
                 loteFinal = estoqueService.debitarParaDispensacao(
                         dispReq.loteId(),
                         restanteParaDebitar,
@@ -1030,14 +1043,17 @@ public class SolicitacaoService {
                 .collect(Collectors.toMap(ItemSolicitacao::getId, Function.identity()));
         List<DispensacaoItem> dispensacoes = dispensacaoRepository.findAllBySolicitacaoIdWithDetalhes(sol.getId())
                 .stream().filter(d -> !d.isEstornada()).toList();
-        Map<String, Integer> jaConferidoPorItemELote = mapearJaConferidoPorItemELote(sol.getId());
-        Map<String, Integer> dispensadoPorItemELote = new HashMap<>();
+        Map<String, BigDecimal> jaConferidoPorItemELote = mapearJaConferidoPorItemELote(sol.getId());
+        Map<String, BigDecimal> dispensadoPorItemELote = new HashMap<>();
         for (DispensacaoItem d : dispensacoes) {
             String key = d.getItemSolicitacao().getId() + "|" + d.getLote().getId();
-            dispensadoPorItemELote.merge(key, d.getQuantidadeDispensada(), Integer::sum);
+            dispensadoPorItemELote.merge(key, d.getQuantidadeDispensada(), BigDecimal::add);
         }
-        for (Map.Entry<String, Integer> entry : jaConferidoPorItemELote.entrySet()) {
-            dispensadoPorItemELote.computeIfPresent(entry.getKey(), (k, v) -> Math.max(0, v - entry.getValue()));
+        for (Map.Entry<String, BigDecimal> entry : jaConferidoPorItemELote.entrySet()) {
+            dispensadoPorItemELote.computeIfPresent(entry.getKey(), (k, v) -> {
+                BigDecimal diff = v.subtract(entry.getValue());
+                return diff.compareTo(BigDecimal.ZERO) > 0 ? diff : BigDecimal.ZERO;
+            });
         }
 
         LocalDateTime agora = LocalDateTime.now();
@@ -1049,23 +1065,24 @@ public class SolicitacaoService {
             throw new SfarDomainException("Informe ao menos um item com quantidade para registrar a devolução.");
         }
 
-        Map<String, Integer> informadoAcumulado = new HashMap<>();
+        Map<String, BigDecimal> informadoAcumulado = new HashMap<>();
         for (var itemReq : itensReq) {
             ItemSolicitacao item = itensPorId.get(itemReq.itemSolicitacaoId());
             if (item == null) {
                 throw new SfarDomainException("Item " + itemReq.itemSolicitacaoId() + " não pertence a esta solicitação.");
             }
             String key = item.getId() + "|" + itemReq.loteId();
-            int disponivelParaDevolucao = dispensadoPorItemELote.getOrDefault(key, 0);
-            int totalInformado = informadoAcumulado.getOrDefault(key, 0) + itemReq.quantidadeInformada();
-            if (disponivelParaDevolucao == 0) {
+            BigDecimal disponivelParaDevolucao = dispensadoPorItemELote.getOrDefault(key, BigDecimal.ZERO);
+            BigDecimal totalInformado = informadoAcumulado.getOrDefault(key, BigDecimal.ZERO).add(itemReq.quantidadeInformada());
+            if (disponivelParaDevolucao.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new SfarDomainException(
                         "Não há saldo restante elegível para devolução do item " + item.getProduto().getNome() + " neste lote.");
             }
-            if (totalInformado > disponivelParaDevolucao) {
+            if (totalInformado.compareTo(disponivelParaDevolucao) > 0) {
                 throw new SfarDomainException(
                         "A quantidade informada para devolução de " + item.getProduto().getNome()
-                                + " excede o saldo restante elegível neste lote (" + disponivelParaDevolucao + ").");
+                                + " excede o saldo restante elegível neste lote ("
+                                + disponivelParaDevolucao.stripTrailingZeros().toPlainString() + ").");
             }
             Lote lote = loteRepository.findById(itemReq.loteId())
                     .orElseThrow(() -> new IdNotFoundException(itemReq.loteId(), "Lote"));
@@ -1108,21 +1125,24 @@ public class SolicitacaoService {
                 .collect(Collectors.toMap(ItemSolicitacao::getId, Function.identity()));
         List<DispensacaoItem> dispensacoes = dispensacaoRepository.findAllBySolicitacaoIdWithDetalhes(sol.getId())
                 .stream().filter(d -> !d.isEstornada()).toList();
-        Map<String, Integer> jaConferidoPorItemELote = mapearJaConferidoPorItemELote(sol.getId());
-        Map<String, Integer> dispensadoPorItemELote = new HashMap<>();
+        Map<String, BigDecimal> jaConferidoPorItemELote = mapearJaConferidoPorItemELote(sol.getId());
+        Map<String, BigDecimal> dispensadoPorItemELote = new HashMap<>();
         for (DispensacaoItem d : dispensacoes) {
             String key = d.getItemSolicitacao().getId() + "|" + d.getLote().getId();
-            dispensadoPorItemELote.merge(key, d.getQuantidadeDispensada(), Integer::sum);
+            dispensadoPorItemELote.merge(key, d.getQuantidadeDispensada(), BigDecimal::add);
         }
-        for (Map.Entry<String, Integer> entry : jaConferidoPorItemELote.entrySet()) {
-            dispensadoPorItemELote.computeIfPresent(entry.getKey(), (k, v) -> Math.max(0, v - entry.getValue()));
+        for (Map.Entry<String, BigDecimal> entry : jaConferidoPorItemELote.entrySet()) {
+            dispensadoPorItemELote.computeIfPresent(entry.getKey(), (k, v) -> {
+                BigDecimal diff = v.subtract(entry.getValue());
+                return diff.compareTo(BigDecimal.ZERO) > 0 ? diff : BigDecimal.ZERO;
+            });
         }
 
         LocalDateTime agora = LocalDateTime.now();
         boolean regularizadoNoPrazo = sol.getDataLimiteDevolucaoKit() == null
                 || !agora.isAfter(sol.getDataLimiteDevolucaoKit());
 
-        Map<String, Integer> conferidoPorItemELote = new HashMap<>();
+        Map<String, BigDecimal> conferidoPorItemELote = new HashMap<>();
         List<ConferirDevolucaoRequest.ItemConferenciaRequest> itensOrdenados = request.itens().stream()
                 .sorted(Comparator.comparing(ConferirDevolucaoRequest.ItemConferenciaRequest::loteId)
                         .thenComparing(ConferirDevolucaoRequest.ItemConferenciaRequest::itemSolicitacaoId))
@@ -1133,16 +1153,17 @@ public class SolicitacaoService {
                 throw new SfarDomainException("Item " + confReq.itemSolicitacaoId() + " não pertence a esta solicitação.");
             }
             String key = item.getId() + "|" + confReq.loteId();
-            int saldoParaConferir = dispensadoPorItemELote.getOrDefault(key, 0);
-            int totalConferido = conferidoPorItemELote.getOrDefault(key, 0) + confReq.quantidade();
-            if (saldoParaConferir == 0) {
+            BigDecimal saldoParaConferir = dispensadoPorItemELote.getOrDefault(key, BigDecimal.ZERO);
+            BigDecimal totalConferido = conferidoPorItemELote.getOrDefault(key, BigDecimal.ZERO).add(confReq.quantidade());
+            if (saldoParaConferir.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new SfarDomainException(
                         "Não há saldo restante pendente de conferência para " + item.getProduto().getNome() + " neste lote.");
             }
-            if (totalConferido > saldoParaConferir) {
+            if (totalConferido.compareTo(saldoParaConferir) > 0) {
                 throw new SfarDomainException(
                         "A soma das destinações de " + item.getProduto().getNome()
-                                + " excede o saldo pendente de conferência no lote (" + saldoParaConferir + ").");
+                                + " excede o saldo pendente de conferência no lote ("
+                                + saldoParaConferir.stripTrailingZeros().toPlainString() + ").");
             }
 
             Lote lote = loteRepository.findById(confReq.loteId())
@@ -1193,13 +1214,13 @@ public class SolicitacaoService {
 
         // Para Kit Cirúrgico, exige destinação integral de 100% do saldo dispensado pendente antes de concluir
         if (sol.getCategoria() == CategoriaSolicitacao.KIT_CIRURGICO) {
-            for (Map.Entry<String, Integer> entry : dispensadoPorItemELote.entrySet()) {
-                int pendente = entry.getValue();
-                if (pendente <= 0) {
+            for (Map.Entry<String, BigDecimal> entry : dispensadoPorItemELote.entrySet()) {
+                BigDecimal pendente = entry.getValue();
+                if (pendente.compareTo(BigDecimal.ZERO) <= 0) {
                     continue;
                 }
-                int conferidoAgora = conferidoPorItemELote.getOrDefault(entry.getKey(), 0);
-                if (conferidoAgora < pendente) {
+                BigDecimal conferidoAgora = conferidoPorItemELote.getOrDefault(entry.getKey(), BigDecimal.ZERO);
+                if (conferidoAgora.compareTo(pendente) < 0) {
                     throw new SfarDomainException(
                             "Para concluir a conferência do kit cirúrgico, informe a destinação integral de todos os itens dispensados pendentes.");
                 }
@@ -1343,33 +1364,15 @@ public class SolicitacaoService {
 
     @Transactional
     public int processarAlertasContingenciasVencidas() {
-        LocalDateTime agora = LocalDateTime.now();
-        List<Solicitacao> vencidas = solicitacaoRepository.findContingenciasVencidasGlobal(agora);
-        for (Solicitacao sol : vencidas) {
-            notificacaoService.notificarUsuario(
-                    sol.getMedico(),
-                    "Contingência com regularização vencida: " + sol.getNumeroProtocolo(),
-                    "O prazo de 48 horas úteis para regularização da contingência " + sol.getNumeroProtocolo()
-                            + " expirou. Novas contingências permanecem suspensas até a regularização.",
-                    TipoReferenciaNotificacao.CONTINGENCIA,
-                    sol.getId(),
-                    true);
-            notificacaoService.notificarFarmaceuticos(
-                    "Contingência pendente em atraso: " + sol.getNumeroProtocolo(),
-                    "A contingência " + sol.getNumeroProtocolo() + " (Dr(a). " + sol.getMedico().getNome()
-                            + ") ultrapassou o prazo de 48 horas úteis sem regularização.",
-                    TipoReferenciaNotificacao.CONTINGENCIA,
-                    sol.getId(),
-                    true);
-        }
-        return vencidas.size();
+        // Contingências não geram suspensão nem bloqueio para médicos; mantido como no-op idempotente para compatibilidade das rotinas.
+        return 0;
     }
 
-    private Map<String, Integer> mapearJaConferidoPorItemELote(Long solicitacaoId) {
-        Map<String, Integer> mapa = new HashMap<>();
+    private Map<String, BigDecimal> mapearJaConferidoPorItemELote(Long solicitacaoId) {
+        Map<String, BigDecimal> mapa = new HashMap<>();
         for (ConferenciaDevolucaoItem conf : conferenciaRepository.findAllBySolicitacaoIdWithDetalhes(solicitacaoId)) {
             String key = conf.getItemSolicitacao().getId() + "|" + conf.getLote().getId();
-            mapa.merge(key, conf.getQuantidade(), Integer::sum);
+            mapa.merge(key, conf.getQuantidade(), BigDecimal::add);
         }
         return mapa;
     }
@@ -1401,39 +1404,41 @@ public class SolicitacaoService {
         }
         Map<Long, List<ReservaKitItem>> reservasPorItem = new HashMap<>();
         for (ReservaKitItem r : reservasAtivas) {
-            if (r.isAtiva() && r.getQuantidadeReservada() > 0) {
+            if (r.isAtiva() && r.getQuantidadeReservada().compareTo(BigDecimal.ZERO) > 0) {
                 reservasPorItem
                         .computeIfAbsent(r.getItemSolicitacao().getId(), k -> new ArrayList<>())
                         .add(r);
             }
         }
         List<ReservaKitItem> paraLiberar = new ArrayList<>();
-        Map<ReservaKitItem, Integer> qtdPorReserva = new java.util.IdentityHashMap<>();
+        Map<ReservaKitItem, BigDecimal> qtdPorReserva = new java.util.IdentityHashMap<>();
         for (ItemSolicitacao item : itens) {
             List<ReservaKitItem> lista = reservasPorItem.get(item.getId());
             if (lista == null || lista.isEmpty()) {
                 continue;
             }
-            int totalReservado = lista.stream().mapToInt(ReservaKitItem::getQuantidadeReservada).sum();
-            int excesso = totalReservado - item.getQuantidadeRestante();
-            if (excesso <= 0) {
+            BigDecimal totalReservado = lista.stream()
+                    .map(ReservaKitItem::getQuantidadeReservada)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal excesso = totalReservado.subtract(item.getQuantidadeRestante());
+            if (excesso.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
             lista.sort(Comparator.comparing(r -> r.getLote().getId()));
             for (ReservaKitItem r : lista) {
-                if (excesso <= 0) {
+                if (excesso.compareTo(BigDecimal.ZERO) <= 0) {
                     break;
                 }
-                int liberar = Math.min(excesso, r.getQuantidadeReservada());
+                BigDecimal liberar = excesso.min(r.getQuantidadeReservada());
                 paraLiberar.add(r);
                 qtdPorReserva.put(r, liberar);
-                excesso -= liberar;
+                excesso = excesso.subtract(liberar);
             }
         }
         // Adquire locks de lote em ordem determinística (lote.id ASC) para evitar deadlock
         paraLiberar.sort(Comparator.comparing(r -> r.getLote().getId()));
         for (ReservaKitItem r : paraLiberar) {
-            int liberar = qtdPorReserva.get(r);
+            BigDecimal liberar = qtdPorReserva.get(r);
             estoqueService.liberarReservaKit(
                     r.getLote().getId(),
                     liberar,
@@ -1441,10 +1446,10 @@ public class SolicitacaoService {
                     motivo,
                     null,
                     sol.getId());
-            if (liberar == r.getQuantidadeReservada()) {
+            if (liberar.compareTo(r.getQuantidadeReservada()) == 0) {
                 r.encerrar(agora);
             } else {
-                r.setQuantidadeReservada(r.getQuantidadeReservada() - liberar);
+                r.setQuantidadeReservada(r.getQuantidadeReservada().subtract(liberar));
             }
             reservaKitRepository.save(r);
         }
@@ -1539,9 +1544,15 @@ public class SolicitacaoService {
         sol.definirPacienteAvulso(textoLivre);
     }
 
+    private enum PoliticaControleEspecial {
+        APENAS_NORMAIS,
+        APENAS_CONTROLADOS,
+        AMBOS
+    }
+
     private Map<Long, Produto> validarECarregarProdutos(
             List<ItemSolicitacaoCreateRequest> itens,
-            boolean exigirControleEspecial) {
+            PoliticaControleEspecial politica) {
         Set<Long> produtosUnicos = new HashSet<>();
         Map<Long, Produto> produtosPorId = new HashMap<>();
         for (ItemSolicitacaoCreateRequest itemReq : itens) {
@@ -1553,9 +1564,14 @@ public class SolicitacaoService {
             if (!produto.isAtivo()) {
                 throw new SfarDomainException("O produto " + produto.getNome() + " está inativo no catálogo.");
             }
-            if (exigirControleEspecial && !produto.isControleEspecial()) {
+            if (politica == PoliticaControleEspecial.APENAS_CONTROLADOS && !produto.isControleEspecial()) {
                 throw new SfarDomainException(
                         "O produto " + produto.getNome() + " não é um medicamento de controle especial.");
+            }
+            if (politica == PoliticaControleEspecial.APENAS_NORMAIS && produto.isControleEspecial()) {
+                throw new SfarDomainException(
+                        "O produto " + produto.getNome()
+                                + " é um medicamento controlado e deve ser solicitado exclusivamente em uma Solicitação de Controlados.");
             }
             produtosPorId.put(produto.getId(), produto);
         }
@@ -1619,7 +1635,7 @@ public class SolicitacaoService {
                 .findAllBySolicitacaoIdWithDetalhes(carregada.getId());
         List<HistoricoSolicitacao> historico = historicoRepository.findAllBySolicitacaoIdWithUsuario(carregada.getId());
 
-        Map<Long, Integer> saldos = Collections.emptyMap();
+        Map<Long, BigDecimal> saldos = Collections.emptyMap();
         Map<Long, Double> medias = Collections.emptyMap();
         if (visaoFarmaceutico) {
             saldos = estoqueService.consultarSaldoDisponivelPorProdutos();

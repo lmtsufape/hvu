@@ -2,12 +2,16 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .divCentral {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .flexStyle {
@@ -16,6 +20,8 @@
   justify-content: center;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 128px) {
@@ -36,7 +42,7 @@
 
   .divPai {
     width: 100%;
-    max-width: 100vw;
+    max-width: 100%;
     padding: 0;
     margin: 0 auto;
     box-sizing: border-box;

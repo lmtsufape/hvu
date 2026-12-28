@@ -1572,6 +1572,11 @@ public class Facade {
         return tutorServiceInterface.saveTutor(request.getTutor().convertToEntity());
     }
 
+    public ContadorProntuarioResponse consultarValorInicialProntuario() {
+        ContadorProntuario contador = codigoProntuarioService.consultarContador();
+        return new ContadorProntuarioResponse(contador);
+    }
+
     public ContadorProntuarioResponse definirValorInicialProntuario(
             ValorInicialProntuarioRequest request) {
 

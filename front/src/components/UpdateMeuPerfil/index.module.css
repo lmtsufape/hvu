@@ -184,6 +184,35 @@
   box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14);
 }
 
+.input:disabled {
+  background-color: #f4f6f5;
+  color: #4b5952;
+  cursor: not-allowed;
+}
+
+.configuredBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: #eef8f3;
+  border: 1px solid #bfe0cf;
+  color: #285b43;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.validationBanner {
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background-color: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .errorText {
   font-size: 12px;
   font-weight: 500;

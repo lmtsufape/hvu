@@ -16,6 +16,7 @@ import br.edu.ufape.hvu.sfar.farmaceutico.dto.FarmaceuticoResumoResponse;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
 import br.edu.ufape.hvu.sfar.shared.integration.KeycloakFarmaciaPort;
 import br.edu.ufape.hvu.sfar.shared.integration.UsuarioLookupPort;
+import br.edu.ufape.hvu.sfar.shared.validation.SfarValidationUtils;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -53,6 +54,11 @@ public class FarmaceuticoService {
         String crfNormalizado = FarmaceuticoMapper.normalizarCrf(request.crf());
         String emailNormalizado = FarmaceuticoMapper.normalizarEmail(request.email());
         String cpfNormalizado = request.cpf().trim();
+
+        SfarValidationUtils.validarNomeCompleto(request.nome());
+        SfarValidationUtils.validarEmailComDominio(emailNormalizado);
+        SfarValidationUtils.validarTelefoneOpcional(request.telefone());
+        SfarValidationUtils.validarCrf(crfNormalizado);
 
         if (farmaceuticoRepository.existsByCrf(crfNormalizado)) {
             throw new DuplicateAccountException("farmacêutico", "CRF");
@@ -94,6 +100,11 @@ public class FarmaceuticoService {
         String crfNormalizado = FarmaceuticoMapper.normalizarCrf(request.crf());
         String emailNormalizado = FarmaceuticoMapper.normalizarEmail(request.email());
 
+        SfarValidationUtils.validarNomeCompleto(request.nome());
+        SfarValidationUtils.validarEmailComDominio(emailNormalizado);
+        SfarValidationUtils.validarTelefoneOpcional(request.telefone());
+        SfarValidationUtils.validarCrf(crfNormalizado);
+
         if (farmaceuticoRepository.existsByCrfAndIdNot(crfNormalizado, id)) {
             throw new DuplicateAccountException("farmacêutico", "CRF");
         }
@@ -133,6 +144,11 @@ public class FarmaceuticoService {
         String emailNormalizado = FarmaceuticoMapper.normalizarEmail(emailOrigem);
         String cpfNormalizado = request.cpf().trim();
         String telefone = request.telefone() == null ? null : request.telefone().trim();
+
+        SfarValidationUtils.validarNomeCompleto(request.nome());
+        SfarValidationUtils.validarEmailComDominio(emailNormalizado);
+        SfarValidationUtils.validarTelefoneOpcional(telefone);
+        SfarValidationUtils.validarCrf(crfNormalizado);
 
         if (farmaceuticoRepository.existsByCrf(crfNormalizado)) {
             throw new DuplicateAccountException("farmacêutico", "CRF");

@@ -44,7 +44,8 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
     @Query("""
             SELECT new br.edu.ufape.hvu.sfar.produto.dto.ProdutoOptionResponse(
-                p.id, p.codigo, p.nome, p.unidadeMedida, p.controleEspecial, p.exigeReceituario
+                p.id, p.codigo, p.nome, p.unidadeMedida, p.controleEspecial, p.exigeReceituario,
+                p.fracionavel, p.conteudoPorUnidade, p.unidadeConteudo
             )
             FROM Produto p
             WHERE p.ativo = true

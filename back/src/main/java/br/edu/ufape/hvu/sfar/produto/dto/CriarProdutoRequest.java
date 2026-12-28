@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.produto.dto;
 
+import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -45,6 +46,31 @@ public record CriarProdutoRequest(
         @Min(value = 0, message = "Estoque máximo deve ser maior ou igual a zero.")
         Integer estoqueMaximo,
 
-        Boolean ativo
+        Boolean ativo,
+
+        Boolean fracionavel,
+
+        @DecimalMin(value = "0.001", message = "Conteúdo por unidade deve ser maior que zero.")
+        BigDecimal conteudoPorUnidade,
+
+        @Size(max = 30, message = "Unidade de conteúdo deve ter no máximo 30 caracteres.")
+        String unidadeConteudo
 ) {
+    public CriarProdutoRequest(
+            String codigo,
+            String nome,
+            String descricao,
+            String categoria,
+            String unidadeMedida,
+            Double valorUnitario,
+            String documentoRegistro,
+            Boolean controleEspecial,
+            Boolean exigeReceituario,
+            Integer estoqueMinimo,
+            Integer estoqueMaximo,
+            Boolean ativo) {
+        this(codigo, nome, descricao, categoria, unidadeMedida, valorUnitario, documentoRegistro,
+                controleEspecial, exigeReceituario, estoqueMinimo, estoqueMaximo, ativo,
+                false, null, null);
+    }
 }

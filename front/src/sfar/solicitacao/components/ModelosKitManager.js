@@ -17,7 +17,12 @@ import {
   alterarStatusModeloKit,
   excluirModeloKit,
 } from "../services/solicitacaoService";
-import { extractApiErrorMessage } from "../utils/solicitacaoUtils";
+import {
+  extractApiErrorMessage,
+  formatQtdSolicitacao,
+  getUnidadeConsumoProduto,
+  parseQtdSolicitacao,
+} from "../utils/solicitacaoUtils";
 
 function ModelosKitManager() {
   const [modelos, setModelos] = useState([]);
@@ -70,7 +75,9 @@ function ModelosKitManager() {
         produtoId: i.produtoId,
         produtoCodigo: i.produtoCodigo,
         produtoNome: i.produtoNome,
-        quantidadePadrao: i.quantidadePadrao,
+        unidadeMedida: i.unidadeMedida,
+        fracionavel: Boolean(i.fracionavel),
+        quantidadePadrao: String(i.quantidadePadrao),
         observacao: i.observacao || "",
       }))
     );
@@ -91,7 +98,9 @@ function ModelosKitManager() {
         produtoId: prod.id,
         produtoCodigo: prod.codigo,
         produtoNome: prod.nome,
-        quantidadePadrao: 1,
+        unidadeMedida: getUnidadeConsumoProduto(prod),
+        fracionavel: Boolean(prod.fracionavel),
+        quantidadePadrao: "1",
         observacao: "",
       },
     ]);
@@ -117,7 +126,7 @@ function ModelosKitManager() {
         ativo: editando ? editando.ativo : true,
         itens: itens.map((i) => ({
           produtoId: Number(i.produtoId),
-          quantidadePadrao: Number(i.quantidadePadrao),
+          quantidadePadrao: parseQtdSolicitacao(i.quantidadePadrao),
           observacao: (i.observacao || "").trim() || null,
         })),
       };
@@ -182,7 +191,16 @@ function ModelosKitManager() {
       label: "Composição",
       render: (row) => (
         <span style={{ fontSize: 13 }}>
-          {(row.itens || []).map((i) => `${i.produtoNome} (${i.quantidadePadrao})`).join(", ")}
+          {(row.itens || [])
+            .map((i) => {
+              const qtd = `${formatQtdSolicitacao(i.quantidadePadrao)}${
+                i.unidadeMedida ? ` ${i.unidadeMedida}` : ""
+              }`;
+              return i.observacao
+                ? `${i.produtoNome} (${qtd} — ${i.observacao})`
+                : `${i.produtoNome} (${qtd})`;
+            })
+            .join(", ")}
         </span>
       ),
     },
@@ -335,21 +353,29 @@ function ModelosKitManager() {
                               <strong>{item.produtoNome}</strong>
                             </td>
                             <td>
-                              <input
-                                type="number"
-                                min={1}
-                                className={ui.formControl}
-                                value={item.quantidadePadrao}
-                                onChange={(e) =>
-                                  setItens((prev) =>
-                                    prev.map((x) =>
-                                      x.produtoId === item.produtoId
-                                        ? { ...x, quantidadePadrao: Number(e.target.value) }
-                                        : x
+                              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <input
+                                  type="number"
+                                  min={item.fracionavel ? "0.001" : "1"}
+                                  step={item.fracionavel ? "any" : "1"}
+                                  className={ui.formControl}
+                                  value={item.quantidadePadrao}
+                                  onChange={(e) =>
+                                    setItens((prev) =>
+                                      prev.map((x) =>
+                                        x.produtoId === item.produtoId
+                                          ? { ...x, quantidadePadrao: e.target.value }
+                                          : x
+                                      )
                                     )
-                                  )
-                                }
-                              />
+                                  }
+                                />
+                                {item.unidadeMedida && (
+                                  <span style={{ fontSize: 12, color: "#6B7280", whiteSpace: "nowrap" }}>
+                                    {item.unidadeMedida}
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td>
                               <input

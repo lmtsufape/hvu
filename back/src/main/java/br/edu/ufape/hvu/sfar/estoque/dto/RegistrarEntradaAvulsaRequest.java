@@ -44,6 +44,27 @@ public record RegistrarEntradaAvulsaRequest(
         String motivo,
 
         @Size(max = 2000, message = "Observação deve ter no máximo 2000 caracteres.")
-        String observacao
+        String observacao,
+
+        @DecimalMin(value = "0.001", message = "Conteúdo por frasco/unidade deve ser maior que zero.")
+        BigDecimal conteudoPorUnidade,
+
+        @Size(max = 30, message = "Unidade de conteúdo deve ter no máximo 30 caracteres.")
+        String unidadeConteudo
 ) {
+    public RegistrarEntradaAvulsaRequest(
+            Long produtoId,
+            String numeroLote,
+            String fabricante,
+            LocalDate dataFabricacao,
+            LocalDate dataValidade,
+            Integer quantidade,
+            BigDecimal valorUnitarioCompra,
+            String localizacaoArmazenamento,
+            String motivo,
+            String observacao) {
+        this(produtoId, numeroLote, fabricante, dataFabricacao, dataValidade,
+                quantidade, valorUnitarioCompra, localizacaoArmazenamento, motivo, observacao,
+                null, null);
+    }
 }

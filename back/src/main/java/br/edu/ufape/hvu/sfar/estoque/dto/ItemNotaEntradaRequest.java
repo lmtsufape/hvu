@@ -37,6 +37,24 @@ public record ItemNotaEntradaRequest(
         BigDecimal valorUnitarioCompra,
 
         @Size(max = 120, message = "Localização de armazenamento deve ter no máximo 120 caracteres.")
-        String localizacaoArmazenamento
+        String localizacaoArmazenamento,
+
+        @DecimalMin(value = "0.001", message = "Conteúdo por frasco/unidade deve ser maior que zero.")
+        BigDecimal conteudoPorUnidade,
+
+        @Size(max = 30, message = "Unidade de conteúdo deve ter no máximo 30 caracteres.")
+        String unidadeConteudo
 ) {
+    public ItemNotaEntradaRequest(
+            Long produtoId,
+            String numeroLote,
+            String fabricante,
+            LocalDate dataFabricacao,
+            LocalDate dataValidade,
+            Integer quantidade,
+            BigDecimal valorUnitarioCompra,
+            String localizacaoArmazenamento) {
+        this(produtoId, numeroLote, fabricante, dataFabricacao, dataValidade,
+                quantidade, valorUnitarioCompra, localizacaoArmazenamento, null, null);
+    }
 }

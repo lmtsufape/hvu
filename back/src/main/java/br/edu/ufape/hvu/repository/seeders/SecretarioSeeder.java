@@ -6,7 +6,6 @@ import br.edu.ufape.hvu.repository.SecretarioRepository;
 import com.github.javafaker.Faker;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import java.util.Locale;
 
 @Component
 @RequiredArgsConstructor
@@ -19,7 +18,7 @@ public class SecretarioSeeder {
             return;
         }
 
-        Faker faker = new Faker(Locale.forLanguageTag("pt-BR"));
+        Faker faker = SeederDataGenerator.novoFakerPtBr();
         Endereco endereco = usuarioSeeder.criarEndereco(faker);
 
         Secretario secretario = criarSecretario(faker, endereco);
@@ -28,11 +27,11 @@ public class SecretarioSeeder {
 
     protected Secretario criarSecretario(Faker faker, Endereco endereco) {
         Secretario secretario = new Secretario();
-        secretario.setNome("secretario");
+        secretario.setNome("Secretario HVU");
         secretario.setEmail("secretario@secretario.com");
-        secretario.setTelefone(faker.phoneNumber().phoneNumber());
+        secretario.setTelefone(SeederDataGenerator.gerarCelularPtBr());
         secretario.setDeleted(false);
-        secretario.setCpf(faker.idNumber().valid());
+        secretario.setCpf(SeederDataGenerator.gerarCpfValido());
         secretario.setEndereco(endereco);
         secretario.setUserId("d97732b6-3c8a-4495-bfc1-32ec0cb87d62"); // UUID do Keycloak
 

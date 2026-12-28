@@ -42,7 +42,7 @@ public class FarmaceuticoSfarSeeder implements SfarSeeder {
         Farmaceutico dev = new Farmaceutico();
         dev.setNome("Farmacêutico HVU (Dev)");
         dev.setEmail("farmaceutico@farmaceutico.com");
-        dev.setCpf("123.456.789-01");
+        dev.setCpf("529.982.247-25");
         dev.setTelefone("(87) 99999-0001");
         dev.setCrf(DEV_CRF);
         dev.setUserId(DEV_KEYCLOAK_USER_ID);

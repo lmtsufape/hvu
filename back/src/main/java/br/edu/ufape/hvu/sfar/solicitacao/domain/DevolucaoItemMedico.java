@@ -1,8 +1,10 @@
 package br.edu.ufape.hvu.sfar.solicitacao.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
-import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.shared.validation.SfarValidationUtils;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -39,8 +41,8 @@ public class DevolucaoItemMedico {
     @JoinColumn(name = "lote_id", nullable = false)
     private Lote lote;
 
-    @Column(name = "quantidade_informada", nullable = false)
-    private int quantidadeInformada;
+    @Column(name = "quantidade_informada", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidadeInformada;
 
     @Column(name = "observacao", length = 500)
     private String observacao;
@@ -55,17 +57,18 @@ public class DevolucaoItemMedico {
             Solicitacao solicitacao,
             ItemSolicitacao itemSolicitacao,
             Lote lote,
-            int quantidadeInformada,
+            BigDecimal quantidadeInformada,
             String observacao,
             LocalDateTime agora) {
-        if (quantidadeInformada <= 0) {
-            throw new SfarDomainException("A quantidade informada para devolução deve ser maior que zero.");
-        }
+        SfarValidationUtils.validarQuantidadePorTipoProduto(
+                quantidadeInformada,
+                itemSolicitacao.getProduto().isFracionavel() || lote.isFracionavel(),
+                itemSolicitacao.getProduto().getNome());
         DevolucaoItemMedico reg = new DevolucaoItemMedico();
         reg.solicitacao = solicitacao;
         reg.itemSolicitacao = itemSolicitacao;
         reg.lote = lote;
-        reg.quantidadeInformada = quantidadeInformada;
+        reg.quantidadeInformada = quantidadeInformada.setScale(3, RoundingMode.HALF_UP);
         reg.observacao = (observacao == null || observacao.isBlank()) ? null : observacao.trim();
         reg.conferido = false;
         reg.criadoEm = agora != null ? agora : LocalDateTime.now();

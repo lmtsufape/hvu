@@ -63,17 +63,26 @@ public class EstoqueMapper {
                 lote.getValorUnitarioCompra(),
                 totalInicial,
                 lote.getLocalizacaoArmazenamento(),
-                lote.getSituacao()
+                lote.getSituacao(),
+                lote.isFracionavel(),
+                lote.getConteudoPorUnidade(),
+                lote.getUnidadeConteudo(),
+                lote.getConteudoAbertoAtual(),
+                lote.getSaldoTotalConteudo()
         );
     }
 
     public LoteEstoqueResumoResponse toLoteEstoqueResumo(
             Lote lote,
-            Map<Long, Integer> saldoDisponivelPorProduto,
+            Map<Long, BigDecimal> saldoDisponivelPorProduto,
+            Map<Long, BigDecimal> unidadesEquivalentesPorProduto,
             Map<Long, LocalDateTime> ultimaMovPorLote) {
         Produto p = lote.getProduto();
-        int saldoProduto = saldoDisponivelPorProduto.getOrDefault(p.getId(), 0);
-        boolean abaixoMinimo = p.isAtivo() && p.getEstoqueMinimo() > 0 && saldoProduto < p.getEstoqueMinimo();
+        BigDecimal saldoProduto = saldoDisponivelPorProduto.getOrDefault(p.getId(), BigDecimal.ZERO);
+        BigDecimal unidadesEq = unidadesEquivalentesPorProduto.getOrDefault(p.getId(), BigDecimal.ZERO);
+        boolean abaixoMinimo = p.isAtivo()
+                && p.getEstoqueMinimo() > 0
+                && unidadesEq.compareTo(BigDecimal.valueOf(p.getEstoqueMinimo())) < 0;
         NotaEntrada nota = lote.getNotaEntrada();
 
         return new LoteEstoqueResumoResponse(
@@ -103,7 +112,12 @@ public class EstoqueMapper {
                 nota != null ? nota.getId() : null,
                 nota != null ? nota.getNumeroNotaFiscal() : null,
                 nota != null && nota.getFornecedor() != null ? nota.getFornecedor().getNome() : null,
-                ultimaMovPorLote.get(lote.getId())
+                ultimaMovPorLote.get(lote.getId()),
+                lote.isFracionavel(),
+                lote.getConteudoPorUnidade(),
+                lote.getUnidadeConteudo(),
+                lote.getConteudoAbertoAtual(),
+                lote.getSaldoTotalConteudo()
         );
     }
 

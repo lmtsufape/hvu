@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public record UltimaSolicitacaoRepetirResponse(
@@ -20,8 +21,11 @@ public record UltimaSolicitacaoRepetirResponse(
             String unidadeMedida,
             boolean controleEspecial,
             boolean exigeReceituario,
-            int quantidadeSolicitada,
-            String observacao
+            BigDecimal quantidadeSolicitada,
+            String observacao,
+            boolean fracionavel,
+            BigDecimal conteudoPorUnidade,
+            String unidadeConteudo
     ) {
     }
 }

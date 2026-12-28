@@ -132,11 +132,14 @@ public class ModeloKitService {
                         i.getProduto().getId(),
                         i.getProduto().getCodigo(),
                         i.getProduto().getNome(),
-                        i.getProduto().getUnidadeMedida(),
+                        i.getProduto().getUnidadeConsumo(),
                         i.getProduto().isControleEspecial(),
                         i.getProduto().isExigeReceituario(),
                         i.getQuantidadePadrao(),
-                        i.getObservacao()
+                        i.getObservacao(),
+                        i.getProduto().isFracionavel(),
+                        i.getProduto().getConteudoPorUnidade(),
+                        i.getProduto().getUnidadeConteudo()
                 ))
                 .toList();
         return new ModeloKitResponse(

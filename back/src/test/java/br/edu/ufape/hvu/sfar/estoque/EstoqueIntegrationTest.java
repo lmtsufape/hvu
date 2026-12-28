@@ -228,11 +228,12 @@ class EstoqueIntegrationTest {
         long notaId = nfJson.get("id").asLong();
         long loteId = nfJson.get("itens").get(0).get("loteId").asLong();
 
-        // Streaming do PDF salvo
+        // Streaming do PDF salvo (com X-Frame-Options SAMEORIGIN para visualização embutida)
         mockMvc.perform(get("/api/v1/sfar/notas-entrada/{id}/pdf", notaId)
                         .with(farmaceuticoJwt()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"))
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("inline")))
                 .andExpect(content().bytes(pdfBytes));
 
@@ -649,5 +650,60 @@ class EstoqueIntegrationTest {
                         .content(objectMapper.writeValueAsString(
                                 new AlterarValidadeLoteRequest(hoje.plusMonths(10), "   "))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deveControlarLoteFracionadoEmMlEntradaAjusteEBaixaEspecial() throws Exception {
+        Produto dipironaMl = new Produto();
+        dipironaMl.setCodigo("MED-ML-01");
+        dipironaMl.setNome("Dipirona Fracionável 10mL");
+        dipironaMl.setCategoria("Medicamento");
+        dipironaMl.setUnidadeMedida("FR");
+        dipironaMl.setValorUnitario(15.0);
+        dipironaMl.setFracionavel(true);
+        dipironaMl.setConteudoPorUnidade(new BigDecimal("10"));
+        dipironaMl.setUnidadeConteudo("mL");
+        dipironaMl.setEstoqueMinimo(2);
+        dipironaMl.setAtivo(true);
+        dipironaMl = produtoRepository.save(dipironaMl);
+
+        LocalDate hoje = LocalDate.now();
+        RegistrarEntradaAvulsaRequest entrada = new RegistrarEntradaAvulsaRequest(
+                dipironaMl.getId(), "LOT-ML-01", "Lab Frac", hoje.minusDays(5),
+                hoje.plusMonths(6), 3, new BigDecimal("15.00"), "G1", "Carga fracionada", null,
+                new BigDecimal("10"), "mL");
+
+        MvcResult criado = mockMvc.perform(post("/api/v1/sfar/estoque/lotes/entrada-avulsa")
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(entrada)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.quantidadeAtual").value(3))
+                .andExpect(jsonPath("$.conteudoPorUnidade").value(10))
+                .andExpect(jsonPath("$.saldoTotalConteudo").value(30))
+                .andReturn();
+        long loteId = objectMapper.readTree(criado.getResponse().getContentAsString()).get("loteId").asLong();
+
+        // Baixa especial fracionada: 5 mL -> 2 fechados + 5 mL abertos = 25 mL
+        mockMvc.perform(post("/api/v1/sfar/estoque/lotes/{id}/baixa-especial", loteId)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new BaixaEspecialLoteRequest(TipoBaixaEspecial.DESCARTE, new BigDecimal("5"), "Quebra parcial", null))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantidadeAtual").value(2))
+                .andExpect(jsonPath("$.conteudoAbertoAtual").value(5))
+                .andExpect(jsonPath("$.saldoTotalConteudo").value(25));
+
+        // Ajuste de inventário em frascos + mL abertos: 1 fechado + 3.5 mL abertos = 13.5 mL
+        mockMvc.perform(post("/api/v1/sfar/estoque/lotes/{id}/ajuste-inventario", loteId)
+                        .with(farmaceuticoJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AjusteInventarioRequest(1, "Conferência física", null, new BigDecimal("3.5"), new BigDecimal("10")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantidadeAtual").value(1))
+                .andExpect(jsonPath("$.conteudoAbertoAtual").value(3.5))
+                .andExpect(jsonPath("$.saldoTotalConteudo").value(13.5));
     }
 }

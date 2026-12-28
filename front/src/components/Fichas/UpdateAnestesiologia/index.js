@@ -220,6 +220,7 @@ export default function AnestesiologiaSteps({ animalId: animalIdProp, fichaId: f
           handleCheckboxChange={handleCheckboxChange}
           prevStep={prevStep}
           handleSubmit={handleSubmit}
+          medicoLogado={medicoLogado}
         />
       )}
 

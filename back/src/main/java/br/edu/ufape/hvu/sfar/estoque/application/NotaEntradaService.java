@@ -142,21 +142,34 @@ public class NotaEntradaService {
                     item.quantidade(),
                     item.valorUnitarioCompra(),
                     item.localizacaoArmazenamento(),
+                    item.conteudoPorUnidade(),
+                    item.unidadeConteudo(),
                     hoje);
             Lote loteSalvo = loteRepository.save(lote);
             lotesCriados.add(loteSalvo);
+
+            java.math.BigDecimal saldoInicialMov = loteSalvo.getSaldoTotalConteudo();
+            String detalheFracionado = loteSalvo.isFracionavel()
+                    ? String.format("%d %s × %s %s",
+                            loteSalvo.getQuantidadeInicial(),
+                            produto.getUnidadeMedida(),
+                            loteSalvo.getConteudoPorUnidade().stripTrailingZeros().toPlainString(),
+                            loteSalvo.getUnidadeConteudo())
+                    : null;
+            String obsMov = notaSalva.getProcessoVinculado() != null
+                    ? "Processo: " + notaSalva.getProcessoVinculado()
+                            + (detalheFracionado != null ? " (" + detalheFracionado + ")" : "")
+                    : detalheFracionado;
 
             MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
                     loteSalvo,
                     farmaceutico,
                     TipoMovimentacao.ENTRADA_NOTA,
-                    item.quantidade(),
-                    0,
-                    loteSalvo.getQuantidadeAtual(),
+                    saldoInicialMov,
+                    java.math.BigDecimal.ZERO,
+                    saldoInicialMov,
                     "Entrada via Nota Fiscal " + notaSalva.getNumeroNotaFiscal(),
-                    notaSalva.getProcessoVinculado() != null
-                            ? "Processo: " + notaSalva.getProcessoVinculado()
-                            : null,
+                    obsMov,
                     notaSalva.getId(),
                     agora);
             movimentacaoRepository.save(mov);

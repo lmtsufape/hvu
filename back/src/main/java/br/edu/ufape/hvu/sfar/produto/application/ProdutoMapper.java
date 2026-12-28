@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.produto.application;
 
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Component;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
@@ -28,7 +29,10 @@ public class ProdutoMapper {
                 request.controleEspecial(),
                 request.exigeReceituario(),
                 request.estoqueMinimo(),
-                request.estoqueMaximo()
+                request.estoqueMaximo(),
+                request.fracionavel(),
+                request.conteudoPorUnidade(),
+                request.unidadeConteudo()
         );
         produto.setAtivo(request.ativo() == null || request.ativo());
         return produto;
@@ -50,7 +54,10 @@ public class ProdutoMapper {
                 request.controleEspecial(),
                 request.exigeReceituario(),
                 request.estoqueMinimo(),
-                request.estoqueMaximo()
+                request.estoqueMaximo(),
+                request.fracionavel(),
+                request.conteudoPorUnidade(),
+                request.unidadeConteudo()
         );
         if (request.ativo() != null) {
             produto.setAtivo(request.ativo());
@@ -72,7 +79,10 @@ public class ProdutoMapper {
                 produto.isExigeReceituario(),
                 produto.getEstoqueMinimo(),
                 produto.getEstoqueMaximo(),
-                produto.isAtivo()
+                produto.isAtivo(),
+                produto.isFracionavel(),
+                produto.getConteudoPorUnidade(),
+                produto.getUnidadeConteudo()
         );
     }
 
@@ -100,7 +110,10 @@ public class ProdutoMapper {
                 produto.isExigeReceituario(),
                 produto.getEstoqueMinimo(),
                 produto.getEstoqueMaximo(),
-                produto.isAtivo()
+                produto.isAtivo(),
+                produto.isFracionavel(),
+                produto.getConteudoPorUnidade(),
+                produto.getUnidadeConteudo()
         );
     }
 
@@ -116,7 +129,10 @@ public class ProdutoMapper {
             Boolean controleEspecial,
             Boolean exigeReceituario,
             Integer estoqueMinimo,
-            Integer estoqueMaximo) {
+            Integer estoqueMaximo,
+            Boolean fracionavel,
+            BigDecimal conteudoPorUnidade,
+            String unidadeConteudo) {
         produto.setCodigo(normalizarObrigatorio(codigo));
         produto.setNome(normalizarObrigatorio(nome));
         produto.setDescricao(normalizarOpcional(descricao));
@@ -130,6 +146,10 @@ public class ProdutoMapper {
         produto.setExigeReceituario(Boolean.TRUE.equals(exigeReceituario));
         produto.setEstoqueMinimo(estoqueMinimo != null ? estoqueMinimo : 0);
         produto.setEstoqueMaximo(estoqueMaximo);
+        boolean isFrac = Boolean.TRUE.equals(fracionavel);
+        produto.setFracionavel(isFrac);
+        produto.setConteudoPorUnidade(isFrac ? conteudoPorUnidade : null);
+        produto.setUnidadeConteudo(isFrac ? normalizarOpcional(unidadeConteudo) : null);
     }
 
     private String normalizarObrigatorio(String valor) {

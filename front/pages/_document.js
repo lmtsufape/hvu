@@ -20,7 +20,9 @@ export default function Document() {
           src="//barra.brasil.gov.br/barra_2.0.js"
           type="text/javascript"
         ></script>
-        <style>{`
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
           html, body {
             margin: 0;
             padding: 0;
@@ -46,6 +48,8 @@ export default function Document() {
             flex: 1;
             display: flex;
             flex-direction: column;
+            min-width: 0;
+            width: 100%;
           }
           body > div:has(> [vw]),
           #vlibras-access-wrapper {
@@ -69,7 +73,9 @@ export default function Document() {
             margin: 0 !important;
             padding: 0 !important;
           }
-        `}</style>
+        `,
+          }}
+        />
       </Head>
       <body>
         <div

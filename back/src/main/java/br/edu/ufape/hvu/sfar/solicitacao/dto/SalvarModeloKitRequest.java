@@ -1,8 +1,10 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -30,11 +32,14 @@ public record SalvarModeloKitRequest(
             Long produtoId,
 
             @NotNull(message = "Quantidade padrão é obrigatória.")
-            @Positive(message = "Quantidade padrão deve ser maior que zero.")
-            Integer quantidadePadrao,
+            @DecimalMin(value = "0.001", message = "Quantidade padrão deve ser maior que zero.")
+            BigDecimal quantidadePadrao,
 
             @Size(max = 300, message = "Observação deve ter no máximo 300 caracteres.")
             String observacao
     ) {
+        public ItemModeloKitRequest(Long produtoId, Integer quantidadePadrao, String observacao) {
+            this(produtoId, quantidadePadrao != null ? BigDecimal.valueOf(quantidadePadrao) : null, observacao);
+        }
     }
 }

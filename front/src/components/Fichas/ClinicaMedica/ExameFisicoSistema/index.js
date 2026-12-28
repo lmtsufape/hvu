@@ -1,6 +1,7 @@
 /* components/Fichas/ClinicaMedica/Step2ExamesEtc.jsx
    ────────────────────────────────────────────────── */
 import "bootstrap/dist/css/bootstrap.min.css";
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 import styles from "./index.module.css";
 import VoltarButton from "../../../VoltarButton";
 import { VoltarWhiteButton } from "../../../WhiteButton";
@@ -350,7 +351,7 @@ export default function Step2ClinicaMedica({
           <div className={styles.assinaturaSombreada}>
               {medicoLogado ? (
                   <p style={{ margin: 0 }}>
-                      Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>, CRMV {medicoLogado.crmv}
+                      Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}
                   </p>
               ) : (
                   <p style={{ margin: 0 }}>Carregando dados do médico...</p>

@@ -35,7 +35,8 @@ function PageLogin() {
       </div>
 
       <ToastContainer
-        position="top-right"
+        position="bottom-right"
+        style={{ maxWidth: "min(360px, calc(100vw - 32px))" }}
         autoClose={2500}
         hideProgressBar={true}
         newestOnTop={false}

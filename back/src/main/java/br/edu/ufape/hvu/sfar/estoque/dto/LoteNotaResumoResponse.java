@@ -19,6 +19,11 @@ public record LoteNotaResumoResponse(
         BigDecimal valorUnitarioCompra,
         BigDecimal valorTotalInicial,
         String localizacaoArmazenamento,
-        SituacaoLote situacao
+        SituacaoLote situacao,
+        boolean fracionavel,
+        BigDecimal conteudoPorUnidade,
+        String unidadeConteudo,
+        BigDecimal conteudoAbertoAtual,
+        BigDecimal saldoTotalConteudo
 ) {
 }

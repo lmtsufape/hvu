@@ -5,6 +5,7 @@ import {
   STATUS_SOLICITACAO_META,
   formatDateBr,
   formatDateTimeBr,
+  formatQtdSolicitacao,
 } from "./solicitacaoUtils";
 
 const MARGIN_X = 14;
@@ -274,8 +275,10 @@ export function gerarSolicitacaoPdf(detalhe, { incluirHistorico = false } = {}) 
     detalhe.farmaceuticoNome
       ? `${detalhe.farmaceuticoNome}${detalhe.farmaceuticoCrf ? ` (${detalhe.farmaceuticoCrf})` : ""}`
       : "Aguardando atendimento",
-    detalhe.dataHoraOcorrencia ? "Data/Hora da Ocorrência" : "Entrega registrada",
-    detalhe.dataHoraOcorrencia
+    detalhe.contingencia && detalhe.dataHoraOcorrencia
+      ? "Data/Hora da Ocorrência"
+      : "Entrega registrada",
+    detalhe.contingencia && detalhe.dataHoraOcorrencia
       ? formatDateTimeBr(detalhe.dataHoraOcorrencia)
       : detalhe.entregueEm
         ? formatDateTimeBr(detalhe.entregueEm)
@@ -393,17 +396,21 @@ export function gerarSolicitacaoPdf(detalhe, { incluirHistorico = false } = {}) 
           ? disps
               .map(
                 (d) =>
-                  `Lote ${d.numeroLote} (Val. ${formatDateBr(d.dataValidade)}) — Qtd: ${
-                    d.quantidadeDispensada
-                  }${d.numeroReceituario ? ` · Rec.: ${d.numeroReceituario}` : ""}`
+                  `Lote ${d.numeroLote} (Val. ${formatDateBr(d.dataValidade)}${
+                    d.conteudoPorUnidadeLote
+                      ? ` · emb. ${formatQtdSolicitacao(d.conteudoPorUnidadeLote)} ${d.unidadeConteudoLote || "mL"}`
+                      : ""
+                  }) — Qtd: ${formatQtdSolicitacao(d.quantidadeDispensada)} ${item.unidadeMedida || ""}${
+                    d.numeroReceituario ? ` · Rec.: ${d.numeroReceituario}` : ""
+                  }`
               )
               .join("\n")
           : "Sem baixa de lote registrada";
 
       return [
         prodCol,
-        `${item.quantidadeSolicitada} ${item.unidadeMedida || ""}`.trim(),
-        `${item.quantidadeDispensada ?? 0} ${item.unidadeMedida || ""}`.trim(),
+        `${formatQtdSolicitacao(item.quantidadeSolicitada)} ${item.unidadeMedida || ""}`.trim(),
+        `${formatQtdSolicitacao(item.quantidadeDispensada ?? 0)} ${item.unidadeMedida || ""}`.trim(),
         lotesCol,
       ];
     });
@@ -433,7 +440,7 @@ export function gerarSolicitacaoPdf(detalhe, { incluirHistorico = false } = {}) 
       return [
         `${conf.produtoCodigo} — ${conf.produtoNome}\nLote ${conf.numeroLote} (Val. ${formatDateBr(conf.dataValidade)})`,
         destLabel,
-        String(conf.quantidade),
+        `${formatQtdSolicitacao(conf.quantidade)} ${conf.unidadeMedida || ""}`.trim(),
         detalhes,
       ];
     });

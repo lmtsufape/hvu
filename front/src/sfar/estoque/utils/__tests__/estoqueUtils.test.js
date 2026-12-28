@@ -12,6 +12,7 @@ import {
   validateEntradaAvulsaForm,
   validateAjusteInventarioForm,
   validateBaixaEspecialForm,
+  formatSaldoLoteResumo,
 } from "../estoqueUtils.js";
 
 test("getHojeLocalIso e formatadores de data respeitam formato local sem recuo UTC", () => {
@@ -141,4 +142,53 @@ test("validateAtualizarNotaEntradaForm e buildAtualizarNotaEntradaPayload valida
     atesteTecnico: "Conferido pelo farmacêutico",
     observacao: null,
   });
+});
+
+test("formatSaldoLoteResumo e validadores de ajuste/baixa suportam lote fracionado em mL", () => {
+  const loteFrac = {
+    fracionavel: true,
+    unidadeMedida: "FR",
+    quantidadeAtual: 2,
+    conteudoPorUnidade: 10,
+    unidadeConteudo: "mL",
+    conteudoAbertoAtual: 5,
+    saldoTotalConteudo: 25,
+  };
+  assert.equal(formatSaldoLoteResumo(loteFrac), "25 mL (2 FR × 10 mL + 5 mL aberto)");
+
+  // Ajuste em mL abertos alterado sem mudar frascos fechados é válido
+  assert.deepEqual(
+    validateAjusteInventarioForm(
+      { novoSaldo: 2, novoConteudoAberto: 3.5, novoConteudoPorUnidade: 10, justificativa: "Aferição" },
+      loteFrac.quantidadeAtual,
+      loteFrac
+    ),
+    {}
+  );
+
+  // mL abertos >= capacidade do frasco é rejeitado
+  assert.ok(
+    validateAjusteInventarioForm(
+      { novoSaldo: 2, novoConteudoAberto: 10, novoConteudoPorUnidade: 10, justificativa: "Aferição" },
+      loteFrac.quantidadeAtual,
+      loteFrac
+    ).novoConteudoAberto
+  );
+
+  // Baixa especial fracionada aceita decimal dentro do saldo total em mL
+  assert.deepEqual(
+    validateBaixaEspecialForm(
+      { tipoBaixa: "DESCARTE", quantidade: "4,5", justificativa: "Quebra" },
+      loteFrac.saldoTotalConteudo,
+      true
+    ),
+    {}
+  );
+  assert.ok(
+    validateBaixaEspecialForm(
+      { tipoBaixa: "DESCARTE", quantidade: "30", justificativa: "Quebra" },
+      loteFrac.saldoTotalConteudo,
+      true
+    ).quantidade
+  );
 });

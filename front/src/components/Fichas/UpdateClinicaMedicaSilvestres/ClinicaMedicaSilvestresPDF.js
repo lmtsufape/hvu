@@ -1,6 +1,7 @@
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
 import moment from 'moment';
+import { formatarCrmv, formatarDataOpcionalFicha, formatarProfilaxiaPdf } from '@/utils/fichaPdfFormatters';
 
 const styles = StyleSheet.create({
     page: { fontFamily: 'Helvetica', backgroundColor: '#FFFFFF', padding: 30, fontSize: 9 },
@@ -44,7 +45,7 @@ const ClinicaMedicaSilvestresPDF = ({ ficha, animal, tutor, medicoLogado }) => {
                           <View style={styles.row}><Text style={styles.label}>Espécie:</Text><Text style={styles.value}>{animal.raca?.especie?.nome || 'N/A'}</Text></View>
                           <View style={styles.row}><Text style={styles.label}>Raça:</Text><Text style={styles.value}>{animal.raca?.nome || 'N/A'}</Text></View>
                           <View style={styles.row}><Text style={styles.label}>Sexo:</Text><Text style={styles.value}>{animal.sexo || 'N/A'}</Text></View>
-                          <View style={styles.row}><Text style={styles.label}>Data de Nascimento:</Text><Text style={styles.value}>{animal.dataNascimento ? moment(animal.dataNascimento).format('DD/MM/YYYY') : 'N/A'}</Text></View>
+                          <View style={styles.row}><Text style={styles.label}>Data de Nascimento:</Text><Text style={styles.value}>{formatarDataOpcionalFicha(animal.dataNascimento) || 'N/A'}</Text></View>
                           <View style={styles.row}><Text style={styles.label}>Porte:</Text><Text style={styles.value}>{animal.raca?.porte || 'N/A'}</Text></View>
                           <View style={styles.row}><Text style={styles.label}>Alergias:</Text><Text style={styles.value}>{animal.alergias || 'N/A'}</Text></View>
                           <View style={styles.row}><Text style={styles.label}>Número de prontuário:</Text><Text style={styles.value}>{animal.codigoProntuario || 'N/A'}</Text></View>
@@ -60,8 +61,8 @@ const ClinicaMedicaSilvestresPDF = ({ ficha, animal, tutor, medicoLogado }) => {
 
                 <Text style={styles.sectionTitle}>Profilaxia</Text>
                 <View style={styles.subsection}>
-                    <View style={styles.row}><Text style={styles.label}>Controle de Ectoparasitos:</Text><Text style={styles.value}>{ficha.ectoparasitosDetalhes?.ectoparasitos === 'Sim' ? `${ficha.ectoparasitosDetalhes.produto || ''} em ${moment(ficha.ectoparasitosDetalhes.data).format('DD/MM/YYYY')}` : 'Não'}</Text></View>
-                    <View style={styles.rowLast}><Text style={styles.label}>Vermifugação:</Text><Text style={styles.value}>{ficha.vermifugacaoDetalhes?.vermifugacao === 'Sim' ? `${ficha.vermifugacaoDetalhes.produto || ''} em ${moment(ficha.vermifugacaoDetalhes.data).format('DD/MM/YYYY')}` : 'Não'}</Text></View>
+                    <View style={styles.row}><Text style={styles.label}>Controle de Ectoparasitos:</Text><Text style={styles.value}>{formatarProfilaxiaPdf(ficha.ectoparasitosDetalhes, 'ectoparasitos')}</Text></View>
+                    <View style={styles.rowLast}><Text style={styles.label}>Vermifugação:</Text><Text style={styles.value}>{formatarProfilaxiaPdf(ficha.vermifugacaoDetalhes, 'vermifugacao')}</Text></View>
                 </View>
 
                 <Text style={styles.sectionTitle}>Exame Físico Geral</Text>
@@ -110,7 +111,7 @@ const ClinicaMedicaSilvestresPDF = ({ ficha, animal, tutor, medicoLogado }) => {
 
                 <View style={styles.subsection}><View style={styles.rowLast}><Text style={styles.label}>Plantonista(s) Discente(s):</Text><Text style={styles.value}>{ficha.plantonistas || 'N/A'}</Text></View></View>
 
-                <View fixed>{medicoLogado && <Text style={styles.assinatura}>Assinado eletronicamente por Dr(a). {medicoLogado.nome}, CRMV {medicoLogado.crmv}</Text>}</View>
+                <View fixed>{medicoLogado && <Text style={styles.assinatura}>Assinado eletronicamente por Dr(a). {medicoLogado.nome}{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ''}</Text>}</View>
             </Page>
         </Document>
     );

@@ -1,8 +1,10 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -33,11 +35,20 @@ public record RegistrarDevolucaoMedicoRequest(
             Long loteId,
 
             @NotNull(message = "Quantidade devolvida é obrigatória.")
-            @Positive(message = "Quantidade devolvida deve ser maior que zero.")
-            Integer quantidadeInformada,
+            @DecimalMin(value = "0.001", message = "Quantidade devolvida deve ser maior que zero.")
+            BigDecimal quantidadeInformada,
 
             @Size(max = 500, message = "Observação do item deve ter no máximo 500 caracteres.")
             String observacao
     ) {
+        public ItemDevolucaoMedicoRequest(
+                Long itemSolicitacaoId,
+                Long loteId,
+                Integer quantidadeInformada,
+                String observacao) {
+            this(itemSolicitacaoId, loteId,
+                    quantidadeInformada != null ? BigDecimal.valueOf(quantidadeInformada) : null,
+                    observacao);
+        }
     }
 }

@@ -17,7 +17,7 @@ public record LoteEstoqueResumoResponse(
         String documentoRegistro,
         int estoqueMinimo,
         Integer estoqueMaximo,
-        int saldoDisponivelProduto,
+        BigDecimal saldoDisponivelProduto,
         boolean abaixoDoMinimo,
         String numeroLote,
         String fabricante,
@@ -32,6 +32,11 @@ public record LoteEstoqueResumoResponse(
         Long notaEntradaId,
         String numeroNotaFiscal,
         String fornecedorNome,
-        LocalDateTime ultimaMovimentacaoEm
+        LocalDateTime ultimaMovimentacaoEm,
+        boolean fracionavel,
+        BigDecimal conteudoPorUnidade,
+        String unidadeConteudo,
+        BigDecimal conteudoAbertoAtual,
+        BigDecimal saldoTotalConteudo
 ) {
 }

@@ -6,8 +6,11 @@ import { listarOpcoesProdutos } from "../../produto/services/produtoService";
 import { registrarEntradaAvulsa } from "../services/estoqueService";
 import {
   validateEntradaAvulsaForm,
+  parseNumeroDecimal,
+  formatQtd,
   extractApiErrorMessage,
 } from "../utils/estoqueUtils";
+import { UNIDADES_CONTEUDO_PADRAO } from "../../produto/utils/produtoUtils";
 
 const EMPTY_AVULSA = {
   produtoId: "",
@@ -20,6 +23,8 @@ const EMPTY_AVULSA = {
   localizacaoArmazenamento: "",
   motivo: "",
   observacao: "",
+  conteudoPorUnidade: "",
+  unidadeConteudo: "",
 };
 
 function EntradaAvulsaModal({
@@ -65,7 +70,18 @@ function EntradaAvulsaModal({
   if (!open) return null;
 
   const handleChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    if (field === "produtoId") {
+      const prod = produtosOpcoes.find((p) => String(p.id) === String(value));
+      setForm((prev) => ({
+        ...prev,
+        produtoId: value,
+        conteudoPorUnidade:
+          prod?.fracionavel && prod?.conteudoPorUnidade ? String(prod.conteudoPorUnidade) : "",
+        unidadeConteudo: prod?.fracionavel && prod?.unidadeConteudo ? prod.unidadeConteudo : "",
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, [field]: value }));
+    }
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
@@ -81,7 +97,9 @@ function EntradaAvulsaModal({
 
     setIsSubmitting(true);
     try {
-      const criado = await registrarEntradaAvulsa({
+      const capRaw = String(form.conteudoPorUnidade ?? "").trim();
+      const cap = capRaw !== "" ? parseNumeroDecimal(capRaw) : null;
+      const payload = {
         produtoId: Number(form.produtoId),
         numeroLote: form.numeroLote.trim(),
         fabricante: form.fabricante.trim(),
@@ -92,7 +110,12 @@ function EntradaAvulsaModal({
         localizacaoArmazenamento: form.localizacaoArmazenamento.trim() || null,
         motivo: form.motivo.trim(),
         observacao: form.observacao.trim() || null,
-      });
+      };
+      if (cap !== null && Number.isFinite(cap) && cap > 0) {
+        payload.conteudoPorUnidade = cap;
+        payload.unidadeConteudo = String(form.unidadeConteudo || "").trim() || "mL";
+      }
+      const criado = await registrarEntradaAvulsa(payload);
       toast.success("Entrada avulsa registrada no estoque com sucesso.");
       if (onSaved) await onSaved(criado);
       onClose();
@@ -256,6 +279,54 @@ function EntradaAvulsaModal({
                 />
                 {errors.valorUnitarioCompra && (
                   <span className={ui.formErrorText}>{errors.valorUnitarioCompra}</span>
+                )}
+              </div>
+
+              <div className={ui.formGroup}>
+                <label className={ui.formLabel} htmlFor="avulsa-conteudo">
+                  Conteúdo por frasco/ampola (opcional)
+                </label>
+                <input
+                  id="avulsa-conteudo"
+                  type="text"
+                  inputMode="decimal"
+                  className={`${ui.formControl} ${
+                    errors.conteudoPorUnidade ? ui.formControlError : ""
+                  }`}
+                  value={form.conteudoPorUnidade}
+                  onChange={(e) => handleChange("conteudoPorUnidade", e.target.value)}
+                  placeholder="Ex.: 10 (para 10 mL por frasco)"
+                  disabled={isSubmitting}
+                />
+                {errors.conteudoPorUnidade && (
+                  <span className={ui.formErrorText}>{errors.conteudoPorUnidade}</span>
+                )}
+              </div>
+
+              <div className={ui.formGroup}>
+                <label className={ui.formLabel} htmlFor="avulsa-un-conteudo">
+                  Unidade do conteúdo
+                </label>
+                <input
+                  id="avulsa-un-conteudo"
+                  type="text"
+                  list="sfar-avulsa-unidades-conteudo"
+                  className={ui.formControl}
+                  value={form.unidadeConteudo}
+                  onChange={(e) => handleChange("unidadeConteudo", e.target.value)}
+                  placeholder="Ex.: mL, mg, g"
+                  disabled={isSubmitting}
+                />
+                <datalist id="sfar-avulsa-unidades-conteudo">
+                  {UNIDADES_CONTEUDO_PADRAO.map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+                {Number(form.quantidade) > 0 && parseNumeroDecimal(form.conteudoPorUnidade) > 0 && (
+                  <span style={{ fontSize: 12, color: "var(--sfar-primary)" }}>
+                    Total: {formatQtd(Number(form.quantidade) * parseNumeroDecimal(form.conteudoPorUnidade))}{" "}
+                    {form.unidadeConteudo || "mL"}
+                  </span>
                 )}
               </div>
 
