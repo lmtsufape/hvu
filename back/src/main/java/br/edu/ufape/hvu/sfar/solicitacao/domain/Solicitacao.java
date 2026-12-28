@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -436,12 +437,11 @@ public class Solicitacao {
         this.contingenciaRegularizada = true;
         this.contingenciaRegularizadaEm = agora;
         this.observacaoRegularizacao = obs;
-        boolean noPrazo = this.prazoRegularizacaoContingencia == null || !agora.isAfter(this.prazoRegularizacaoContingencia);
         registrarEvento(
                 responsavel,
                 this.status,
                 this.status,
-                "Contingência comprovada pela farmácia" + (noPrazo ? " no prazo." : " após o prazo.") + " Registro: " + obs,
+                "Contingência comprovada pela farmácia. Registro: " + obs,
                 agora);
     }
 
@@ -491,6 +491,9 @@ public class Solicitacao {
         }
         StatusSolicitacao anterior = this.status;
         this.dataDevolucaoMedico = agora;
+        if (this.confirmadoRecebimentoEm == null) {
+            this.confirmadoRecebimentoEm = agora;
+        }
         this.tipoDevolucao = normalizar(tipoDevolucao) != null ? tipoDevolucao.trim() : "DEVOLUCAO_MATERIAIS";
         this.motivoDevolucao = motivo;
         this.observacoesDevolucao = normalizar(observacoesDevolucao);
@@ -572,12 +575,16 @@ public class Solicitacao {
             throw new SfarDomainException(
                     "A solicitação não pode ser dispensada no status atual (" + this.status + ").");
         }
-        boolean algumDispensado = this.itens.stream().anyMatch(i -> i.getQuantidadeDispensada() > 0);
+        boolean algumDispensado = this.itens.stream()
+                .anyMatch(i -> i.getQuantidadeDispensada() != null
+                        && i.getQuantidadeDispensada().compareTo(BigDecimal.ZERO) > 0);
         if (!algumDispensado) {
             throw new SfarDomainException("Informe a dispensação de ao menos um item antes de liberar para retirada.");
         }
         boolean atendimentoTotal = this.itens.stream()
-                .allMatch(i -> i.getQuantidadeDispensada() >= i.getQuantidadeSolicitada());
+                .allMatch(i -> i.getQuantidadeDispensada() != null
+                        && i.getQuantidadeSolicitada() != null
+                        && i.getQuantidadeDispensada().compareTo(i.getQuantidadeSolicitada()) >= 0);
 
         StatusSolicitacao anterior = this.status;
         StatusSolicitacao novoStatus = atendimentoTotal

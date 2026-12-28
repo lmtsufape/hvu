@@ -23,7 +23,7 @@ Sistema web de gestão de atendimentos clínicos veterinários, laboratório de 
 - **`ddl-auto: validate`**: nunca use `create`, `create-drop` ou `update`.
 - **Seeders (`common.seeders` / `repository.seeders`)**: apenas desenvolvimento local, nunca em produção.
 - **Testes de integração**: usam exclusivamente Testcontainers (`postgres:16.0`); nunca aponte para bancos compartilhados/produção.
-- **Migration mais recente**: `V46__criar_perfil_solicitante_sfar.sql` (próxima será `V47`).
+- **Migration mais recente**: `V48__controle_fracionado_e_prontuario_inicial.sql` (próxima será `V49`).
 
 ---
 

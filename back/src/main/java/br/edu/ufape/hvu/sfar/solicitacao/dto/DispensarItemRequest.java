@@ -1,6 +1,8 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -16,10 +18,13 @@ public record DispensarItemRequest(
         Long loteId,
 
         @NotNull(message = "Quantidade dispensada é obrigatória.")
-        @Positive(message = "Quantidade dispensada deve ser maior que zero.")
-        Integer quantidadeDispensada,
+        @DecimalMin(value = "0.001", message = "Quantidade dispensada deve ser maior que zero.")
+        BigDecimal quantidadeDispensada,
 
         @Size(max = 120, message = "Número do receituário deve ter no máximo 120 caracteres.")
         String numeroReceituario
 ) {
+    public DispensarItemRequest(Long itemSolicitacaoId, Long loteId, Integer quantidadeDispensada, String numeroReceituario) {
+        this(itemSolicitacaoId, loteId, quantidadeDispensada != null ? BigDecimal.valueOf(quantidadeDispensada) : null, numeroReceituario);
+    }
 }

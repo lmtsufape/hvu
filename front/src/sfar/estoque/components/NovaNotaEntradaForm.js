@@ -10,11 +10,14 @@ import { registrarNotaEntrada } from "../services/estoqueService";
 import {
   getHojeLocalIso,
   formatCurrencyBRL,
+  formatQtd,
+  parseNumeroDecimal,
   validateNotaEntradaForm,
   buildNotaEntradaPayload,
   validatePdfFile,
   extractApiErrorMessage,
 } from "../utils/estoqueUtils";
+import { UNIDADES_CONTEUDO_PADRAO } from "../../produto/utils/produtoUtils";
 
 function criarItemVazio() {
   return {
@@ -27,6 +30,8 @@ function criarItemVazio() {
     quantidade: "1",
     valorUnitarioCompra: "0",
     localizacaoArmazenamento: "",
+    conteudoPorUnidade: "",
+    unidadeConteudo: "",
   };
 }
 
@@ -82,7 +87,23 @@ function NovaNotaEntradaForm() {
 
   const handleItemChange = (index, field, value) => {
     setItens((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        if (field === "produtoId") {
+          const prod = produtos.find((p) => String(p.id) === String(value));
+          return {
+            ...item,
+            produtoId: value,
+            conteudoPorUnidade:
+              prod?.fracionavel && prod?.conteudoPorUnidade
+                ? String(prod.conteudoPorUnidade)
+                : "",
+            unidadeConteudo:
+              prod?.fracionavel && prod?.unidadeConteudo ? prod.unidadeConteudo : "",
+          };
+        }
+        return { ...item, [field]: value };
+      })
     );
     if (errors.itens) {
       setErrors((prev) => ({ ...prev, itens: undefined }));
@@ -430,6 +451,13 @@ function NovaNotaEntradaForm() {
             {itens.map((item, idx) => {
               const subtotal =
                 Number(item.quantidade || 0) * Number(item.valorUnitarioCompra || 0);
+              const prodSel = produtos.find((p) => String(p.id) === String(item.produtoId));
+              const capNum = parseNumeroDecimal(item.conteudoPorUnidade);
+              const qtdNum = Number(item.quantidade || 0);
+              const volumeTotal =
+                Number.isFinite(capNum) && capNum > 0 && Number.isFinite(qtdNum) && qtdNum > 0
+                  ? capNum * qtdNum
+                  : null;
               return (
                 <div
                   key={item.key}
@@ -450,6 +478,11 @@ function NovaNotaEntradaForm() {
                   >
                     <strong style={{ fontSize: 13 }}>
                       Item #{idx + 1} · Subtotal: {formatCurrencyBRL(subtotal)}
+                      {volumeTotal
+                        ? ` · Total fracionado: ${formatQtd(volumeTotal)} ${
+                            item.unidadeConteudo || prodSel?.unidadeConteudo || "mL"
+                          }`
+                        : ""}
                     </strong>
                     {itens.length > 1 && (
                       <SfarButton
@@ -566,6 +599,44 @@ function NovaNotaEntradaForm() {
                         }
                         disabled={isSubmitting}
                       />
+                    </div>
+
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>
+                        Conteúdo por {prodSel?.unidadeMedida || "frasco/ampola"}{" "}
+                        {prodSel?.fracionavel && <span className={ui.requiredMark}>*</span>}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={ui.formControl}
+                        placeholder="Ex.: 10 (para frasco de 10 mL)"
+                        value={item.conteudoPorUnidade}
+                        onChange={(e) =>
+                          handleItemChange(idx, "conteudoPorUnidade", e.target.value)
+                        }
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel}>Unidade do conteúdo</label>
+                      <input
+                        type="text"
+                        list="sfar-nf-unidades-conteudo"
+                        className={ui.formControl}
+                        placeholder="Ex.: mL, mg, g"
+                        value={item.unidadeConteudo}
+                        onChange={(e) =>
+                          handleItemChange(idx, "unidadeConteudo", e.target.value)
+                        }
+                        disabled={isSubmitting}
+                      />
+                      <datalist id="sfar-nf-unidades-conteudo">
+                        {UNIDADES_CONTEUDO_PADRAO.map((u) => (
+                          <option key={u} value={u} />
+                        ))}
+                      </datalist>
                     </div>
 
                     <div className={`${ui.formGroup} ${ui.formGroupFull}`}>

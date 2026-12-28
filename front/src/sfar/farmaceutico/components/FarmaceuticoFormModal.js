@@ -196,13 +196,16 @@ function FarmaceuticoFormModal({ open, farmaceuticoId, onClose, onSaved }) {
                   <input
                     id="farma-telefone"
                     type="text"
-                    className={ui.formControl}
+                    className={`${ui.formControl} ${errors.telefone ? ui.formControlError : ""}`}
                     placeholder="(87) 99999-0000"
                     value={form.telefone}
                     onChange={(e) => handleFieldChange("telefone", e.target.value)}
                     maxLength={30}
                     disabled={isSubmitting}
                   />
+                  {errors.telefone && (
+                    <span className={ui.formErrorText}>{errors.telefone}</span>
+                  )}
                 </div>
 
                 <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
@@ -248,10 +251,10 @@ function FarmaceuticoFormModal({ open, farmaceuticoId, onClose, onSaved }) {
                       id="farma-senha"
                       type="password"
                       className={`${ui.formControl} ${errors.senha ? ui.formControlError : ""}`}
-                      placeholder="Mínimo de 6 caracteres"
+                      placeholder="Mínimo de 8 caracteres"
                       value={form.senha}
                       onChange={(e) => handleFieldChange("senha", e.target.value)}
-                      maxLength={100}
+                      maxLength={128}
                       disabled={isSubmitting}
                     />
                     {errors.senha && (

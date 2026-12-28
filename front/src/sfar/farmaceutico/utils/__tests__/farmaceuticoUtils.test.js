@@ -40,6 +40,21 @@ test("validateFarmaceuticoForm valida obrigatórios no cadastro e dispensa cpf/s
     true
   );
   assert.deepEqual(editErrors, {});
+
+  const senhaCurta = validateFarmaceuticoForm(
+    { nome: "Dra. Ana", email: "ana@hvu.edu.br", cpf: "529.982.247-25", telefone: "(87) 99999-0001", crf: "CRF-PE 99001", senha: "1234567" },
+    false
+  );
+  assert.ok(senhaCurta.senha);
+
+  const dadosInvalidosEdicao = validateFarmaceuticoForm(
+    { nome: "A1", email: "sem-tld@hvu", telefone: "1234", crf: "INVALIDO" },
+    true
+  );
+  assert.ok(dadosInvalidosEdicao.nome);
+  assert.ok(dadosInvalidosEdicao.email);
+  assert.ok(dadosInvalidosEdicao.telefone);
+  assert.ok(dadosInvalidosEdicao.crf);
 });
 
 test("builders de cadastro e atualização respeitam contratos exatos do backend", () => {

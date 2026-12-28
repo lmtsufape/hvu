@@ -1,8 +1,10 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -23,8 +25,12 @@ public record ReservarKitRequest(
             Long loteId,
 
             @NotNull(message = "Quantidade reservada é obrigatória.")
-            @Positive(message = "Quantidade reservada deve ser maior que zero.")
-            Integer quantidadeReservada
+            @DecimalMin(value = "0.001", message = "Quantidade reservada deve ser maior que zero.")
+            BigDecimal quantidadeReservada
     ) {
+        public ItemReservaRequest(Long itemSolicitacaoId, Long loteId, Integer quantidadeReservada) {
+            this(itemSolicitacaoId, loteId,
+                    quantidadeReservada != null ? BigDecimal.valueOf(quantidadeReservada) : null);
+        }
     }
 }

@@ -368,10 +368,15 @@
   border-radius: var(--sfar-radius-md);
   box-shadow: var(--sfar-shadow-sm);
   overflow: hidden;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .tableScroll {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
 }
 
@@ -387,7 +392,7 @@
 
 .table th {
   text-align: left;
-  padding: 13px 16px;
+  padding: 12px 12px;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
@@ -398,10 +403,18 @@
 }
 
 .table td {
-  padding: 14px 16px;
+  padding: 12px 12px;
   border-bottom: 1px solid var(--sfar-border);
   color: var(--sfar-text-primary);
   vertical-align: middle;
+}
+
+@media (max-width: 1280px) {
+  .table th,
+  .table td {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
 }
 
 .table tbody tr:last-child td {

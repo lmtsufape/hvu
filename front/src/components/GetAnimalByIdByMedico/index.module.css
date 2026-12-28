@@ -1,16 +1,19 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600;700&display=swap');
 
 .container {
-    width: 1200;
+    width: 100%;
+    max-width: 1200px;
+    padding: 0 20px;
+    box-sizing: border-box;
     min-height: 550px;
-    margin-bottom: 80px;
+    margin: 42px auto 80px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-top: 42px;
 }
 
 .container ul {
+    width: 100%;
     list-style: none;
     padding: 0;
     margin: 0;
@@ -25,6 +28,7 @@
 }
 
 .contentWrapper {
+    width: 100%;
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -33,14 +37,18 @@
 .infos_box {
     display: flex;
     flex-direction: column;
-    width: 1200px;
+    width: 100%;
+    max-width: 1200px;
+    box-sizing: border-box;
     border-radius: 20px;
     border: 0.5px solid #B1B1B1;
-    gap: 56px;
+    gap: 40px;
 }
 
 .historicoSection {
-    width: 1200px;
+    width: 100%;
+    max-width: 1200px;
+    box-sizing: border-box;
     margin-bottom: 64px;
 }
 

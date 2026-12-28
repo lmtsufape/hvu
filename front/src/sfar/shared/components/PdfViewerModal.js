@@ -26,9 +26,13 @@ function PdfViewerModal({
       setLoading(true);
       setErrorMessage("");
       try {
-        const blob = await loadPdfBlob();
+        const rawBlob = await loadPdfBlob();
         if (!active) return;
-        currentUrl = window.URL.createObjectURL(blob);
+        const pdfBlob =
+          rawBlob instanceof Blob && rawBlob.type === "application/pdf"
+            ? rawBlob
+            : new Blob([rawBlob], { type: "application/pdf" });
+        currentUrl = window.URL.createObjectURL(pdfBlob);
         setBlobUrl(currentUrl);
       } catch {
         if (!active) return;
@@ -89,17 +93,54 @@ function PdfViewerModal({
             </p>
           )}
           {!loading && !errorMessage && blobUrl && (
-            <iframe
-              src={blobUrl}
-              title={title}
-              style={{
-                width: "100%",
-                height: "68vh",
-                border: "1px solid var(--sfar-border)",
-                borderRadius: 8,
-                backgroundColor: "#FFFFFF",
-              }}
-            />
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <object
+                data={`${blobUrl}#toolbar=1&navpanes=0`}
+                type="application/pdf"
+                aria-label={title}
+                style={{
+                  width: "100%",
+                  height: "66vh",
+                  border: "1px solid var(--sfar-border)",
+                  borderRadius: 8,
+                  backgroundColor: "#F8FAF9",
+                }}
+              >
+                <div
+                  style={{
+                    padding: 24,
+                    textAlign: "center",
+                    backgroundColor: "#F8FAF9",
+                    borderRadius: 8,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
+                  <SfarIcon name="filePdf" size={28} />
+                  <p style={{ margin: 0, color: "var(--sfar-text-secondary)" }}>
+                    Seu navegador não suporta a pré-visualização embutida de PDF nesta janela.
+                  </p>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+                    <SfarButton
+                      variant="secondary"
+                      icon="eye"
+                      onClick={() => window.open(blobUrl, "_blank", "noopener,noreferrer")}
+                    >
+                      Abrir PDF em nova aba
+                    </SfarButton>
+                    <SfarButton variant="primary" icon="arrowDown" onClick={handleDownload}>
+                      Baixar PDF
+                    </SfarButton>
+                  </div>
+                </div>
+              </object>
+              <p style={{ margin: 0, fontSize: 12, color: "var(--sfar-text-muted)" }}>
+                Caso o navegador embutido exiba a área em branco, utilize os botões{" "}
+                <strong>Abrir em nova aba</strong> ou <strong>Baixar PDF</strong> abaixo.
+              </p>
+            </div>
           )}
         </div>
 

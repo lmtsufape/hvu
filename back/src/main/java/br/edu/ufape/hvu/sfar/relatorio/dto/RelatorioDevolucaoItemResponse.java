@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.relatorio.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DestinacaoItem;
 
@@ -14,11 +15,12 @@ public record RelatorioDevolucaoItemResponse(
         String produtoNome,
         String numeroLote,
         DestinacaoItem destinacao,
-        int quantidade,
+        BigDecimal quantidade,
         String numeroReceituario,
         String justificativa,
         boolean reintegradoAoEstoque,
         boolean regularizadoNoPrazo,
-        String farmaceuticoNome
+        String farmaceuticoNome,
+        String unidadeMedida
 ) {
 }

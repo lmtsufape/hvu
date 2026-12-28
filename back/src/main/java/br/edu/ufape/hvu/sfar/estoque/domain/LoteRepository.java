@@ -60,25 +60,50 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
                 l.numeroLote,
                 l.dataValidade,
                 l.quantidadeAtual,
-                l.localizacaoArmazenamento
+                l.localizacaoArmazenamento,
+                l.conteudoPorUnidade,
+                l.unidadeConteudo,
+                l.conteudoAbertoAtual,
+                CASE
+                    WHEN l.conteudoPorUnidade IS NOT NULL AND l.conteudoPorUnidade > 0
+                    THEN (l.conteudoPorUnidade * l.quantidadeAtual) + l.conteudoAbertoAtual
+                    ELSE CAST(l.quantidadeAtual AS bigdecimal)
+                END
             )
             FROM Lote l
             JOIN l.produto p
             WHERE l.situacao = br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote.DISPONIVEL
-              AND l.quantidadeAtual > 0
+              AND (l.quantidadeAtual > 0 OR l.conteudoAbertoAtual > 0)
               AND l.dataValidade >= :hoje
               AND p.id = COALESCE(:produtoId, p.id)
-            ORDER BY l.dataValidade ASC, l.id ASC
+            ORDER BY
+                CASE WHEN l.conteudoAbertoAtual > 0 THEN 0 ELSE 1 END ASC,
+                l.dataValidade ASC,
+                l.id ASC
             """)
     List<LoteDisponivelOptionResponse> listarDisponiveisFefo(
             @Param("produtoId") Long produtoId,
             @Param("hoje") LocalDate hoje);
 
     @Query("""
-            SELECT l.produto.id, COALESCE(SUM(l.quantidadeAtual), 0)
+            SELECT l.produto.id,
+                   COALESCE(SUM(
+                       CASE
+                           WHEN l.conteudoPorUnidade IS NOT NULL AND l.conteudoPorUnidade > 0
+                           THEN (l.conteudoPorUnidade * l.quantidadeAtual) + l.conteudoAbertoAtual
+                           ELSE CAST(l.quantidadeAtual AS bigdecimal)
+                       END
+                   ), 0),
+                   COALESCE(SUM(
+                       CASE
+                           WHEN l.conteudoPorUnidade IS NOT NULL AND l.conteudoPorUnidade > 0
+                           THEN ((l.conteudoPorUnidade * l.quantidadeAtual) + l.conteudoAbertoAtual) / l.conteudoPorUnidade
+                           ELSE CAST(l.quantidadeAtual AS bigdecimal)
+                       END
+                   ), 0)
             FROM Lote l
             WHERE l.situacao = br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote.DISPONIVEL
-              AND l.quantidadeAtual > 0
+              AND (l.quantidadeAtual > 0 OR l.conteudoAbertoAtual > 0)
               AND l.dataValidade >= :hoje
             GROUP BY l.produto.id
             """)
@@ -89,7 +114,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
             SELECT l
             FROM Lote l
             WHERE l.dataValidade < :hoje
-              AND l.quantidadeAtual > 0
+              AND (l.quantidadeAtual > 0 OR l.conteudoAbertoAtual > 0)
               AND l.situacao <> br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote.VENCIDO
             ORDER BY l.id ASC
             """)
@@ -108,7 +133,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
             JOIN FETCH l.produto p
             LEFT JOIN FETCH l.notaEntrada n
             LEFT JOIN FETCH n.fornecedor f
-            WHERE l.quantidadeAtual > 0
+            WHERE (l.quantidadeAtual > 0 OR l.conteudoAbertoAtual > 0)
               AND (
                   l.situacao IN (
                       br.edu.ufape.hvu.sfar.estoque.domain.SituacaoLote.VENCIDO,

@@ -56,10 +56,14 @@ function resolveRoleLabel(roles = [], somenteFarmacia = false) {
 
 function hasValidAddress(endereco) {
   if (!endereco || typeof endereco !== "object") return false;
+  const temNumero =
+    endereco.numero !== null &&
+    endereco.numero !== undefined &&
+    String(endereco.numero).trim() !== "";
   return Boolean(
     endereco.rua ||
       endereco.bairro ||
-      endereco.numero ||
+      temNumero ||
       endereco.cep ||
       endereco.cidade ||
       endereco.estado
@@ -419,13 +423,27 @@ function MeuPerfilList() {
                     <FontAwesomeIcon icon={faHashtag} />
                     <span>Número</span>
                   </span>
-                  <span
-                    className={
-                      usuario.endereco?.numero ? styles.fieldValue : styles.fieldValueMuted
-                    }
-                  >
-                    {usuario.endereco?.numero || "Não informado"}
-                  </span>
+                  {(() => {
+                    const numeroVal = usuario.endereco?.numero;
+                    const temNumero =
+                      numeroVal !== null &&
+                      numeroVal !== undefined &&
+                      String(numeroVal).trim() !== "";
+                    const numeroExibido = temNumero
+                      ? String(numeroVal).trim() === "0"
+                        ? "S/N"
+                        : String(numeroVal)
+                      : "Não informado";
+                    return (
+                      <span
+                        className={
+                          temNumero ? styles.fieldValue : styles.fieldValueMuted
+                        }
+                      >
+                        {numeroExibido}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className={styles.fieldItem}>
@@ -509,7 +527,8 @@ function MeuPerfilList() {
       )}
 
       <ToastContainer
-        position="top-right"
+        position="bottom-right"
+        style={{ maxWidth: "min(360px, calc(100vw - 32px))" }}
         autoClose={4000}
         hideProgressBar={false}
         newestOnTop

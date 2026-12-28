@@ -117,7 +117,7 @@ public class SolicitacaoSfarSeeder implements SfarSeeder {
                     agora.minusDays(3));
             concluida.definirSetor("Centro Cirúrgico");
             ItemSolicitacao item = ItemSolicitacao.criar(prod1Opt.get(), 2, null);
-            item.setQuantidadeDispensada(2);
+            item.setQuantidadeDispensada(java.math.BigDecimal.valueOf(2));
             concluida.adicionarItem(item);
             concluida.iniciarAnalise(farma, "Análise concluída.", agora.minusDays(2).minusHours(1));
             concluida.registrarDispensacaoELiberarRetirada(

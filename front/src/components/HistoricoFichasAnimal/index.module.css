@@ -36,6 +36,38 @@
     color: #272727;
 }
 
+.pacienteResumo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    padding: 14px 20px;
+    background-color: #EEF8F3;
+    border: 1px solid #bfe0cf;
+    border-radius: 10px;
+}
+
+.pacienteResumoItem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pacienteResumoLabel {
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: #4b5952;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.pacienteResumoValor {
+    font-family: 'Poppins', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: #285b43;
+}
+
 /* Filtros */
 .filtrosContainer {
     display: flex;

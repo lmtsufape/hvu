@@ -472,6 +472,7 @@ function ReabilitacaoIntegrativaSteps({ animalId: animalIdProp, fichaId: fichaId
             handleSubmit={handleSubmit}
             prevStep={prevStep}
             handleSelectChange={handleSelectChange}
+            medicoLogado={medicoLogado}
           />
         );
       default:

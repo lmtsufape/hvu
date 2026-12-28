@@ -1,6 +1,7 @@
 // src/components/Fichas/Anestesiologia/AnestesiologiaPDF.js
 
 import React from 'react';
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
 import moment from 'moment';
 
@@ -186,7 +187,7 @@ const parametrosObjeto = parametrosArray.reduce((acc, linha) => {
                     );
                 })}
             </View>
-            <View fixed>{medicoLogado && <Text style={styles.assinatura}>Assinado eletronicamente por Dr(a). {medicoLogado.nome}, CRMV {medicoLogado.crmv}</Text>}</View>
+            <View fixed>{medicoLogado && <Text style={styles.assinatura}>Assinado eletronicamente por Dr(a). {medicoLogado.nome}{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}</Text>}</View>
         </Page>
         </Document>
     );

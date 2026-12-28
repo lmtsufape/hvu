@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
 import styles from "./index.module.css";
 import { getFichasByAnimalId } from "../../../services/fichaService";
+import { getAnimalById } from "../../../services/animalService";
 
 const normalizarTexto = (texto) =>
   (texto || "")
@@ -22,6 +23,7 @@ function HistoricoFichasAnimal({
 }) {
   const router = useRouter();
   const [fichas, setFichas] = useState([]);
+  const [animalInfo, setAnimalInfo] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroTipoFicha, setFiltroTipoFicha] = useState("");
   const [roles, setRoles] = useState([]);
@@ -64,10 +66,17 @@ function HistoricoFichasAnimal({
     setLoading(true);
     setErro("");
 
-    getFichasByAnimalId(animalIdProp)
-      .then((resultado) => {
+    const animalPromise = !embedded
+      ? getAnimalById(animalIdProp).catch(() => null)
+      : Promise.resolve(null);
+
+    Promise.all([getFichasByAnimalId(animalIdProp), animalPromise])
+      .then(([resultado, animalRes]) => {
         if (!ativo) return;
         setFichas(Array.isArray(resultado) ? resultado : []);
+        if (!embedded) {
+          setAnimalInfo(animalRes || null);
+        }
       })
       .catch((error) => {
         if (!ativo) return;
@@ -90,7 +99,7 @@ function HistoricoFichasAnimal({
     return () => {
       ativo = false;
     };
-  }, [animalIdProp, router.isReady]);
+  }, [animalIdProp, router.isReady, embedded]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -190,9 +199,27 @@ function HistoricoFichasAnimal({
     >
       <div className={styles.headerArea}>
         {!embedded && (
-          <div className={styles.titleMeusAgendamentos}>
-            <h1>Histórico de Fichas do Paciente</h1>
-          </div>
+          <>
+            <div className={styles.titleMeusAgendamentos}>
+              <h1>Histórico de Fichas do Paciente</h1>
+            </div>
+            {animalInfo && (
+              <div className={styles.pacienteResumo}>
+                <div className={styles.pacienteResumoItem}>
+                  <span className={styles.pacienteResumoLabel}>Paciente</span>
+                  <span className={styles.pacienteResumoValor}>
+                    {animalInfo.nome || "Não informado"}
+                  </span>
+                </div>
+                <div className={styles.pacienteResumoItem}>
+                  <span className={styles.pacienteResumoLabel}>Número de prontuário</span>
+                  <span className={styles.pacienteResumoValor}>
+                    {animalInfo.codigoProntuario || "Não definido"}
+                  </span>
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {isMedico && (

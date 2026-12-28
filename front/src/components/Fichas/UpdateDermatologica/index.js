@@ -626,6 +626,7 @@ function UpdateDermatologicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp
             adicionarLinhaTratamento={adicionarLinhaTratamento}
             removerUltimaLinhaTratamento={removerUltimaLinhaTratamento}
             renderImagemLesao={renderImagemLesao}
+            medicoLogado={medicoLogado}
           />
         );
       default:

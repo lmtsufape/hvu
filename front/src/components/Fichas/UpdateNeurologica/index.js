@@ -412,6 +412,7 @@ function NeurologicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp, modo: 
             prevStep={prevStep}
             handleCheckboxChange={handleCheckboxChange}
             handleSubmit={handleSubmit}
+            medicoLogado={medicoLogado}
           />
         );
       default:

@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.estoque.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.sfar.estoque.domain.TipoMovimentacao;
 
@@ -13,9 +14,9 @@ public record MovimentacaoResumoResponse(
         String produtoCodigo,
         String produtoNome,
         String unidadeMedida,
-        int quantidade,
-        int saldoAnterior,
-        int saldoPosterior,
+        BigDecimal quantidade,
+        BigDecimal saldoAnterior,
+        BigDecimal saldoPosterior,
         String usuarioNome,
         String motivo,
         String observacao,

@@ -1,9 +1,12 @@
 package br.edu.ufape.hvu.sfar.solicitacao.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.shared.validation.SfarValidationUtils;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -39,17 +42,17 @@ public class ItemSolicitacao {
     @JoinColumn(name = "produto_id", nullable = false)
     private Produto produto;
 
-    @Column(name = "quantidade_solicitada", nullable = false)
-    private int quantidadeSolicitada;
+    @Column(name = "quantidade_solicitada", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidadeSolicitada;
 
-    @Column(name = "quantidade_dispensada", nullable = false)
-    private int quantidadeDispensada;
+    @Column(name = "quantidade_dispensada", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidadeDispensada = BigDecimal.ZERO;
 
-    @Column(name = "quantidade_devolvida", nullable = false)
-    private int quantidadeDevolvida;
+    @Column(name = "quantidade_devolvida", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidadeDevolvida = BigDecimal.ZERO;
 
-    @Column(name = "quantidade_descartada", nullable = false)
-    private int quantidadeDescartada;
+    @Column(name = "quantidade_descartada", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidadeDescartada = BigDecimal.ZERO;
 
     @Column(name = "observacao", length = 500)
     private String observacao;
@@ -59,52 +62,63 @@ public class ItemSolicitacao {
     private List<DispensacaoItem> dispensacoes = new ArrayList<>();
 
     public static ItemSolicitacao criar(Produto produto, int quantidadeSolicitada, String observacao) {
-        if (quantidadeSolicitada <= 0) {
-            throw new SfarDomainException("A quantidade solicitada deve ser maior que zero.");
-        }
+        return criar(produto, BigDecimal.valueOf(quantidadeSolicitada), observacao);
+    }
+
+    public static ItemSolicitacao criar(Produto produto, BigDecimal quantidadeSolicitada, String observacao) {
+        SfarValidationUtils.validarQuantidadePorTipoProduto(
+                quantidadeSolicitada,
+                produto != null && produto.isFracionavel(),
+                produto != null ? produto.getNome() : "item");
         ItemSolicitacao item = new ItemSolicitacao();
         item.produto = produto;
-        item.quantidadeSolicitada = quantidadeSolicitada;
-        item.quantidadeDispensada = 0;
-        item.quantidadeDevolvida = 0;
-        item.quantidadeDescartada = 0;
+        item.quantidadeSolicitada = quantidadeSolicitada.setScale(3, RoundingMode.HALF_UP);
+        item.quantidadeDispensada = BigDecimal.ZERO;
+        item.quantidadeDevolvida = BigDecimal.ZERO;
+        item.quantidadeDescartada = BigDecimal.ZERO;
         item.observacao = (observacao == null || observacao.isBlank()) ? null : observacao.trim();
         return item;
     }
 
-    public int getQuantidadeRestante() {
-        return Math.max(0, this.quantidadeSolicitada - this.quantidadeDispensada);
+    public BigDecimal getQuantidadeRestante() {
+        BigDecimal solicitada = this.quantidadeSolicitada != null ? this.quantidadeSolicitada : BigDecimal.ZERO;
+        BigDecimal dispensada = this.quantidadeDispensada != null ? this.quantidadeDispensada : BigDecimal.ZERO;
+        BigDecimal diff = solicitada.subtract(dispensada);
+        return diff.compareTo(BigDecimal.ZERO) > 0 ? diff : BigDecimal.ZERO;
     }
 
     public void registrarDispensacao(DispensacaoItem dispensacao) {
-        if (dispensacao.getQuantidadeDispensada() <= 0) {
+        if (dispensacao.getQuantidadeDispensada() == null
+                || dispensacao.getQuantidadeDispensada().compareTo(BigDecimal.ZERO) <= 0) {
             throw new SfarDomainException("A quantidade dispensada deve ser maior que zero.");
         }
-        if (this.quantidadeDispensada + dispensacao.getQuantidadeDispensada() > this.quantidadeSolicitada) {
+        BigDecimal novoTotal = this.quantidadeDispensada.add(dispensacao.getQuantidadeDispensada());
+        if (novoTotal.compareTo(this.quantidadeSolicitada) > 0) {
             throw new SfarDomainException(
                     "A quantidade dispensada de " + this.produto.getNome()
-                            + " excede a quantidade solicitada (" + this.quantidadeSolicitada + ").");
+                            + " excede a quantidade solicitada ("
+                            + this.quantidadeSolicitada.stripTrailingZeros().toPlainString() + ").");
         }
         dispensacao.setItemSolicitacao(this);
         this.dispensacoes.add(dispensacao);
-        this.quantidadeDispensada += dispensacao.getQuantidadeDispensada();
+        this.quantidadeDispensada = novoTotal.setScale(3, RoundingMode.HALF_UP);
     }
 
     public void zerarDispensacoesEstornadas() {
-        this.quantidadeDispensada = 0;
+        this.quantidadeDispensada = BigDecimal.ZERO;
     }
 
-    public void registrarDevolucaoReintegrada(int quantidade) {
-        if (quantidade <= 0) {
+    public void registrarDevolucaoReintegrada(BigDecimal quantidade) {
+        if (quantidade == null || quantidade.compareTo(BigDecimal.ZERO) <= 0) {
             throw new SfarDomainException("A quantidade devolvida deve ser maior que zero.");
         }
-        this.quantidadeDevolvida += quantidade;
+        this.quantidadeDevolvida = this.quantidadeDevolvida.add(quantidade).setScale(3, RoundingMode.HALF_UP);
     }
 
-    public void registrarDescarteOuPerda(int quantidade) {
-        if (quantidade <= 0) {
+    public void registrarDescarteOuPerda(BigDecimal quantidade) {
+        if (quantidade == null || quantidade.compareTo(BigDecimal.ZERO) <= 0) {
             throw new SfarDomainException("A quantidade descartada/extraviada deve ser maior que zero.");
         }
-        this.quantidadeDescartada += quantidade;
+        this.quantidadeDescartada = this.quantidadeDescartada.add(quantidade).setScale(3, RoundingMode.HALF_UP);
     }
 }

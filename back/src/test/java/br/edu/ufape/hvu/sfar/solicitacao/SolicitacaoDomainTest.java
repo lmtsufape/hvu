@@ -3,13 +3,18 @@ package br.edu.ufape.hvu.sfar.solicitacao;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import br.edu.ufape.hvu.model.Medico;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.solicitacao.application.SolicitacaoMapper;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.DispensacaoItem;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.ItemSolicitacao;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.Solicitacao;
@@ -198,5 +203,67 @@ class SolicitacaoDomainTest {
 
         sol.marcarVencidaNaoRetirada(farma, t0.plusDays(5));
         assertThat(sol.getStatus()).isEqualTo(StatusSolicitacao.VENCIDA_NAO_RETIRADA);
+    }
+
+    @Test
+    void mapperNaoDeveTrocarDataCriacaoPorDataHoraOcorrenciaEProdutoFracionavelAceitaDecimais() {
+        LocalDateTime criacao = LocalDateTime.of(2026, 12, 28, 10, 30);
+        LocalDateTime ocorrencia = LocalDateTime.of(2026, 12, 27, 22, 15);
+        Medico medico = criarMedico();
+        Produto prodFrac = criarProduto(false);
+        prodFrac.setFracionavel(true);
+        prodFrac.setConteudoPorUnidade(new BigDecimal("10"));
+        prodFrac.setUnidadeConteudo("mL");
+
+        Solicitacao geral = Solicitacao.abrirGeral(
+                "SFAR-2026-0100", medico, null, "Obs", false, null, false, null, criacao);
+        geral.setId(100L);
+        ItemSolicitacao item = ItemSolicitacao.criar(prodFrac, new BigDecimal("5.5"), "Dose fracionada");
+        item.setId(101L);
+        geral.adicionarItem(item);
+
+        SolicitacaoMapper mapper = new SolicitacaoMapper(new ObjectMapper());
+        var dtoGeral = mapper.toDetalheResponse(
+                geral, geral.getItens(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                false, Map.of(), Map.of());
+        assertThat(dtoGeral.dataCriacao()).isEqualTo(criacao);
+        assertThat(dtoGeral.dataHoraOcorrencia()).isNull();
+        assertThat(dtoGeral.itens().get(0).unidadeMedida()).isEqualTo("mL");
+        assertThat(dtoGeral.itens().get(0).quantidadeSolicitada()).isEqualByComparingTo("5.5");
+
+        Solicitacao cont = Solicitacao.abrirContingencia(
+                "SFAR-2026-0101", medico, null, null,
+                "Urgência assistencial", "Choque", criacao.plusHours(48), null,
+                false, criacao, ocorrencia, medico, null);
+        cont.setId(102L);
+        var dtoCont = mapper.toDetalheResponse(
+                cont, cont.getItens(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                false, Map.of(), Map.of());
+        assertThat(dtoCont.dataCriacao()).isEqualTo(criacao);
+        assertThat(dtoCont.dataHoraOcorrencia()).isEqualTo(ocorrencia);
+    }
+
+    @Test
+    void registrarDevolucaoPeloMedicoDeveMarcarConfirmacaoDeRecebimentoQuandoAusente() {
+        LocalDateTime t0 = LocalDateTime.of(2026, 12, 28, 9, 0);
+        Medico medico = criarMedico();
+        Farmaceutico farma = criarFarmaceutico();
+        Produto prod = criarProduto(false);
+        Lote lote = criarLote(prod);
+
+        Solicitacao kit = Solicitacao.abrirKitCirurgico(
+                "SFAR-2026-0200", medico, null,
+                t0.plusDays(2), t0.plusDays(1), false, null, null, false, t0);
+        ItemSolicitacao item = ItemSolicitacao.criar(prod, 2, null);
+        kit.adicionarItem(item);
+        kit.iniciarAnalise(farma, null, t0.plusMinutes(10));
+        item.registrarDispensacao(DispensacaoItem.criar(item, lote, farma, 2, null, t0.plusMinutes(20)));
+        kit.registrarDispensacaoELiberarRetirada(farma, null, t0.plusDays(4), t0.plusMinutes(20));
+        kit.confirmarEntrega(farma, "Entregue", t0.plusHours(1), t0.plusDays(2));
+
+        assertThat(kit.getConfirmadoRecebimentoEm()).isNull();
+        kit.registrarDevolucaoPeloMedico(medico, "SOBRA_KIT_CIRURGICO", "Sobras devolvidas", null, t0.plusDays(1));
+        assertThat(kit.getStatus()).isEqualTo(StatusSolicitacao.CONFERENCIA_KIT);
+        assertThat(kit.getConfirmadoRecebimentoEm()).isEqualTo(t0.plusDays(1));
     }
 }

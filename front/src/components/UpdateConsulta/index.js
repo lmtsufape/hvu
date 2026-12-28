@@ -4,9 +4,8 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import styles from "./index.module.css";
 import "react-datepicker/dist/react-datepicker.css";
 import VoltarButton from "../VoltarButton";
-import useMedicoList from "@/hooks/useMedicoList";
+import useEspecialidadeList from "@/hooks/useEspecialidadeList";
 import { getConsultaById, updateConsulta } from "../../../services/consultaService";
-import { getMedicoById } from "../../../services/medicoService";
 import Alert from "../Alert";
 import ErrorAlert from "../ErrorAlert";
 
@@ -20,8 +19,8 @@ function UpdateConsulta() {
 
   const [errors, setErrors] = useState({});
   const [consulta, setConsulta] = useState({});
-  const { medicos } = useMedicoList();
-  const [medicoEncaminhamentoId, setMedicoEncaminhamentoId] = useState(null);
+  const { especialidades } = useEspecialidadeList();
+  const [encaminhamentoId, setEncaminhamentoId] = useState("");
 
   const [roles, setRoles] = useState([]);
   const [token, setToken] = useState("");
@@ -37,42 +36,35 @@ function UpdateConsulta() {
   }, []);
 
   useEffect(() => {
-    if (id) {
-      const fetchData = async () => {
-        setShowErrorAlert(false);
-        try {
-          const consultaData = await getConsultaById(id);
-          setConsulta(consultaData);
-          if (consultaData.encaminhamento) {
-            setMedicoEncaminhamentoId(consultaData.encaminhamento.id);
-          }
-        } catch (error) {
-          console.error('Erro ao buscar consulta:', error);
-        }
-      };
-      fetchData();
+    if (!router.isReady) return;
+    if (!id) {
+      setLoading(false);
+      return;
     }
-  }, [id]);
 
-  useEffect(() => {
-    if (medicoEncaminhamentoId) {
-      const fetchData = async () => {
-        setShowErrorAlert(false);
-        try {
-          const medico = await getMedicoById(medicoEncaminhamentoId);
-          setConsulta((prevConsulta) => ({
-            ...prevConsulta,
-            encaminhamento: medico,
-          }));
-        } catch (error) {
-          console.error('Erro ao buscar veterinário(a):', error);
-        } finally {
-          setLoading(false); // Marcar como carregado após buscar os dados
+    let active = true;
+    const fetchData = async () => {
+      setShowErrorAlert(false);
+      try {
+        const consultaData = await getConsultaById(id);
+        if (!active) return;
+        setConsulta(consultaData || {});
+        if (consultaData?.encaminhamento?.id) {
+          setEncaminhamentoId(String(consultaData.encaminhamento.id));
+        } else {
+          setEncaminhamentoId("");
         }
-      };
-      fetchData();
-    }
-  }, [medicoEncaminhamentoId]);
+      } catch (error) {
+        console.error('Erro ao buscar consulta:', error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    fetchData();
+    return () => {
+      active = false;
+    };
+  }, [router.isReady, id]);
 
     // Verifica se os dados estão carregando
     if (loading) {
@@ -101,9 +93,18 @@ function UpdateConsulta() {
     setConsulta({ ...consulta, [name]: value });
   };
 
-  const handleMedicoSelection = (event) => {
-    const selectedMedicoId = event.target.value;
-    setMedicoEncaminhamentoId(selectedMedicoId);
+  const handleEspecialidadeSelection = (event) => {
+    const selectedEspecialidadeId = event.target.value;
+    setEncaminhamentoId(selectedEspecialidadeId);
+    const especialidadeSelecionada = especialidades.find(
+      (esp) => String(esp.id) === String(selectedEspecialidadeId)
+    );
+    setConsulta((prev) => ({
+      ...prev,
+      encaminhamento: selectedEspecialidadeId
+        ? especialidadeSelecionada || { id: Number(selectedEspecialidadeId) }
+        : null,
+    }));
   };
 
   const handleProximaConsultaChange = (event) => {
@@ -192,18 +193,19 @@ function UpdateConsulta() {
                 />
                 </div>
               <div className={`col ${styles.col}`}>
-                <label htmlFor="medico" className="form-label">Encaminhado por:</label>
+                <label htmlFor="encaminhamento" className="form-label">Encaminhamento (Especialidade):</label>
                 <select 
+                  id="encaminhamento"
                   className={`form-select ${styles.input}`}
                   name="encaminhamento"
-                  aria-label="Selecione um(a) veterinário(a)"
-                  value={medicoEncaminhamentoId || ""}
-                  onChange={handleMedicoSelection}
+                  aria-label="Selecione uma especialidade"
+                  value={encaminhamentoId || ""}
+                  onChange={handleEspecialidadeSelection}
                 >
-                  <option value="">Selecione um(a) veterinário(a)</option>
-                  {medicos.map((medico) => (
-                    <option key={medico.id} value={medico.id}>
-                      {medico.nome}
+                  <option value="">Selecione uma especialidade</option>
+                  {especialidades.map((especialidade) => (
+                    <option key={especialidade.id} value={especialidade.id}>
+                      {especialidade.nome}
                     </option>
                   ))}
                 </select>

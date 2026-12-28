@@ -1,6 +1,7 @@
 // src/components/Fichas/UpdateNeurologica/NeurologicaPDF.js
 
 import React from 'react';
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 import { Page, Text, View, Document, StyleSheet, render } from '@react-pdf/renderer';
 import moment from 'moment';
 
@@ -147,7 +148,7 @@ const NeurologicaPDF = ({ ficha, animal, tutor, medicoLogado }) => {
 
                 <View style={styles.subsection}><View style={styles.rowLast}><Text style={styles.label}>Plantonista(s) Discente(s):</Text><Text style={styles.value}>{ficha.plantonistasDiscentes || 'N/A'}</Text></View></View>
 
-                <View fixed>{medicoLogado && <Text style={styles.assinatura}>Assinado eletronicamente por Dr(a). {medicoLogado.nome}, CRMV {medicoLogado.crmv}</Text>}</View>
+                <View fixed>{medicoLogado && <Text style={styles.assinatura}>Assinado eletronicamente por Dr(a). {medicoLogado.nome}{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}</Text>}</View>
                 
             </Page>
         </Document>

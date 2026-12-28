@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -19,8 +20,11 @@ public record ModeloKitResponse(
             String unidadeMedida,
             boolean controleEspecial,
             boolean exigeReceituario,
-            int quantidadePadrao,
-            String observacao
+            BigDecimal quantidadePadrao,
+            String observacao,
+            boolean fracionavel,
+            BigDecimal conteudoPorUnidade,
+            String unidadeConteudo
     ) {
     }
 }

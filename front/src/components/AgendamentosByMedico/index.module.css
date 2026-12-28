@@ -38,20 +38,25 @@
 }
 
 .agendamentos{
-    margin-bottom: 3em;
+    width: 100%;
+    max-width: 1200px;
+    padding: 0 20px;
+    box-sizing: border-box;
+    margin: 0 auto 3em;
 }
 
 .agendamentoBox{
     border: 1px solid #B1B1B1;
     width: 100%;
+    max-width: 1200px;
+    box-sizing: border-box;
     align-items: center;
     display: flex;
-    padding: 2.5em;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 2em;
     justify-content: space-between;
-    margin:auto;
-    margin-left: 5em;
-    margin-right: 5em;
-    margin-top: 2em;
+    margin: 2em auto 0;
     border-radius: 1em;
 }
 
@@ -188,8 +193,7 @@
     .agendamentoBox {
         flex-direction: column;
         align-items: stretch;
-        margin-left: 1em;
-        margin-right: 1em;
+        padding: 1.25em;
     }
 }
   

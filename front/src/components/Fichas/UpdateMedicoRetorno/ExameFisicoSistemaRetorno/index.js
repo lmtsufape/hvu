@@ -7,9 +7,7 @@ import React, { useState, useEffect } from "react";
 import { getTutorByAnimal } from "../../../../../services/tutorService";
 import { getAnimalById } from '../../../../../services/animalService';
 import { useRouter } from 'next/router';
-import { getCurrentUsuario } from "../../../../../services/userService";
-import { getFichaById } from "../../../../../services/fichaService";
-import { getMedicoById } from "../../../../../services/medicoService";
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 
 const FISICO_SISTEMA = [
   { key: "respiratorio", label: "Sistema respiratório (secreção, tosse, espirro, espirro reverso, cianose, dispneia, taquipnéia, respiração ruidosa)" },
@@ -38,6 +36,7 @@ export default function ClinicaMedicaRetornoStep2({
   handleCheckboxChange,
   prevStep,
   handleSubmit,
+  medicoLogado,
 }) {
 
   const [loading, setLoading] = useState(true);
@@ -50,41 +49,7 @@ export default function ClinicaMedicaRetornoStep2({
 
   const { id, modo } = router.query; 
   const [isReadOnly, setIsReadOnly] = useState(false);
-  const [medicoLogado, setMedicoLogado] = useState(null);
 
-   useEffect(() => {
-      const fetchMedicoData = async () => {
-          try {
-              const userData = await getCurrentUsuario();
-              const medicoId = userData.usuario.id;
-  
-              if (medicoId) {
-                  const medicoCompletoData = await getMedicoById(medicoId);
-                  
-                  //Armazena o objeto COMPLETO (que tem o CRMV) no estado
-                  setMedicoLogado(medicoCompletoData);
-              }
-          } catch (error) {
-              console.error('Erro ao buscar dados do médico logado:', error);
-          }
-      };
-  
-      fetchMedicoData();
-    }, []);
-
-    useEffect(() => {
-      if (modo !== 'visualizar') return;
-
-      const fichaId = router.query.fichaId;
-      if (!fichaId) return;
-
-      getFichaById(fichaId)
-        .then((ficha) => {
-          if (ficha?.medico) setMedicoLogado(ficha.medico);
-        })
-        .catch(() => {});
-    }, [modo, router.query.fichaId]);
-                          
   useEffect(() => {
   // Se o modo for 'visualizar', define o estado para somente leitura
         if (modo === 'visualizar') {
@@ -260,7 +225,7 @@ export default function ClinicaMedicaRetornoStep2({
            <div className={styles.assinaturaSombreada}>
               {medicoLogado ? (
               <p style={{ margin: 0 }}>
-                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>, CRMV {medicoLogado.crmv}
+                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}
               </p>
               ) : (
               <p style={{ margin: 0 }}>Carregando dados do médico...</p>

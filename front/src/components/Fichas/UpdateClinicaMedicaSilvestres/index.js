@@ -475,6 +475,7 @@ function UpdateClinicaMedicaSilvestresSteps({ animalId: animalIdProp, fichaId: f
             adicionarLinhaTratamento={adicionarLinhaTratamento}
             removerUltimaLinhaTratamento={removerUltimaLinhaTratamento}
             medicacoes={medicacoes}
+            medicoLogado={medicoLogado}
           />
         );
       default:

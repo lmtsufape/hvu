@@ -6,7 +6,6 @@ import br.edu.ufape.hvu.repository.AdminLapaRepository;
 import com.github.javafaker.Faker;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import java.util.Locale;
 
 @Component
 @RequiredArgsConstructor
@@ -19,7 +18,7 @@ public class AdminLapaSeeder {
             return;
         }
 
-        Faker faker = new Faker(Locale.forLanguageTag("pt-BR"));
+        Faker faker = SeederDataGenerator.novoFakerPtBr();
         Endereco endereco = usuarioSeeder.criarEndereco(faker);
 
         AdminLapa admin = criarAdminLapa(faker, endereco);
@@ -28,15 +27,14 @@ public class AdminLapaSeeder {
 
     protected AdminLapa criarAdminLapa(Faker faker, Endereco endereco) {
         AdminLapa admin = new AdminLapa();
-        admin.setNome("admin_lapa");
+        admin.setNome("Admin LAPA");
         admin.setEmail("admin_lapa@admin_lapa.com");
-        admin.setTelefone(faker.phoneNumber().cellPhone());
-        admin.setCpf(faker.idNumber().valid());
+        admin.setTelefone(SeederDataGenerator.gerarCelularPtBr());
+        admin.setCpf(SeederDataGenerator.gerarCpfValido());
         admin.setDeleted(false);
         admin.setEndereco(endereco);
         admin.setUserId("6c7fe50-75d7-48a0-bcfb-32c2000f485e"); // UUID do Keycloak
 
         return admin;
     }
-
 }

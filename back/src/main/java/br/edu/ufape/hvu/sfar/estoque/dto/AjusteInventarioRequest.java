@@ -1,6 +1,8 @@
 package br.edu.ufape.hvu.sfar.estoque.dto;
 
+import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -17,6 +19,15 @@ public record AjusteInventarioRequest(
         String justificativa,
 
         @Size(max = 2000, message = "Observação deve ter no máximo 2000 caracteres.")
-        String observacao
+        String observacao,
+
+        @DecimalMin(value = "0.000", inclusive = true, message = "Saldo do frasco aberto não pode ser negativo.")
+        BigDecimal novoConteudoAberto,
+
+        @DecimalMin(value = "0.001", message = "Conteúdo por frasco/unidade deve ser maior que zero.")
+        BigDecimal novoConteudoPorUnidade
 ) {
+    public AjusteInventarioRequest(Integer novoSaldo, String justificativa, String observacao) {
+        this(novoSaldo, justificativa, observacao, null, null);
+    }
 }

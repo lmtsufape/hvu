@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public record ItemSolicitacaoDetalheResponse(
@@ -10,17 +11,20 @@ public record ItemSolicitacaoDetalheResponse(
         String unidadeMedida,
         boolean controleEspecial,
         boolean exigeReceituario,
-        int quantidadeSolicitada,
-        int quantidadeDispensada,
-        int quantidadeRestante,
-        int quantidadeDevolvida,
-        int quantidadeDescartada,
-        int quantidadeReservadaAtiva,
+        BigDecimal quantidadeSolicitada,
+        BigDecimal quantidadeDispensada,
+        BigDecimal quantidadeRestante,
+        BigDecimal quantidadeDevolvida,
+        BigDecimal quantidadeDescartada,
+        BigDecimal quantidadeReservadaAtiva,
         String observacao,
-        Integer saldoDisponivelEstoque,
+        BigDecimal saldoDisponivelEstoque,
         Double mediaHistoricaMedico,
         boolean acimaMediaHistorica,
         List<DispensacaoItemResponse> dispensacoes,
-        List<ReservaKitItemResponse> reservas
+        List<ReservaKitItemResponse> reservas,
+        boolean fracionavel,
+        BigDecimal conteudoPorUnidade,
+        String unidadeConteudo
 ) {
 }

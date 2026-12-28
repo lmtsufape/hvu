@@ -12,30 +12,26 @@ import org.springframework.stereotype.Component;
 public class UsuarioSeeder {
     private final UsuarioRepository usuarioRepository;
 
-    public void init(){
-        if(usuarioRepository.count() > 0) {
+    public void init() {
+        if (usuarioRepository.count() > 0) {
             return;
         }
-        Faker faker = new Faker();
-        for(int i = 0; i < 3; i++){
-
+        Faker faker = SeederDataGenerator.novoFakerPtBr();
+        for (int i = 0; i < 3; i++) {
             Endereco endereco = criarEndereco(faker);
-
             Usuario usuario = criarUsuario(faker, endereco);
-
             usuarioRepository.save(usuario);
         }
-
     }
 
     protected Endereco criarEndereco(Faker faker) {
         Endereco endereco = new Endereco();
-        endereco.setCep(gerarCepValido(faker));
+        endereco.setCep(SeederDataGenerator.gerarCepValido());
         endereco.setRua(faker.address().streetName());
-        endereco.setEstado(faker.address().state());
-        endereco.setCidade(faker.address().cityName());
-        endereco.setNumero(faker.number().numberBetween(1,1000));
-        endereco.setBairro(faker.address().streetAddressNumber());
+        endereco.setEstado("PE");
+        endereco.setCidade("Garanhuns");
+        endereco.setNumero(faker.number().numberBetween(1, 1000));
+        endereco.setBairro(SeederDataGenerator.gerarBairro());
         return endereco;
     }
 
@@ -43,15 +39,9 @@ public class UsuarioSeeder {
         Usuario usuario = new Usuario();
         usuario.setNome(faker.name().fullName());
         usuario.setEmail(faker.internet().emailAddress());
-        usuario.setTelefone(faker.phoneNumber().phoneNumber());
-        usuario.setCpf(faker.idNumber().valid());
+        usuario.setTelefone(SeederDataGenerator.gerarCelularPtBr());
+        usuario.setCpf(SeederDataGenerator.gerarCpfValido());
         usuario.setEndereco(endereco);
         return usuario;
-    }
-
-    private String gerarCepValido(Faker faker) {
-        int numero = faker.number().numberBetween(10000000, 99999999);
-        String cep = String.valueOf(numero);
-        return cep.substring(0, 5) + "-" + cep.substring(5);
     }
 }

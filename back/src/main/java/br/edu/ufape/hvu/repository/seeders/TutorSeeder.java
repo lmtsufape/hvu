@@ -9,7 +9,6 @@ import com.github.javafaker.Faker;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import java.util.List;
-import java.util.Locale;
 
 @Component
 @RequiredArgsConstructor
@@ -19,11 +18,11 @@ public class TutorSeeder {
     private final UsuarioSeeder usuarioSeeder;
 
     public void init() {
-        if(tutorRepository.count() > 0){
+        if (tutorRepository.count() > 0) {
             return;
         }
 
-        Faker faker = new Faker(Locale.forLanguageTag("pt-BR"));
+        Faker faker = SeederDataGenerator.novoFakerPtBr();
         Endereco endereco = usuarioSeeder.criarEndereco(faker);
         List<Animal> animais = animalRepository.findAll();
         Tutor tutor = criarTutor(faker, endereco, animais);
@@ -32,14 +31,14 @@ public class TutorSeeder {
 
     protected Tutor criarTutor(Faker faker, Endereco endereco, List<Animal> animais) {
         Tutor tutor = new Tutor();
-        tutor.setNome("tutor");
+        tutor.setNome("Tutor HVU");
         tutor.setEmail("tutor@tutor.com");
-        tutor.setTelefone(faker.phoneNumber().phoneNumber());
+        tutor.setTelefone(SeederDataGenerator.gerarCelularPtBr());
         tutor.setDeleted(false);
-        tutor.setCpf(faker.idNumber().valid());
+        tutor.setCpf(SeederDataGenerator.gerarCpfValido());
         tutor.setEndereco(endereco);
         tutor.setAnimais(animais);
-        tutor.setRg(faker.idNumber().valid());
+        tutor.setRg(SeederDataGenerator.gerarRgValido());
         tutor.setUserId("6008c99e-7907-441f-b212-cec0d2b0687e");
         return tutor;
     }

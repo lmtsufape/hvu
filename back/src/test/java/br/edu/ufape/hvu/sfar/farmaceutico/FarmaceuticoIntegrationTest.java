@@ -379,4 +379,45 @@ class FarmaceuticoIntegrationTest {
                         .content(objectMapper.writeValueAsString(new AlterarPropriaSenhaRequest("Atual123", "Nova12345"))))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(roles = "FARMACEUTICO")
+    void deveRejeitarSenhaMenorQue8CaracteresEDadosInvalidosNaEdicao() throws Exception {
+        CriarFarmaceuticoRequest senhaCurta = new CriarFarmaceuticoRequest(
+                "João Farmacêutico",
+                "joao.farma@hvu.edu.br",
+                "529.982.247-25",
+                "(87) 98888-7777",
+                "CRF-PE 88123",
+                "1234567"
+        );
+        mockMvc.perform(post("/api/v1/sfar/farmaceuticos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(senhaCurta)))
+                .andExpect(status().isBadRequest());
+
+        Farmaceutico existente = new Farmaceutico();
+        existente.setNome("Dra. Bia");
+        existente.setEmail("bia@hvu.edu.br");
+        existente.setCpf("529.982.247-25");
+        existente.setCrf("CRF-PE 33333");
+        existente.setUserId("sub-bia-333");
+        existente.setAtivo(true);
+        existente.setDeleted(false);
+        existente = farmaceuticoRepository.save(existente);
+
+        AtualizarFarmaceuticoRequest telefoneInvalido = new AtualizarFarmaceuticoRequest(
+                "Dra. Bia Silva", "bia@hvu.edu.br", "999", "CRF-PE 33333");
+        mockMvc.perform(patch("/api/v1/sfar/farmaceuticos/{id}", existente.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(telefoneInvalido)))
+                .andExpect(status().isBadRequest());
+
+        AtualizarFarmaceuticoRequest crfInvalido = new AtualizarFarmaceuticoRequest(
+                "Dra. Bia Silva", "bia@hvu.edu.br", "(87) 98888-7777", "SEM-FORMATO");
+        mockMvc.perform(patch("/api/v1/sfar/farmaceuticos/{id}", existente.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(crfInvalido)))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -1,9 +1,12 @@
 package br.edu.ufape.hvu.sfar.solicitacao.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.shared.validation.SfarValidationUtils;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -49,8 +52,8 @@ public class ConferenciaDevolucaoItem {
     @Column(name = "destinacao", nullable = false, length = 40)
     private DestinacaoItem destinacao;
 
-    @Column(name = "quantidade", nullable = false)
-    private int quantidade;
+    @Column(name = "quantidade", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidade;
 
     @Column(name = "numero_receituario", length = 120)
     private String numeroReceituario;
@@ -79,12 +82,29 @@ public class ConferenciaDevolucaoItem {
             boolean regularizadoNoPrazo,
             String observacao,
             LocalDateTime agora) {
+        return criar(item, lote, farmaceutico, destinacao, BigDecimal.valueOf(quantidade),
+                numeroReceituario, justificativa, reintegradoAoEstoque, regularizadoNoPrazo, observacao, agora);
+    }
+
+    public static ConferenciaDevolucaoItem criar(
+            ItemSolicitacao item,
+            Lote lote,
+            Farmaceutico farmaceutico,
+            DestinacaoItem destinacao,
+            BigDecimal quantidade,
+            String numeroReceituario,
+            String justificativa,
+            boolean reintegradoAoEstoque,
+            boolean regularizadoNoPrazo,
+            String observacao,
+            LocalDateTime agora) {
         if (destinacao == null) {
             throw new SfarDomainException("Informe a destinação do item na conferência.");
         }
-        if (quantidade <= 0) {
-            throw new SfarDomainException("A quantidade conferida deve ser maior que zero.");
-        }
+        SfarValidationUtils.validarQuantidadePorTipoProduto(
+                quantidade,
+                item.getProduto().isFracionavel() || lote.isFracionavel(),
+                item.getProduto().getNome());
         if (lote.getProduto().getId() != item.getProduto().getId()) {
             throw new SfarDomainException(
                     "O lote " + lote.getNumeroLote() + " não pertence ao produto " + item.getProduto().getNome() + ".");
@@ -108,7 +128,7 @@ public class ConferenciaDevolucaoItem {
         conf.farmaceutico = farmaceutico;
         conf.dataRegistro = agora != null ? agora : LocalDateTime.now();
         conf.destinacao = destinacao;
-        conf.quantidade = quantidade;
+        conf.quantidade = quantidade.setScale(3, RoundingMode.HALF_UP);
         conf.numeroReceituario = recNorm;
         conf.justificativa = justNorm;
         conf.reintegradoAoEstoque = reintegradoAoEstoque;

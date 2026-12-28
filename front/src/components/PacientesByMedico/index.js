@@ -93,7 +93,9 @@ function PacientesByMedico() {
         return (
             normalizarTexto(item.animalNome).includes(term) ||
             normalizarTexto(item.racaNome).includes(term) ||
-            normalizarTexto(item.especieNome).includes(term)
+            normalizarTexto(item.especieNome).includes(term) ||
+            normalizarTexto(item.codigoProntuario).includes(term) ||
+            normalizarTexto(item.tutorNome).includes(term)
         );
     });
 
@@ -107,7 +109,7 @@ function PacientesByMedico() {
             <h1>Pacientes</h1>
             <div className={styles.navbar}>
                 <SearchBar
-                    placeholder={"Buscar paciente, raça ou espécie"}
+                    placeholder={"Buscar por paciente, prontuário, tutor, raça ou espécie"}
                     onSearchChange={handleSearchChange}
                 />
             </div>
@@ -121,6 +123,14 @@ function PacientesByMedico() {
                             <div className={styles.info}>
                                 <h6>Paciente</h6>
                                 <p>{item.animalNome || "Não informado"}</p>
+                            </div>
+                            <div className={styles.info}>
+                                <h6>Prontuário</h6>
+                                <p>{item.codigoProntuario || "Sem prontuário"}</p>
+                            </div>
+                            <div className={styles.info}>
+                                <h6>Tutor</h6>
+                                <p>{item.tutorNome || "Não informado"}</p>
                             </div>
                             <div className={styles.info}>
                                 <h6>Espécie</h6>

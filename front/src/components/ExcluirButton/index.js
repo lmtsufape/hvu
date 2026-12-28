@@ -30,14 +30,16 @@ function ExcluirButton({ itemId, onDelete }) {
                 Excluir
             </button>
             {showModal && (
-                <div className={styles.modal} ref={modalRef}>
-                    <div className={styles.box1}>
-                        <div>Deseja realmente excluir?</div>
-                        <button onClick={() => setShowModal(false)} className={styles.button_close_modal}>X</button>
-                    </div>
-                    <div className={styles.box2}>
-                        <button className={styles.cancelar_button} onClick={() => setShowModal(false)}>Cancelar</button>
-                        <button className={styles.excluir_button2} onClick={handleExcluirClick}>Excluir</button>
+                <div className={styles.modalOverlay}>
+                    <div className={styles.modal} ref={modalRef}>
+                        <div className={styles.box1}>
+                            <div>Deseja realmente excluir?</div>
+                            <button type="button" onClick={() => setShowModal(false)} className={styles.button_close_modal}>X</button>
+                        </div>
+                        <div className={styles.box2}>
+                            <button type="button" className={styles.cancelar_button} onClick={() => setShowModal(false)}>Cancelar</button>
+                            <button type="button" className={styles.excluir_button2} onClick={handleExcluirClick}>Excluir</button>
+                        </div>
                     </div>
                 </div>
             )}

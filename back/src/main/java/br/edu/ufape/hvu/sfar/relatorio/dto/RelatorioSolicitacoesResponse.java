@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.relatorio.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import br.edu.ufape.hvu.sfar.solicitacao.domain.CategoriaSolicitacao;
@@ -27,8 +28,9 @@ public record RelatorioSolicitacoesResponse(
             long produtoId,
             String produtoCodigo,
             String produtoNome,
-            long totalSolicitado,
-            long totalDispensado
+            BigDecimal totalSolicitado,
+            BigDecimal totalDispensado,
+            String unidadeMedida
     ) {
     }
 

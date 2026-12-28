@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.relatorio.application;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -7,7 +8,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -90,7 +90,6 @@ public class RelatorioSfarService {
                 .setParameter("fim", fim)
                 .getResultList();
 
-        LocalDateTime agora = LocalDateTime.now();
         long total = rows.size();
         long aRegularizar = 0;
         long suspensas = 0;
@@ -100,12 +99,9 @@ public class RelatorioSfarService {
         for (var r : rows) {
             boolean ativa = r.status() != StatusSolicitacao.CANCELADA
                     && r.status() != StatusSolicitacao.VENCIDA_NAO_RETIRADA;
+            // Contingência nunca gera suspensão para o médico: todas as pendentes aguardam comprovação da farmácia
             if (r.contingencia() && !r.contingenciaRegularizada() && ativa) {
-                if (r.prazoRegularizacaoContingencia() != null && r.prazoRegularizacaoContingencia().isBefore(agora)) {
-                    suspensas++;
-                } else {
-                    aRegularizar++;
-                }
+                aRegularizar++;
             }
             if (r.status() == StatusSolicitacao.VENCIDA_NAO_RETIRADA) {
                 naoRetiradas++;
@@ -128,7 +124,8 @@ public class RelatorioSfarService {
                 .toList();
 
         List<Object[]> topRaw = entityManager.createQuery("""
-                SELECT p.id, p.codigo, p.nome, SUM(i.quantidadeSolicitada), SUM(i.quantidadeDispensada)
+                SELECT p.id, p.codigo, p.nome, SUM(i.quantidadeSolicitada), SUM(i.quantidadeDispensada),
+                       CASE WHEN p.fracionavel = true AND p.unidadeConteudo IS NOT NULL THEN p.unidadeConteudo ELSE p.unidadeMedida END
                 FROM ItemSolicitacao i
                 JOIN i.produto p
                 JOIN i.solicitacao s
@@ -139,7 +136,7 @@ public class RelatorioSfarService {
                   AND (:filtroCont = false OR s.contingencia = true)
                   AND (CAST(:inicio AS timestamp) IS NULL OR s.dataCriacao >= :inicio)
                   AND (CAST(:fim AS timestamp) IS NULL OR s.dataCriacao <= :fim)
-                GROUP BY p.id, p.codigo, p.nome
+                GROUP BY p.id, p.codigo, p.nome, p.fracionavel, p.unidadeConteudo, p.unidadeMedida
                 ORDER BY SUM(i.quantidadeSolicitada) DESC, p.nome ASC
                 """, Object[].class)
                 .setParameter("medicoId", medicoId)
@@ -157,8 +154,9 @@ public class RelatorioSfarService {
                         ((Number) r[0]).longValue(),
                         (String) r[1],
                         (String) r[2],
-                        ((Number) r[3]).longValue(),
-                        ((Number) r[4]).longValue()))
+                        toBigDecimal(r[3]),
+                        toBigDecimal(r[4]),
+                        (String) r[5]))
                 .toList();
 
         Long totalDevolucoes = entityManager.createQuery("""
@@ -219,7 +217,8 @@ public class RelatorioSfarService {
                     m.saldoPosterior,
                     m.motivo,
                     u.nome,
-                    m.referenciaId
+                    m.referenciaId,
+                    COALESCE(m.unidadeMovimentada, p.unidadeMedida)
                 )
                 FROM MovimentacaoEstoque m
                 JOIN m.produto p
@@ -268,7 +267,8 @@ public class RelatorioSfarService {
                     c.justificativa,
                     c.reintegradoAoEstoque,
                     c.regularizadoNoPrazo,
-                    f.nome
+                    f.nome,
+                    COALESCE(l.unidadeConteudo, p.unidadeMedida)
                 )
                 FROM ConferenciaDevolucaoItem c
                 JOIN c.itemSolicitacao i
@@ -304,10 +304,10 @@ public class RelatorioSfarService {
         LocalDateTime fim = dataFim != null ? dataFim.atTime(23, 59, 59) : null;
 
         List<RelatorioControladosResponse.ExtratoControladoItem> registros = new ArrayList<>();
-        long totalEntradas = 0;
-        long totalDispensacoes = 0;
-        long totalDevolucoes = 0;
-        long totalDescartes = 0;
+        BigDecimal totalEntradas = BigDecimal.ZERO;
+        BigDecimal totalDispensacoes = BigDecimal.ZERO;
+        BigDecimal totalDevolucoes = BigDecimal.ZERO;
+        BigDecimal totalDescartes = BigDecimal.ZERO;
 
         // 1. Entradas e ajustes/baixas especiais de controlados (apenas quando não filtrar por médico específico)
         if (medicoId == null) {
@@ -343,10 +343,13 @@ public class RelatorioSfarService {
             for (MovimentacaoEstoque m : movs) {
                 if (m.getTipoMovimentacao() == TipoMovimentacao.ENTRADA_NOTA
                         || m.getTipoMovimentacao() == TipoMovimentacao.ENTRADA_AVULSA) {
-                    totalEntradas += m.getQuantidade();
+                    totalEntradas = totalEntradas.add(m.getQuantidade());
                 } else if (m.getTipoMovimentacao() == TipoMovimentacao.SAIDA_DESCARTE) {
-                    totalDescartes += m.getQuantidade();
+                    totalDescartes = totalDescartes.add(m.getQuantidade());
                 }
+                String unidade = m.getUnidadeMovimentada() != null
+                        ? m.getUnidadeMovimentada()
+                        : m.getLote().getUnidadeConsumo();
                 registros.add(new RelatorioControladosResponse.ExtratoControladoItem(
                         m.getDataHora(),
                         m.getTipoMovimentacao().name(),
@@ -362,7 +365,8 @@ public class RelatorioSfarService {
                         null,
                         null,
                         m.getUsuario().getNome(),
-                        m.getMotivo()
+                        m.getMotivo(),
+                        unidade
                 ));
             }
         }
@@ -392,7 +396,7 @@ public class RelatorioSfarService {
                 .getResultList();
 
         for (DispensacaoItem d : dispensacoes) {
-            totalDispensacoes += d.getQuantidadeDispensada();
+            totalDispensacoes = totalDispensacoes.add(d.getQuantidadeDispensada());
             var sol = d.getItemSolicitacao().getSolicitacao();
             registros.add(new RelatorioControladosResponse.ExtratoControladoItem(
                     d.getDataDispensacao(),
@@ -409,7 +413,8 @@ public class RelatorioSfarService {
                     sol.obterIdentificacaoPaciente(),
                     sol.getAnimal() != null ? sol.getAnimal().getCodigoProntuario() : null,
                     d.getFarmaceutico().getNome(),
-                    "Dispensação vinculada à solicitação " + sol.getNumeroProtocolo()
+                    "Dispensação vinculada à solicitação " + sol.getNumeroProtocolo(),
+                    d.getLote().getUnidadeConsumo()
             ));
         }
 
@@ -438,9 +443,9 @@ public class RelatorioSfarService {
 
         for (ConferenciaDevolucaoItem c : conferencias) {
             if (c.getDestinacao() == DestinacaoItem.RETORNO_ESTOQUE) {
-                totalDevolucoes += c.getQuantidade();
+                totalDevolucoes = totalDevolucoes.add(c.getQuantidade());
             } else if (c.getDestinacao().representaDescarteOuPerda()) {
-                totalDescartes += c.getQuantidade();
+                totalDescartes = totalDescartes.add(c.getQuantidade());
             }
             var sol = c.getItemSolicitacao().getSolicitacao();
             registros.add(new RelatorioControladosResponse.ExtratoControladoItem(
@@ -458,7 +463,8 @@ public class RelatorioSfarService {
                     sol.obterIdentificacaoPaciente(),
                     sol.getAnimal() != null ? sol.getAnimal().getCodigoProntuario() : null,
                     c.getFarmaceutico().getNome(),
-                    c.getJustificativa() != null ? c.getJustificativa() : c.getObservacao()
+                    c.getJustificativa() != null ? c.getJustificativa() : c.getObservacao(),
+                    c.getLote().getUnidadeConsumo()
             ));
         }
 
@@ -480,5 +486,15 @@ public class RelatorioSfarService {
         if (inicio != null && fim != null && inicio.isAfter(fim)) {
             throw new SfarDomainException("A data inicial não pode ser posterior à data final.");
         }
+    }
+
+    private static BigDecimal toBigDecimal(Object value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        if (value instanceof BigDecimal bd) {
+            return bd;
+        }
+        return BigDecimal.valueOf(((Number) value).doubleValue());
     }
 }

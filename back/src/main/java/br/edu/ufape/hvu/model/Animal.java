@@ -1,6 +1,7 @@
 package br.edu.ufape.hvu.model;
 
 import java.time.LocalDate;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import br.edu.ufape.hvu.model.enums.OrigemAnimal;
 import br.edu.ufape.hvu.model.enums.TipoAnimal;
 import jakarta.persistence.*;
@@ -41,4 +42,10 @@ public class Animal {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private TipoAnimal tipo;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "tutor_id", insertable = false, updatable = false)
+	@JsonIgnore
+	@ToString.Exclude
+	private Tutor tutor;
 }

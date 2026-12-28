@@ -1,11 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600;700&display=swap');
 
 .container {
+    width: 100%;
+    max-width: 1200px;
+    padding: 0 20px;
+    box-sizing: border-box;
     min-height: 800px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-top: 42px;
+    margin: 42px auto 0;
 }
 
 .container h1 {
@@ -19,7 +23,9 @@
 .infos_box {
     display: flex;
     flex-direction: column;
-    width: 1200px;
+    width: 100%;
+    max-width: 1200px;
+    box-sizing: border-box;
     border-radius: 20px;
     border: 0.5px solid #B1B1B1;
     gap: 56px;

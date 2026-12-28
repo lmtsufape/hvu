@@ -7,9 +7,7 @@ import React, { useState, useEffect } from "react";
 import { getTutorByAnimal } from "../../../../../services/tutorService";
 import { getAnimalById } from '../../../../../services/animalService';
 import { useRouter } from 'next/router';
-import { getCurrentUsuario } from "../../../../../services/userService";
-import { getFichaById } from "../../../../../services/fichaService";
-import { getMedicoById } from '../../../../../services/medicoService';
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 const DIAGNOSTICO = [
   { key: "diagnostico", label: "Diagnóstico(s)" },
   { key: "prognostico", label: "Prognóstico" },
@@ -29,6 +27,7 @@ export default function Step3ClinicaMedica({
   adicionarLinhaTratamento,
   handleChangeTratamentos,
   medicacoes,
+  medicoLogado,
 
 }) {
 
@@ -42,41 +41,7 @@ export default function Step3ClinicaMedica({
   const [consultaId, setConsultaId] = useState(null);
   const { id, modo } = router.query; 
   const [isReadOnly, setIsReadOnly] = useState(false);
-  const [medicoLogado, setMedicoLogado] = useState(null); 
 
-  useEffect(() => {
-      const fetchMedicoData = async () => {
-          try {
-              const userData = await getCurrentUsuario();
-              const medicoId = userData.usuario.id;
-  
-              if (medicoId) {
-                  const medicoCompletoData = await getMedicoById(medicoId); 
-                  
-                  setMedicoLogado(medicoCompletoData);
-              }
-          } catch (error) {
-              console.error('Erro ao buscar dados do médico logado:', error);
-          }
-      };
-  
-      fetchMedicoData();
-    }, []);
-
-    useEffect(() => {
-      if (modo !== 'visualizar') return;
-
-      const fichaId = router.query.fichaId;
-      if (!fichaId) return;
-
-      getFichaById(fichaId)
-        .then((ficha) => {
-          if (ficha?.medico) setMedicoLogado(ficha.medico);
-        })
-        .catch(() => {});
-    }, [modo, router.query.fichaId]);
-  
-      
   useEffect(() => {
           // Se o modo for 'visualizar', define o estado para somente leitura
           if (modo === 'visualizar') {
@@ -320,7 +285,7 @@ export default function Step3ClinicaMedica({
           <div className={styles.assinaturaSombreada}>
                     {medicoLogado ? (
                      <p style={{ margin: 0 }}>
-                     Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>, CRMV {medicoLogado.crmv}
+                     Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}
                    </p>
                    ) : (
                  <p style={{ margin: 0 }}>Carregando dados do médico...</p>

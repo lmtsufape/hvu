@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record DevolucaoItemMedicoResponse(
@@ -10,8 +11,9 @@ public record DevolucaoItemMedicoResponse(
         long loteId,
         String numeroLote,
         LocalDate dataValidade,
-        int quantidadeInformada,
+        BigDecimal quantidadeInformada,
         String observacao,
-        boolean conferido
+        boolean conferido,
+        String unidadeMedida
 ) {
 }

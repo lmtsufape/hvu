@@ -10,6 +10,7 @@ import {
 import {
   CATEGORIAS_PADRAO_PRODUTO,
   UNIDADES_PADRAO_PRODUTO,
+  UNIDADES_CONTEUDO_PADRAO,
   mergeOpcoesTexto,
   validateProdutoForm,
   buildProdutoPayload,
@@ -29,6 +30,9 @@ const INITIAL_FORM = {
   estoqueMinimo: "0",
   estoqueMaximo: "",
   ativo: true,
+  fracionavel: false,
+  conteudoPorUnidade: "",
+  unidadeConteudo: "mL",
 };
 
 function ProdutoFormModal({
@@ -96,6 +100,12 @@ function ProdutoFormModal({
               ? String(data.estoqueMaximo)
               : "",
           ativo: Boolean(data.ativo),
+          fracionavel: Boolean(data.fracionavel),
+          conteudoPorUnidade:
+            data.conteudoPorUnidade !== null && data.conteudoPorUnidade !== undefined
+              ? String(data.conteudoPorUnidade)
+              : "",
+          unidadeConteudo: data.unidadeConteudo || "mL",
         });
       } catch (error) {
         toast.error(
@@ -365,6 +375,81 @@ function ProdutoFormModal({
                   <SfarIcon name="filePrescription" size={14} />
                   <span>Exige Receituário na Dispensação</span>
                 </label>
+
+                <label className={`${ui.checkboxRow} ${ui.formGroupFull}`}>
+                  <input
+                    type="checkbox"
+                    checked={form.fracionavel}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      handleFieldChange("fracionavel", checked);
+                      if (checked && !form.unidadeConteudo) {
+                        handleFieldChange("unidadeConteudo", "mL");
+                      }
+                    }}
+                  />
+                  <SfarIcon name="pills" size={14} />
+                  <span>
+                    Controle fracionado por volume/conteúdo do frasco/ampola (ex.: 10 mL por frasco)
+                  </span>
+                </label>
+
+                {form.fracionavel && (
+                  <>
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel} htmlFor="produto-conteudo-unidade">
+                        Conteúdo padrão por {form.unidadeMedida || "frasco/ampola"}
+                        <span className={ui.requiredMark}>*</span>
+                      </label>
+                      <input
+                        id="produto-conteudo-unidade"
+                        type="text"
+                        inputMode="decimal"
+                        className={`${ui.formControl} ${
+                          errors.conteudoPorUnidade ? ui.formControlError : ""
+                        }`}
+                        placeholder="Ex.: 10 (para 10 mL)"
+                        value={form.conteudoPorUnidade}
+                        onChange={(e) =>
+                          handleFieldChange("conteudoPorUnidade", e.target.value)
+                        }
+                      />
+                      {errors.conteudoPorUnidade && (
+                        <span className={ui.formErrorText}>
+                          {errors.conteudoPorUnidade}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className={ui.formGroup}>
+                      <label className={ui.formLabel} htmlFor="produto-unidade-conteudo">
+                        Unidade do conteúdo fracionado
+                        <span className={ui.requiredMark}>*</span>
+                      </label>
+                      <input
+                        id="produto-unidade-conteudo"
+                        type="text"
+                        list="sfar-unidades-conteudo-list"
+                        className={`${ui.formControl} ${
+                          errors.unidadeConteudo ? ui.formControlError : ""
+                        }`}
+                        placeholder="Ex.: mL, mg, g"
+                        value={form.unidadeConteudo}
+                        onChange={(e) =>
+                          handleFieldChange("unidadeConteudo", e.target.value)
+                        }
+                      />
+                      <datalist id="sfar-unidades-conteudo-list">
+                        {UNIDADES_CONTEUDO_PADRAO.map((un) => (
+                          <option key={un} value={un} />
+                        ))}
+                      </datalist>
+                      {errors.unidadeConteudo && (
+                        <span className={ui.formErrorText}>{errors.unidadeConteudo}</span>
+                      )}
+                    </div>
+                  </>
+                )}
 
                 <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
                   <label className={ui.formLabel} htmlFor="produto-desc">

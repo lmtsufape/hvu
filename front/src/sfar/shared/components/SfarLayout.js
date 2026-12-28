@@ -109,7 +109,7 @@ function SfarLayout({
       </div>
 
       <ToastContainer
-        position="top-right"
+        position="bottom-right"
         autoClose={3000}
         hideProgressBar
         newestOnTop={false}
@@ -119,6 +119,7 @@ function SfarLayout({
         draggable
         pauseOnHover
         theme="colored"
+        style={{ maxWidth: "min(360px, calc(100vw - 32px))" }}
       />
     </div>
   );

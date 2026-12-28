@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -8,7 +9,7 @@ public record ReservaKitItemResponse(
         long loteId,
         String numeroLote,
         LocalDate dataValidade,
-        int quantidadeReservada,
+        BigDecimal quantidadeReservada,
         boolean ativa,
         LocalDateTime dataReserva,
         LocalDateTime liberadaEm,

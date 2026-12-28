@@ -89,9 +89,18 @@ public class CodigoProntuarioService {
         }
 
         contador.setUltimoValor(valorInicial - 1);
+        contador.setValorInicial(valorInicial);
         contador.setValorInicialConfigurado(true);
 
         return contadorProntuarioRepository.save(contador);
+    }
+
+    @Transactional
+    public ContadorProntuario consultarContador() {
+        return entityManager.createQuery(
+                "SELECT c FROM ContadorProntuario c",
+                ContadorProntuario.class)
+                .getSingleResult();
     }
 
     private String proximoCodigo(TipoAnimal tipo) {

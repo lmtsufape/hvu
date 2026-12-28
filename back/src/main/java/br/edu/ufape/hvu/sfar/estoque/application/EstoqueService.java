@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.estoque.application;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -13,8 +14,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosProvider;
-import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosSnapshot;
 import br.edu.ufape.hvu.exception.IdNotFoundException;
 import br.edu.ufape.hvu.exception.ResourceNotFoundException;
 import br.edu.ufape.hvu.exception.types.auth.ForbiddenOperationException;
@@ -41,6 +40,8 @@ import br.edu.ufape.hvu.sfar.notificacao.domain.TipoReferenciaNotificacao;
 import br.edu.ufape.hvu.sfar.produto.domain.Produto;
 import br.edu.ufape.hvu.sfar.produto.domain.ProdutoRepository;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosProvider;
+import br.edu.ufape.hvu.sfar.shared.domain.SfarParametrosSnapshot;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -86,11 +87,11 @@ public class EstoqueService {
 
         List<Lote> lotes = loteRepository.pesquisarComDetalhes(termoPattern, categoriaNormalizada, situacao);
         LocalDate hoje = LocalDate.now();
-        Map<Long, Integer> saldoPorProduto = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
         Map<Long, LocalDateTime> ultimaMovPorLote = mapearUltimaMovimentacao();
 
         return lotes.stream()
-                .map(l -> mapper.toLoteEstoqueResumo(l, saldoPorProduto, ultimaMovPorLote))
+                .map(l -> mapper.toLoteEstoqueResumo(l, saldos.conteudoPorProduto(), saldos.unidadesPorProduto(), ultimaMovPorLote))
                 .filter(dto -> !Boolean.TRUE.equals(somenteEstoqueBaixo) || dto.abaixoDoMinimo())
                 .toList();
     }
@@ -110,11 +111,11 @@ public class EstoqueService {
         LocalDate hoje = LocalDate.now();
 
         List<Lote> lotes = loteRepository.findLotesOciososOuInserviveis(corte);
-        Map<Long, Integer> saldoPorProduto = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
         Map<Long, LocalDateTime> ultimaMovPorLote = mapearUltimaMovimentacao();
 
         return lotes.stream()
-                .map(l -> mapper.toLoteEstoqueResumo(l, saldoPorProduto, ultimaMovPorLote))
+                .map(l -> mapper.toLoteEstoqueResumo(l, saldos.conteudoPorProduto(), saldos.unidadesPorProduto(), ultimaMovPorLote))
                 .toList();
     }
 
@@ -126,24 +127,24 @@ public class EstoqueService {
         LocalDateTime corteOciosos = LocalDateTime.now().minusDays(parametros.diasItemOcioso());
 
         List<Lote> todosLotes = loteRepository.pesquisarComDetalhes("", "", null);
-        Map<Long, Integer> saldoPorProduto = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
 
         Set<Long> produtosComLoteAtivo = todosLotes.stream()
-                .filter(l -> l.getQuantidadeAtual() > 0)
+                .filter(Lote::possuiSaldo)
                 .map(l -> l.getProduto().getId())
                 .collect(Collectors.toSet());
 
         long totalLotesAtivos = todosLotes.stream()
-                .filter(l -> l.getQuantidadeAtual() > 0)
+                .filter(Lote::possuiSaldo)
                 .count();
 
         long lotesVencidos = todosLotes.stream()
-                .filter(l -> l.getQuantidadeAtual() > 0
+                .filter(l -> l.possuiSaldo()
                         && (l.getSituacao() == SituacaoLote.VENCIDO || l.getDataValidade().isBefore(hoje)))
                 .count();
 
         long lotesVencendo60Dias = todosLotes.stream()
-                .filter(l -> l.getQuantidadeAtual() > 0
+                .filter(l -> l.possuiSaldo()
                         && l.getSituacao() == SituacaoLote.DISPONIVEL
                         && !l.getDataValidade().isBefore(hoje)
                         && !l.getDataValidade().isAfter(limiteAlerta))
@@ -151,7 +152,9 @@ public class EstoqueService {
 
         long produtosAbaixoMinimo = produtoRepository.findAll().stream()
                 .filter(p -> p.isAtivo() && p.getEstoqueMinimo() > 0)
-                .filter(p -> saldoPorProduto.getOrDefault(p.getId(), 0) < p.getEstoqueMinimo())
+                .filter(p -> saldos.unidadesPorProduto()
+                        .getOrDefault(p.getId(), BigDecimal.ZERO)
+                        .compareTo(BigDecimal.valueOf(p.getEstoqueMinimo())) < 0)
                 .count();
 
         long lotesOciosos = loteRepository.findLotesOciososOuInserviveis(corteOciosos).size();
@@ -190,23 +193,34 @@ public class EstoqueService {
                 request.quantidade(),
                 request.valorUnitarioCompra(),
                 request.localizacaoArmazenamento(),
+                request.conteudoPorUnidade(),
+                request.unidadeConteudo(),
                 hoje);
         Lote salvo = loteRepository.save(lote);
+
+        BigDecimal saldoInicialMov = salvo.getSaldoTotalConteudo();
+        String obs = request.observacao();
+        if (salvo.isFracionavel()) {
+            String resumo = salvo.getQuantidadeInicial() + " " + produto.getUnidadeMedida()
+                    + " × " + formatarQtd(salvo.getConteudoPorUnidade()) + " " + salvo.getUnidadeConteudo();
+            obs = (obs == null || obs.isBlank()) ? resumo : obs.trim() + " (" + resumo + ")";
+        }
 
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
                 salvo,
                 farmaceutico,
                 TipoMovimentacao.ENTRADA_AVULSA,
-                request.quantidade(),
-                0,
-                salvo.getQuantidadeAtual(),
+                saldoInicialMov,
+                BigDecimal.ZERO,
+                saldoInicialMov,
                 request.motivo(),
-                request.observacao(),
+                obs,
                 null,
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
 
-        return mapper.toLoteEstoqueResumo(salvo, mapearSaldoDisponivel(hoje), mapearUltimaMovimentacao());
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
+        return mapper.toLoteEstoqueResumo(salvo, saldos.conteudoPorProduto(), saldos.unidadesPorProduto(), mapearUltimaMovimentacao());
     }
 
     @Transactional
@@ -220,12 +234,12 @@ public class EstoqueService {
         LocalDate hoje = LocalDate.now();
         lote.alterarSituacao(request.situacao(), hoje);
         Lote salvo = loteRepository.save(lote);
-        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
         if (request.situacao() != SituacaoLote.DISPONIVEL) {
             verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
         }
 
-        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
+        return mapper.toLoteEstoqueResumo(salvo, saldos.conteudoPorProduto(), saldos.unidadesPorProduto(), mapearUltimaMovimentacao());
     }
 
     @Transactional
@@ -242,9 +256,9 @@ public class EstoqueService {
         log.info("Lote {} (id={}) teve validade alterada de {} para {} por {} — motivo: {}",
                 salvo.getNumeroLote(), salvo.getId(), anterior, salvo.getDataValidade(),
                 farmaceutico.getNome(), request.justificativa().trim());
-        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
         verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
-        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
+        return mapper.toLoteEstoqueResumo(salvo, saldos.conteudoPorProduto(), saldos.unidadesPorProduto(), mapearUltimaMovimentacao());
     }
 
     @Transactional
@@ -256,26 +270,40 @@ public class EstoqueService {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
         LocalDate hoje = LocalDate.now();
-        int saldoAnterior = lote.ajustarSaldo(request.novoSaldo(), hoje);
-        int diferencaAbsoluta = Math.abs(lote.getQuantidadeAtual() - saldoAnterior);
+        BigDecimal saldoAnterior = lote.ajustarSaldo(
+                request.novoSaldo(),
+                request.novoConteudoAberto(),
+                request.novoConteudoPorUnidade(),
+                hoje);
+        BigDecimal saldoPosterior = lote.getSaldoTotalConteudo();
+        BigDecimal diferencaAbsoluta = saldoPosterior.subtract(saldoAnterior).abs();
         Lote salvo = loteRepository.save(lote);
 
-        MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
-                salvo,
-                farmaceutico,
-                TipoMovimentacao.AJUSTE_INVENTARIO,
-                diferencaAbsoluta,
-                saldoAnterior,
-                salvo.getQuantidadeAtual(),
-                request.justificativa(),
-                request.observacao(),
-                null,
-                LocalDateTime.now());
-        movimentacaoRepository.save(mov);
+        if (diferencaAbsoluta.compareTo(BigDecimal.ZERO) > 0) {
+            String obs = request.observacao();
+            if (salvo.isFracionavel()) {
+                String detalhe = salvo.getQuantidadeAtual() + " fechado(s) × "
+                        + formatarQtd(salvo.getConteudoPorUnidade()) + " " + salvo.getUnidadeConteudo()
+                        + " + " + formatarQtd(salvo.getConteudoAbertoAtual()) + " " + salvo.getUnidadeConteudo() + " aberto";
+                obs = (obs == null || obs.isBlank()) ? detalhe : obs.trim() + " (" + detalhe + ")";
+            }
+            MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
+                    salvo,
+                    farmaceutico,
+                    TipoMovimentacao.AJUSTE_INVENTARIO,
+                    diferencaAbsoluta,
+                    saldoAnterior,
+                    saldoPosterior,
+                    request.justificativa(),
+                    obs,
+                    null,
+                    LocalDateTime.now());
+            movimentacaoRepository.save(mov);
+        }
 
-        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
         verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
-        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
+        return mapper.toLoteEstoqueResumo(salvo, saldos.conteudoPorProduto(), saldos.unidadesPorProduto(), mapearUltimaMovimentacao());
     }
 
     @Transactional
@@ -287,7 +315,7 @@ public class EstoqueService {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
         LocalDate hoje = LocalDate.now();
-        int saldoAnterior = lote.debitarParaBaixaEspecial(request.quantidade(), hoje);
+        BigDecimal saldoAnterior = lote.debitarParaBaixaEspecial(request.quantidade(), hoje);
         Lote salvo = loteRepository.save(lote);
 
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
@@ -296,22 +324,22 @@ public class EstoqueService {
                 request.tipoBaixa().toTipoMovimentacao(),
                 request.quantidade(),
                 saldoAnterior,
-                salvo.getQuantidadeAtual(),
+                salvo.getSaldoTotalConteudo(),
                 request.justificativa(),
                 request.observacao(),
                 null,
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
 
-        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
         verificarENotificarEstoqueBaixo(salvo.getProduto(), saldos);
-        return mapper.toLoteEstoqueResumo(salvo, saldos, mapearUltimaMovimentacao());
+        return mapper.toLoteEstoqueResumo(salvo, saldos.conteudoPorProduto(), saldos.unidadesPorProduto(), mapearUltimaMovimentacao());
     }
 
     @Transactional
     public Lote debitarParaDispensacao(
             Long loteId,
-            int quantidade,
+            BigDecimal quantidade,
             Usuario responsavel,
             String motivo,
             String observacao,
@@ -319,7 +347,7 @@ public class EstoqueService {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
         LocalDate hoje = LocalDate.now();
-        int saldoAnterior = lote.debitarParaConsumo(quantidade, hoje);
+        BigDecimal saldoAnterior = lote.debitarParaConsumo(quantidade, hoje);
         Lote salvo = loteRepository.save(lote);
 
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
@@ -328,20 +356,20 @@ public class EstoqueService {
                 TipoMovimentacao.SAIDA_DISPENSACAO,
                 quantidade,
                 saldoAnterior,
-                salvo.getQuantidadeAtual(),
+                salvo.getSaldoTotalConteudo(),
                 motivo,
                 observacao,
                 referenciaSolicitacaoId,
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
-        verificarENotificarEstoqueBaixo(salvo.getProduto(), mapearSaldoDisponivel(hoje));
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), mapearSaldosDisponiveis(hoje));
         return salvo;
     }
 
     @Transactional
     public Lote estornarDispensacao(
             Long loteId,
-            int quantidade,
+            BigDecimal quantidade,
             Usuario responsavel,
             String motivo,
             String observacao,
@@ -349,7 +377,7 @@ public class EstoqueService {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
         LocalDate hoje = LocalDate.now();
-        int saldoAnterior = lote.estornarConsumo(quantidade, hoje);
+        BigDecimal saldoAnterior = lote.estornarConsumo(quantidade, hoje);
         Lote salvo = loteRepository.save(lote);
 
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
@@ -358,7 +386,7 @@ public class EstoqueService {
                 TipoMovimentacao.ENTRADA_DEVOLUCAO,
                 quantidade,
                 saldoAnterior,
-                salvo.getQuantidadeAtual(),
+                salvo.getSaldoTotalConteudo(),
                 motivo,
                 observacao,
                 referenciaSolicitacaoId,
@@ -370,7 +398,7 @@ public class EstoqueService {
     @Transactional
     public Lote reservarParaKit(
             Long loteId,
-            int quantidade,
+            BigDecimal quantidade,
             Usuario responsavel,
             String motivo,
             String observacao,
@@ -378,7 +406,7 @@ public class EstoqueService {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
         LocalDate hoje = LocalDate.now();
-        int saldoAnterior = lote.debitarParaConsumo(quantidade, hoje);
+        BigDecimal saldoAnterior = lote.debitarParaConsumo(quantidade, hoje);
         Lote salvo = loteRepository.save(lote);
 
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
@@ -387,20 +415,20 @@ public class EstoqueService {
                 TipoMovimentacao.RESERVA_KIT,
                 quantidade,
                 saldoAnterior,
-                salvo.getQuantidadeAtual(),
+                salvo.getSaldoTotalConteudo(),
                 motivo,
                 observacao,
                 referenciaSolicitacaoId,
                 LocalDateTime.now());
         movimentacaoRepository.save(mov);
-        verificarENotificarEstoqueBaixo(salvo.getProduto(), mapearSaldoDisponivel(hoje));
+        verificarENotificarEstoqueBaixo(salvo.getProduto(), mapearSaldosDisponiveis(hoje));
         return salvo;
     }
 
     @Transactional
     public Lote liberarReservaKit(
             Long loteId,
-            int quantidade,
+            BigDecimal quantidade,
             Usuario responsavel,
             String motivo,
             String observacao,
@@ -408,7 +436,7 @@ public class EstoqueService {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
         LocalDate hoje = LocalDate.now();
-        int saldoAnterior = lote.estornarConsumo(quantidade, hoje);
+        BigDecimal saldoAnterior = lote.estornarConsumo(quantidade, hoje);
         Lote salvo = loteRepository.save(lote);
 
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
@@ -417,7 +445,7 @@ public class EstoqueService {
                 TipoMovimentacao.LIBERACAO_RESERVA,
                 quantidade,
                 saldoAnterior,
-                salvo.getQuantidadeAtual(),
+                salvo.getSaldoTotalConteudo(),
                 motivo,
                 observacao,
                 referenciaSolicitacaoId,
@@ -429,14 +457,14 @@ public class EstoqueService {
     @Transactional
     public Lote registrarConversaoReservaEmDispensacao(
             Long loteId,
-            int quantidade,
+            BigDecimal quantidade,
             Usuario responsavel,
             String motivo,
             String observacao,
             Long referenciaSolicitacaoId) {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
-        int saldoAtual = lote.getQuantidadeAtual();
+        BigDecimal saldoAtual = lote.getSaldoTotalConteudo();
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
                 lote,
                 responsavel,
@@ -455,7 +483,7 @@ public class EstoqueService {
     @Transactional
     public Lote reintegrarDevolucao(
             Long loteId,
-            int quantidade,
+            BigDecimal quantidade,
             Usuario responsavel,
             String motivo,
             String observacao,
@@ -466,14 +494,14 @@ public class EstoqueService {
     @Transactional
     public Lote registrarAuditoriaDescarteDevolucao(
             Long loteId,
-            int quantidade,
+            BigDecimal quantidade,
             Usuario responsavel,
             String motivo,
             String observacao,
             Long referenciaSolicitacaoId) {
         Lote lote = loteRepository.findByIdWithLock(loteId)
                 .orElseThrow(() -> new IdNotFoundException(loteId, "Lote"));
-        int saldoAtual = lote.getQuantidadeAtual();
+        BigDecimal saldoAtual = lote.getSaldoTotalConteudo();
         MovimentacaoEstoque mov = MovimentacaoEstoque.registrar(
                 lote,
                 responsavel,
@@ -490,8 +518,8 @@ public class EstoqueService {
     }
 
     @Transactional(readOnly = true)
-    public Map<Long, Integer> consultarSaldoDisponivelPorProdutos() {
-        return mapearSaldoDisponivel(LocalDate.now());
+    public Map<Long, BigDecimal> consultarSaldoDisponivelPorProdutos() {
+        return mapearSaldosDisponiveis(LocalDate.now()).conteudoPorProduto();
     }
 
     @Transactional
@@ -504,11 +532,13 @@ public class EstoqueService {
             if (lote.marcarVencidoSeExpirado(hoje)) {
                 loteRepository.save(lote);
                 produtosAfetados.add(lote.getProduto());
+                String saldoTexto = formatarQtd(lote.getSaldoTotalConteudo()) + " "
+                        + (lote.getUnidadeConsumo() != null ? lote.getUnidadeConsumo() : "unidade(s)");
                 notificacaoService.notificarFarmaceuticos(
                         "Lote vencido: " + lote.getNumeroLote(),
                         "O lote " + lote.getNumeroLote() + " (" + lote.getProduto().getNome()
                                 + ") expirou em " + lote.getDataValidade() + " com saldo de "
-                                + lote.getQuantidadeAtual() + " unidade(s).",
+                                + saldoTexto + ".",
                         TipoReferenciaNotificacao.LOTE_VENCIMENTO,
                         lote.getId(),
                         false);
@@ -516,7 +546,7 @@ public class EstoqueService {
             }
         }
         if (!produtosAfetados.isEmpty()) {
-            Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+            SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
             for (Produto prod : produtosAfetados) {
                 verificarENotificarEstoqueBaixo(prod, saldos);
             }
@@ -534,14 +564,16 @@ public class EstoqueService {
         List<Lote> lotes = loteRepository.pesquisarComDetalhes("", "", SituacaoLote.DISPONIVEL);
         int alertados = 0;
         for (Lote lote : lotes) {
-            if (lote.getQuantidadeAtual() > 0
+            if (lote.possuiSaldo()
                     && !lote.getDataValidade().isBefore(hoje)
                     && !lote.getDataValidade().isAfter(limite)) {
+                String saldoTexto = formatarQtd(lote.getSaldoTotalConteudo())
+                        + (lote.getUnidadeConsumo() != null ? " " + lote.getUnidadeConsumo() : "");
                 notificacaoService.notificarFarmaceuticos(
                         "Lote próximo do vencimento: " + lote.getNumeroLote(),
                         "O lote " + lote.getNumeroLote() + " (" + lote.getProduto().getNome()
                                 + ") vence em " + lote.getDataValidade() + " (saldo: "
-                                + lote.getQuantidadeAtual() + ").",
+                                + saldoTexto + ").",
                         TipoReferenciaNotificacao.LOTE_VENCIMENTO,
                         lote.getId(),
                         true);
@@ -554,12 +586,12 @@ public class EstoqueService {
     @Transactional
     public int gerarAlertasEstoqueBaixo() {
         LocalDate hoje = LocalDate.now();
-        Map<Long, Integer> saldos = mapearSaldoDisponivel(hoje);
+        SaldosProduto saldos = mapearSaldosDisponiveis(hoje);
         int alertados = 0;
         for (Produto produto : produtoRepository.findAll()) {
             if (produto.isAtivo() && produto.getEstoqueMinimo() > 0) {
-                int saldoAtual = saldos.getOrDefault(produto.getId(), 0);
-                if (saldoAtual < produto.getEstoqueMinimo()) {
+                BigDecimal unidadesAtuais = saldos.unidadesPorProduto().getOrDefault(produto.getId(), BigDecimal.ZERO);
+                if (unidadesAtuais.compareTo(BigDecimal.valueOf(produto.getEstoqueMinimo())) < 0) {
                     verificarENotificarEstoqueBaixo(produto, saldos);
                     alertados++;
                 }
@@ -568,17 +600,24 @@ public class EstoqueService {
         return alertados;
     }
 
-    private void verificarENotificarEstoqueBaixo(Produto produto, Map<Long, Integer> saldosDisponiveis) {
+    private void verificarENotificarEstoqueBaixo(Produto produto, SaldosProduto saldosDisponiveis) {
         if (produto == null || produto.getEstoqueMinimo() <= 0) {
             return;
         }
-        int saldoAtual = saldosDisponiveis.getOrDefault(produto.getId(), 0);
-        if (saldoAtual < produto.getEstoqueMinimo()) {
+        BigDecimal unidadesAtuais = saldosDisponiveis.unidadesPorProduto()
+                .getOrDefault(produto.getId(), BigDecimal.ZERO);
+        if (unidadesAtuais.compareTo(BigDecimal.valueOf(produto.getEstoqueMinimo())) < 0) {
+            BigDecimal saldoConsumo = saldosDisponiveis.conteudoPorProduto()
+                    .getOrDefault(produto.getId(), BigDecimal.ZERO);
+            String detalheSaldo = produto.isFracionavel()
+                    ? formatarQtd(saldoConsumo) + " " + produto.getUnidadeConsumo()
+                            + " (" + formatarQtd(unidadesAtuais) + " " + produto.getUnidadeMedida() + ")"
+                    : formatarQtd(unidadesAtuais) + " unidade(s)";
             notificacaoService.notificarFarmaceuticos(
                     "Estoque baixo: " + produto.getNome(),
                     "O produto " + produto.getCodigo() + " — " + produto.getNome()
-                            + " atingiu saldo disponível de " + saldoAtual
-                            + " unidade(s) (mínimo configurado: " + produto.getEstoqueMinimo() + ").",
+                            + " atingiu saldo disponível de " + detalheSaldo
+                            + " (mínimo configurado: " + produto.getEstoqueMinimo() + " " + produto.getUnidadeMedida() + ").",
                     TipoReferenciaNotificacao.ESTOQUE_BAIXO,
                     produto.getId(),
                     true);
@@ -609,14 +648,17 @@ public class EstoqueService {
         return farmaceutico;
     }
 
-    private Map<Long, Integer> mapearSaldoDisponivel(LocalDate hoje) {
-        Map<Long, Integer> mapa = new HashMap<>();
+    private SaldosProduto mapearSaldosDisponiveis(LocalDate hoje) {
+        Map<Long, BigDecimal> conteudo = new HashMap<>();
+        Map<Long, BigDecimal> unidades = new HashMap<>();
         for (Object[] row : loteRepository.somarSaldoDisponivelPorProduto(hoje)) {
             Long produtoId = ((Number) row[0]).longValue();
-            int total = ((Number) row[1]).intValue();
-            mapa.put(produtoId, total);
+            BigDecimal totalConteudo = toBigDecimal(row[1]);
+            BigDecimal totalUnidades = toBigDecimal(row[2]);
+            conteudo.put(produtoId, totalConteudo);
+            unidades.put(produtoId, totalUnidades);
         }
-        return mapa;
+        return new SaldosProduto(conteudo, unidades);
     }
 
     private Map<Long, LocalDateTime> mapearUltimaMovimentacao() {
@@ -627,5 +669,27 @@ public class EstoqueService {
             mapa.put(loteId, dataHora);
         }
         return mapa;
+    }
+
+    private static BigDecimal toBigDecimal(Object value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        if (value instanceof BigDecimal bd) {
+            return bd;
+        }
+        return BigDecimal.valueOf(((Number) value).doubleValue());
+    }
+
+    private static String formatarQtd(BigDecimal valor) {
+        if (valor == null) {
+            return "0";
+        }
+        return valor.stripTrailingZeros().toPlainString();
+    }
+
+    private record SaldosProduto(
+            Map<Long, BigDecimal> conteudoPorProduto,
+            Map<Long, BigDecimal> unidadesPorProduto) {
     }
 }

@@ -154,6 +154,12 @@ public class AnimalController {
 	}
 
 	@PreAuthorize("hasRole('SECRETARIO')")
+	@GetMapping("animal/prontuario/valor-inicial")
+	public ContadorProntuarioResponse consultarValorInicialProntuario() {
+		return facade.consultarValorInicialProntuario();
+	}
+
+	@PreAuthorize("hasRole('SECRETARIO')")
 	@PostMapping("animal/prontuario/valor-inicial")
 	public ContadorProntuarioResponse definirValorInicialProntuario(
 			@Valid @RequestBody ValorInicialProntuarioRequest request) {

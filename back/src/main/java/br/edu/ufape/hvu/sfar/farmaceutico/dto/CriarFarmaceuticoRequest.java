@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 @JsonIgnoreProperties(ignoreUnknown = false)
 public record CriarFarmaceuticoRequest(
         @NotBlank(message = "Nome do farmacêutico é obrigatório.")
-        @Size(max = 255, message = "Nome deve ter no máximo 255 caracteres.")
+        @Size(min = 3, max = 255, message = "Nome deve ter entre 3 e 255 caracteres.")
         String nome,
 
         @NotBlank(message = "E-mail é obrigatório.")
@@ -28,7 +28,7 @@ public record CriarFarmaceuticoRequest(
         String crf,
 
         @NotBlank(message = "Senha é obrigatória.")
-        @Size(min = 6, max = 100, message = "Senha deve ter entre 6 e 100 caracteres.")
+        @Size(min = 8, max = 128, message = "Senha deve ter entre 8 e 128 caracteres.")
         String senha
 ) {
 }

@@ -18,6 +18,8 @@ import {
 import {
   mergeSetoresSugestoes,
   formatDateTimeBr,
+  formatQtdSolicitacao,
+  getUnidadeConsumoProduto,
   validateNovaSolicitacaoForm,
   buildAbrirSolicitacaoGeralPayload,
   extractApiErrorMessage,
@@ -50,11 +52,12 @@ function NovaSolicitacaoGeralForm({ usuario }) {
   useEffect(() => {
     Promise.all([
       obterStatusExpediente().catch(() => null),
-      listarOpcoesProdutos().catch(() => []),
+      listarOpcoesProdutos({ controleEspecial: false }).catch(() => []),
       listarSetoresSfar().catch(() => []),
     ]).then(([exp, prods, setores]) => {
       setExpediente(exp);
-      setProdutosOpcoes(Array.isArray(prods) ? prods : []);
+      const lista = Array.isArray(prods) ? prods.filter((p) => !p.controleEspecial) : [];
+      setProdutosOpcoes(lista);
       setSetoresSugestoes(mergeSetoresSugestoes(setores));
     });
   }, []);
@@ -82,8 +85,11 @@ function NovaSolicitacaoGeralForm({ usuario }) {
         produtoId: produto.id,
         produtoCodigo: produto.codigo,
         produtoNome: produto.nome,
-        unidadeMedida: produto.unidadeMedida,
-        controleEspecial: Boolean(produto.controleEspecial),
+        unidadeMedida: getUnidadeConsumoProduto(produto),
+        fracionavel: Boolean(produto.fracionavel),
+        conteudoPorUnidade: produto.conteudoPorUnidade || null,
+        unidadeConteudo: produto.unidadeConteudo || null,
+        controleEspecial: false,
         exigeReceituario: Boolean(produto.exigeReceituario),
         quantidadeSolicitada: "1",
         observacao: "",
@@ -109,16 +115,21 @@ function NovaSolicitacaoGeralForm({ usuario }) {
     setRepetindo(true);
     try {
       const ultima = await buscarUltimaSolicitacaoParaRepetir("GERAL");
-      const novosItens = (ultima.itens || []).map((i) => ({
-        produtoId: i.produtoId,
-        produtoCodigo: i.produtoCodigo,
-        produtoNome: i.produtoNome,
-        unidadeMedida: i.unidadeMedida,
-        controleEspecial: Boolean(i.controleEspecial),
-        exigeReceituario: Boolean(i.exigeReceituario),
-        quantidadeSolicitada: String(i.quantidadeSolicitada),
-        observacao: i.observacao || "",
-      }));
+      const novosItens = (ultima.itens || [])
+        .filter((i) => !i.controleEspecial)
+        .map((i) => ({
+          produtoId: i.produtoId,
+          produtoCodigo: i.produtoCodigo,
+          produtoNome: i.produtoNome,
+          unidadeMedida: i.unidadeMedida,
+          fracionavel: Boolean(i.fracionavel),
+          conteudoPorUnidade: i.conteudoPorUnidade || null,
+          unidadeConteudo: i.unidadeConteudo || null,
+          controleEspecial: false,
+          exigeReceituario: Boolean(i.exigeReceituario),
+          quantidadeSolicitada: String(i.quantidadeSolicitada),
+          observacao: i.observacao || "",
+        }));
       setItens(novosItens);
       if (ultima.animalId) {
         setModoPaciente("cadastrado");
@@ -304,9 +315,13 @@ function NovaSolicitacaoGeralForm({ usuario }) {
             boxShadow: "var(--sfar-shadow-sm)",
           }}
         >
-          <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>
-            2. Itens Solicitados
+          <h2 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 700 }}>
+            2. Itens Solicitados (Uso Comum)
           </h2>
+          <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--sfar-text-secondary)" }}>
+            Apenas itens e medicamentos de uso comum estão disponíveis aqui. Para medicamentos controlados, utilize a tela de{" "}
+            <strong>Medicamentos Controlados</strong>.
+          </p>
 
           <div className={ui.searchInputWrap} style={{ marginBottom: 12 }}>
             <SfarIcon name="search" size={14} className={ui.searchIcon} />
@@ -349,13 +364,12 @@ function NovaSolicitacaoGeralForm({ usuario }) {
               >
                 <SfarIcon name="plus" size={12} />
                 <span>
-                  <strong>{prod.codigo}</strong> — {prod.nome} ({prod.unidadeMedida})
+                  <strong>{prod.codigo}</strong> — {prod.nome} (
+                  {prod.fracionavel && prod.conteudoPorUnidade
+                    ? `${getUnidadeConsumoProduto(prod)} · frasco ${formatQtdSolicitacao(prod.conteudoPorUnidade)} ${prod.unidadeConteudo}`
+                    : prod.unidadeMedida}
+                  )
                 </span>
-                {prod.controleEspecial && (
-                  <StatusBadge tone="purple" icon="shield">
-                    Controlado
-                  </StatusBadge>
-                )}
               </button>
             ))}
           </div>
@@ -401,18 +415,23 @@ function NovaSolicitacaoGeralForm({ usuario }) {
                         </div>
                       </td>
                       <td>
-                        <input
-                          type="number"
-                          min="1"
-                          step="1"
-                          className={ui.formControl}
-                          value={item.quantidadeSolicitada}
-                          onChange={(e) =>
-                            atualizarItem(item.produtoId, "quantidadeSolicitada", e.target.value)
-                          }
-                          disabled={isSubmitting}
-                          aria-label={`Quantidade de ${item.produtoNome}`}
-                        />
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <input
+                            type="number"
+                            min={item.fracionavel ? "0.001" : "1"}
+                            step={item.fracionavel ? "any" : "1"}
+                            className={ui.formControl}
+                            value={item.quantidadeSolicitada}
+                            onChange={(e) =>
+                              atualizarItem(item.produtoId, "quantidadeSolicitada", e.target.value)
+                            }
+                            disabled={isSubmitting}
+                            aria-label={`Quantidade de ${item.produtoNome}`}
+                          />
+                          <span style={{ fontSize: 12, color: "var(--sfar-text-muted)", whiteSpace: "nowrap" }}>
+                            {item.unidadeMedida}
+                          </span>
+                        </div>
                       </td>
                       <td>
                         <input

@@ -20,9 +20,11 @@ function GetAllAgendamentosSemanaForm() {
   const [dataSelecionada, setDataSelecionada] = useState(new Date(new Date().setHours(0, 0, 0, 0)));
   const [vagas, setVagas] = useState([]);
   const [selectedVaga, setSelectedVaga] = useState(null);
-  const [tutor, setTutor] = useState('');
+  const [tutor, setTutor] = useState(null);
+  const [loadingTutor, setLoadingTutor] = useState(false);
   const [descricaoCancelamento, setDescricaoCancelamento] = useState('');
   const [showAlert, setShowAlert] = useState(false);
+  const [alertMessage, setAlertMessage] = useState("Agendamento cancelado com sucesso!");
   const [roles, setRoles] = useState([]);
   const [token, setToken] = useState("");
 
@@ -103,6 +105,7 @@ function GetAllAgendamentosSemanaForm() {
       }
       await cancelarVaga(cancelamentoData);
       closeModal();
+      setAlertMessage("Agendamento cancelado com sucesso!");
       setShowAlert(true);
       fetchData();
     } catch (error) {
@@ -114,6 +117,7 @@ function GetAllAgendamentosSemanaForm() {
     try {
       await deleteAgendamento(agendamentoId);
       closeModal();
+      setAlertMessage("Agendamento cancelado com sucesso!");
       setShowAlert(true);
       fetchData();
     } catch (error) {
@@ -121,22 +125,37 @@ function GetAllAgendamentosSemanaForm() {
     }
   };
 
+  const handleAgendamentoCriado = () => {
+    closeModal();
+    setAlertMessage("Agendamento realizado com sucesso!");
+    setShowAlert(true);
+    fetchData();
+  };
+
   const openModal = async (vaga) => {
     setSelectedVaga(vaga);
+    setTutor(null);
     setModalOpen(true);
     if (vaga?.agendamento?.animal?.id) {
+      setLoadingTutor(true);
       try {
         const tutorSelected = await getTutorByAnimal(vaga.agendamento.animal.id);
-        setTutor(tutorSelected);
+        setTutor(tutorSelected || null);
       } catch (error) {
         console.error('Erro ao obter tutor:', error);
+        setTutor(null);
+      } finally {
+        setLoadingTutor(false);
       }
+    } else {
+      setLoadingTutor(false);
     }
   };
 
   const closeModal = () => {
     setModalOpen(false);
-    setTutor("");
+    setTutor(null);
+    setLoadingTutor(false);
     setDescricaoCancelamento('');
   };
 
@@ -209,6 +228,7 @@ function GetAllAgendamentosSemanaForm() {
       </div>
       <ModalAgendamento
         tutor={tutor}
+        loadingTutor={loadingTutor}
         selectedVaga={selectedVaga}
         medico={selectedVaga?.medico?.nome}
         isOpen={modalOpen}
@@ -217,8 +237,9 @@ function GetAllAgendamentosSemanaForm() {
         setDescricaoCancelamento={setDescricaoCancelamento}
         handleCancelarConsulta={handleCancelarConsulta}
         handleExcluirAgendamento={handleExcluirAgendamento}
+        onAgendamentoCriado={handleAgendamentoCriado}
       />
-      {showAlert && <ErrorAlert message="Agendamento cancelado com sucesso!" show={showAlert} />}
+      {showAlert && <ErrorAlert message={alertMessage} show={showAlert} />}
     </div>
   );
 }

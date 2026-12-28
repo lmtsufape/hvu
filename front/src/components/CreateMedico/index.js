@@ -13,6 +13,27 @@ import ErrorAlert from "../ErrorAlert";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 
+function formatCpf(value) {
+    const digits = String(value || "").replace(/\D/g, "").slice(0, 11);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+    if (digits.length <= 9) {
+        return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+    }
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+function formatTelefone(value) {
+    const digits = String(value || "").replace(/\D/g, "").slice(0, 11);
+    if (digits.length === 0) return "";
+    if (digits.length <= 2) return `(${digits}`;
+    if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+    if (digits.length <= 10) {
+        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+    }
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
 function CreateMedico() {
     const router = useRouter();
 
@@ -24,6 +45,7 @@ function CreateMedico() {
     const [selectEspecialidade, setSelectEspecialidade] = useState(null);
     const [errors, setErrors] = useState({});
     const [cityStateLoading, setCityStateLoading] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [selectedEspecialidades, setSelectedEspecialidades] = useState([]);
 
     const [medico, setMedico] = useState({
@@ -90,22 +112,43 @@ function CreateMedico() {
 
     const handleMedicoChange = (event) => {
         const { name, value } = event.target;
-        setMedico({ ...medico, [name]: value });
+        let nextValue = value;
+        if (name === "cpf") {
+            nextValue = formatCpf(value);
+        } else if (name === "telefone") {
+            nextValue = formatTelefone(value);
+        }
+        setMedico((prev) => ({ ...prev, [name]: nextValue }));
+        if (errors[name]) {
+            setErrors((prev) => {
+                const next = { ...prev };
+                delete next[name];
+                return next;
+            });
+        }
     };
 
     const handleEnderecoChange = (event) => {
         const { name, value } = event.target;
-        setMedico({
-            ...medico,
+        setMedico((prev) => ({
+            ...prev,
             endereco: {
-                ...medico.endereco,
+                ...prev.endereco,
                 [name]: value
             }
-        });
+        }));
+        if (errors[name]) {
+            setErrors((prev) => {
+                const next = { ...prev };
+                delete next[name];
+                return next;
+            });
+        }
     };
 
-    const handleCreateMedico = async () => {
+    const handleCreateMedico = async (event) => {
         event.preventDefault();
+        if (isSubmitting) return;
 
         const validationErrors = validateFields(medico);
         if (Object.keys(validationErrors).length > 0) {
@@ -131,7 +174,7 @@ function CreateMedico() {
             especialidade: selectedEspecialidades.map(espec => ({ id: espec.id }))
         };
 
-
+        setIsSubmitting(true);
         setShowErrorAlert(false);
         try {
             await createMedico(MedicoToCreate);
@@ -150,6 +193,8 @@ function CreateMedico() {
                 setErrorMessage("");
             }
             setShowErrorAlert(true);
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -307,12 +352,12 @@ function CreateMedico() {
                         <div className="row">
                             <div className={`col ${styles.col}`}>
                                 {renderMedicoInput("E-mail", "Digite o email", "email", medico.email, handleMedicoChange, "email", errors.email)}
-                                {renderMedicoInput("CPF", "Digite o CPF", "cpf", medico.cpf, handleMedicoChange, "text", errors.cpf, "999.999.999-99")}
+                                {renderMedicoInput("CPF", "000.000.000-00", "cpf", medico.cpf, handleMedicoChange, "text", errors.cpf, null, false, null, { inputMode: "numeric", maxLength: 14 })}
                                 {renderMedicoInput("Crie uma senha", "Digite uma senha", "senha", medico.senha, handleMedicoChange, "password", errors.senha, null, showPassword, togglePasswordVisibility)}
                                 {renderMedicoInput("Confirmar senha", "Confirme a senha", "confirmarSenha", medico.confirmarSenha, handleMedicoChange, "password", errors.confirmarSenha, null, showConfirmPassword, toggleConfirmPasswordVisibility)}
                             </div>
                             <div className={`col ${styles.col}`}>
-                                {renderMedicoInput("Telefone", "Digite o telefone", "telefone", medico.telefone, handleMedicoChange, "tel", errors.telefone, "(99) 99999-9999")}
+                                {renderMedicoInput("Telefone", "(00) 00000-0000", "telefone", medico.telefone, handleMedicoChange, "tel", errors.telefone, null, false, null, { inputMode: "numeric", maxLength: 15 })}
                                 {renderMedicoInput("CRMV", "Conselho Federal de Medicina Veterinária", "crmv", medico.crmv, handleMedicoChange, "text", errors.crmv)}
 
                                 <div className="mb-3">
@@ -373,8 +418,8 @@ function CreateMedico() {
 
                 <div className={styles.button_box}>
                     <CancelarWhiteButton />
-                    <button type="submit" className={styles.criar_button} onClick={handleCreateMedico}>
-                        {cityStateLoading ? "Aguarde..." : "Cadastrar"}
+                    <button type="submit" className={styles.criar_button} disabled={isSubmitting || cityStateLoading}>
+                        {isSubmitting || cityStateLoading ? "Aguarde..." : "Cadastrar"}
                     </button>
                 </div>
 
@@ -385,15 +430,17 @@ function CreateMedico() {
     );
 }
 
-function renderMedicoInput(label, placeholder, name, value, onChange, type = "text", errorMessage = null, mask = null, showPassword = false, togglePasswordVisibility = null) {
+function renderMedicoInput(label, placeholder, name, value, onChange, type = "text", errorMessage = null, mask = null, showPassword = false, togglePasswordVisibility = null, extraProps = {}) {
     const InputComponent = mask ? InputMask : 'input';
+    const maskProps = mask ? { mask } : {};
 
     return (
         <div className="mb-3">
             <label htmlFor={name} className="form-label">{label} <span className={styles.obrigatorio}>*</span></label>
             <div className="input-group">
                 <InputComponent
-                    mask={mask}
+                    {...maskProps}
+                    {...extraProps}
                     type={showPassword ? 'text' : type}
                     className={`form-control ${styles.input} ${errorMessage ? "is-invalid" : ""}`}
                     name={name}

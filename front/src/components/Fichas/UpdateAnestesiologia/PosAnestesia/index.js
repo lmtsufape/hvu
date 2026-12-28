@@ -5,11 +5,9 @@ import FinalizarFichaModal from "../../FinalizarFichaModal";
 import { CancelarWhiteButton } from "@/components/WhiteButton";
 import { ContinuarFichasGreenButton } from "@/components/GreenButton";
 import React, { useState, useEffect } from "react";
-import { getCurrentUsuario } from '../../../../../services/userService'; 
-import { getFichaById } from "../../../../../services/fichaService";
-import { getMedicoById } from '../../../../../services/medicoService'; 
 import { getTutorByAnimal } from "../../../../../services/tutorService";
 import { getAnimalById } from '../../../../../services/animalService';
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 import { useRouter } from 'next/router';
 import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid, ResponsiveContainer } from 'recharts';
 
@@ -19,7 +17,8 @@ export default function PosAnestesia({
   handleChange,
   handleCheckboxChange,
   prevStep,
-  handleSubmit
+  handleSubmit,
+  medicoLogado
 }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
@@ -94,39 +93,6 @@ export default function PosAnestesia({
       return updatedData;
     });
   };
-
-  const [medicoLogado, setMedicoLogado] = useState(null);
-  
-  useEffect(() => {
-    const fetchMedicoData = async () => {
-      try {
-        const userData = await getCurrentUsuario();
-        const medicoId = userData.usuario.id;
-
-        if (medicoId) {
-          const medicoCompletoData = await getMedicoById(medicoId);
-          setMedicoLogado(medicoCompletoData);
-        }
-      } catch (error) {
-        console.error('Erro ao buscar dados do médico logado:', error);
-      }
-    };
-
-    fetchMedicoData();
-  }, []); 
-
-  useEffect(() => {
-    if (modo !== 'visualizar') return;
-
-    const fichaId = router.query.fichaId;
-    if (!fichaId) return;
-
-    getFichaById(fichaId)
-      .then((ficha) => {
-        if (ficha?.medico) setMedicoLogado(ficha.medico);
-      })
-      .catch(() => {});
-  }, [modo, router.query.fichaId]);
 
   useEffect(() => {
     const savedData = localStorage.getItem("posAnestesiaTabela");
@@ -774,7 +740,7 @@ export default function PosAnestesia({
         <div className={styles.assinaturaSombreada}>
           {medicoLogado ? (
             <p style={{ margin: 0 }}>
-              Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>, CRMV {medicoLogado.crmv}
+              Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}
             </p>
           ) : (
             <p style={{ margin: 0 }}>Carregando dados do médico...</p>

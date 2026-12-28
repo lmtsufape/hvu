@@ -14,7 +14,6 @@ import {
   listarMedicosSfar,
   listarSetoresSfar,
   consultarRestricoesMedico,
-  consultarRestricoesPorMedico,
   listarModelosKit,
   listarLotesDisponiveisParaDispensacao,
   buscarUltimaSolicitacaoParaRepetir,
@@ -25,7 +24,10 @@ import {
 import {
   MOTIVOS_CONTINGENCIA,
   mergeSetoresSugestoes,
-  formatDateBr,
+  parseQtdSolicitacao,
+  formatQtdSolicitacao,
+  getUnidadeConsumoProduto,
+  formatLoteOptionLabel,
   formatDateTimeBr,
   getDataLocalInput,
   getDataHoraLocalInput,
@@ -115,8 +117,8 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
       try {
         const [expData, prodData, restrData, modelosData, medicosData, setoresData] = await Promise.all([
           obterStatusExpediente().catch(() => null),
-          listarOpcoesProdutos().catch(() => []),
-          isFarmaceutico ? Promise.resolve(null) : consultarRestricoesMedico().catch(() => null),
+          listarOpcoesProdutos(isControlados ? { controleEspecial: true } : undefined).catch(() => []),
+          isFarmaceutico || !isKit ? Promise.resolve(null) : consultarRestricoesMedico().catch(() => null),
           isKit ? listarModelosKit(true).catch(() => []) : Promise.resolve([]),
           isFarmaceutico ? listarMedicosSfar().catch(() => []) : Promise.resolve([]),
           listarSetoresSfar().catch(() => []),
@@ -139,29 +141,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
     };
   }, [isControlados, isKit, isFarmaceutico]);
 
-  useEffect(() => {
-    if (!isFarmaceutico || !isContingencia) return;
-    if (!medicoSelecionadoId) {
-      setRestricoes(null);
-      return;
-    }
-    let active = true;
-    consultarRestricoesPorMedico(medicoSelecionadoId)
-      .then((data) => {
-        if (active) setRestricoes(data);
-      })
-      .catch(() => {
-        if (active) setRestricoes(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isFarmaceutico, isContingencia, medicoSelecionadoId]);
-
-  const bloqueadoPorSuspensao = Boolean(
-    (isContingencia && restricoes?.suspensoContingencia) ||
-      (isKit && restricoes?.suspensoKitCirurgico)
-  );
+  const bloqueadoPorSuspensao = Boolean(isKit && restricoes?.suspensoKitCirurgico);
 
   const exigeUrgenciaKit = useMemo(() => {
     if (!isKit || !dataProcedimento || !horaProcedimento) return false;
@@ -219,10 +199,13 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         produtoId: produto.id,
         codigo: produto.codigo,
         nome: produto.nome,
-        unidadeMedida: produto.unidadeMedida,
+        unidadeMedida: getUnidadeConsumoProduto(produto),
+        fracionavel: Boolean(produto.fracionavel),
+        conteudoPorUnidade: produto.conteudoPorUnidade ?? null,
+        unidadeConteudo: produto.unidadeConteudo || null,
         controleEspecial: Boolean(produto.controleEspecial),
         exigeReceituario: Boolean(produto.exigeReceituario),
-        quantidadeSolicitada: 1,
+        quantidadeSolicitada: "1",
         observacao: "",
         loteId: primeiroLoteId,
         numeroReceituario: "",
@@ -236,17 +219,24 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
 
   const handleAplicarModeloKit = (modelo) => {
     if (!modelo || !Array.isArray(modelo.itens) || modelo.itens.length === 0) return;
+    const mapaProdutos = new Map(produtosOpcoes.map((p) => [Number(p.id), p]));
     setItens(
-      modelo.itens.map((item) => ({
-        produtoId: item.produtoId,
-        codigo: item.produtoCodigo,
-        nome: item.produtoNome,
-        unidadeMedida: item.unidadeMedida,
-        controleEspecial: Boolean(item.controleEspecial),
-        exigeReceituario: Boolean(item.exigeReceituario),
-        quantidadeSolicitada: item.quantidadePadrao,
-        observacao: item.observacao || "",
-      }))
+      modelo.itens.map((item) => {
+        const prod = mapaProdutos.get(Number(item.produtoId));
+        return {
+          produtoId: item.produtoId,
+          codigo: item.produtoCodigo,
+          nome: item.produtoNome,
+          unidadeMedida: prod ? getUnidadeConsumoProduto(prod) : item.unidadeMedida,
+          fracionavel: Boolean(prod?.fracionavel ?? item.fracionavel),
+          conteudoPorUnidade: prod?.conteudoPorUnidade ?? null,
+          unidadeConteudo: prod?.unidadeConteudo || null,
+          controleEspecial: Boolean(item.controleEspecial),
+          exigeReceituario: Boolean(item.exigeReceituario),
+          quantidadeSolicitada: String(item.quantidadePadrao),
+          observacao: item.observacao || "",
+        };
+      })
     );
     setErrors((prev) => ({ ...prev, itens: undefined }));
     toast.info(`Modelo "${modelo.nome}" aplicado ao carrinho do kit.`);
@@ -269,17 +259,27 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
     setRepetindo(true);
     try {
       const ultima = await buscarUltimaSolicitacaoParaRepetir(meta.categoriaRepetir);
+      const mapaProdutos = new Map(produtosOpcoes.map((p) => [Number(p.id), p]));
+      const itensOrigem = (ultima.itens || []).filter((i) =>
+        isControlados ? Boolean(i.controleEspecial) : true
+      );
       setItens(
-        (ultima.itens || []).map((i) => ({
-          produtoId: i.produtoId,
-          codigo: i.produtoCodigo,
-          nome: i.produtoNome,
-          unidadeMedida: i.unidadeMedida,
-          controleEspecial: Boolean(i.controleEspecial),
-          exigeReceituario: Boolean(i.exigeReceituario),
-          quantidadeSolicitada: i.quantidadeSolicitada,
-          observacao: i.observacao || "",
-        }))
+        itensOrigem.map((i) => {
+          const prod = mapaProdutos.get(Number(i.produtoId));
+          return {
+            produtoId: i.produtoId,
+            codigo: i.produtoCodigo,
+            nome: i.produtoNome,
+            unidadeMedida: prod ? getUnidadeConsumoProduto(prod) : i.unidadeMedida,
+            fracionavel: Boolean(prod?.fracionavel ?? i.fracionavel),
+            conteudoPorUnidade: prod?.conteudoPorUnidade ?? null,
+            unidadeConteudo: prod?.unidadeConteudo || null,
+            controleEspecial: Boolean(i.controleEspecial),
+            exigeReceituario: Boolean(i.exigeReceituario),
+            quantidadeSolicitada: String(i.quantidadeSolicitada),
+            observacao: i.observacao || "",
+          };
+        })
       );
       if (ultima.animalId && ultima.animalNome) {
         setModoPaciente("cadastrado");
@@ -380,7 +380,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
           observacoesMedico: observacoesMedico.trim() || null,
           itens: itens.map((item) => ({
             produtoId: Number(item.produtoId),
-            quantidadeSolicitada: Number(item.quantidadeSolicitada),
+            quantidadeSolicitada: parseQtdSolicitacao(item.quantidadeSolicitada),
             observacao: String(item.observacao || "").trim() || null,
             loteId: isFarmaceutico && item.loteId ? Number(item.loteId) : null,
             numeroReceituario: String(item.numeroReceituario || "").trim() || null,
@@ -415,7 +415,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
           observacoesMedico: observacoesMedico.trim() || null,
           itens: itens.map((item) => ({
             produtoId: Number(item.produtoId),
-            quantidadeSolicitada: Number(item.quantidadeSolicitada),
+            quantidadeSolicitada: parseQtdSolicitacao(item.quantidadeSolicitada),
             observacao: String(item.observacao || "").trim() || null,
           })),
         });
@@ -483,35 +483,18 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         >
           <SfarIcon name="ban" size={18} />
           <div>
-            <strong>
-              {isContingencia
-                ? "Benefício de contingência temporariamente suspenso."
-                : "Solicitações de novos kits cirúrgicos temporariamente suspensas."}
-            </strong>
+            <strong>Solicitações de novos kits cirúrgicos temporariamente suspensas.</strong>
             <div style={{ marginTop: 4 }}>
-              {isContingencia
-                ? `Regularize as solicitações em contingência com prazo vencido (${(restricoes?.protocolosContingenciaAtrasados || []).join(", ")}) na tela de ${isFarmaceutico ? "Solicitações" : "Minhas Solicitações"} para liberar novamente o recurso.`
-                : `Regularize a devolução dos kits em atraso (${(restricoes?.protocolosKitAtrasados || []).join(", ")}) para liberar novas solicitações de kit cirúrgico.`}
+              Regularize a devolução dos kits em atraso ({(restricoes?.protocolosKitAtrasados || []).join(", ")})
+              para liberar novas solicitações de kit cirúrgico.
             </div>
             <div style={{ marginTop: 10 }}>
               <SfarButton
                 variant="secondary"
-                icon={isContingencia ? "clockRotateLeft" : "rotateLeft"}
-                onClick={() =>
-                  router.push(
-                    isContingencia
-                      ? isFarmaceutico
-                        ? "/sfar/farmaceutico/solicitacoes"
-                        : "/sfar/medico/solicitacoes"
-                      : "/sfar/medico/devolucao"
-                  )
-                }
+                icon="rotateLeft"
+                onClick={() => router.push("/sfar/medico/devolucao")}
               >
-                {isContingencia
-                  ? isFarmaceutico
-                    ? "Ir para Solicitações"
-                    : "Ir para Minhas Solicitações"
-                  : "Registrar Devolução Agora"}
+                Registrar Devolução Agora
               </SfarButton>
             </div>
           </div>
@@ -898,8 +881,15 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
               >
                 <SfarIcon name="plus" size={11} />
                 <span>
-                  <strong>{p.codigo}</strong> — {p.nome} ({p.unidadeMedida})
+                  <strong>{p.codigo}</strong> — {p.nome} ({getUnidadeConsumoProduto(p)}
+                  {p.fracionavel && p.conteudoPorUnidade
+                    ? ` · emb. ${formatQtdSolicitacao(p.conteudoPorUnidade)} ${p.unidadeConteudo || "mL"}`
+                    : ""}
+                  )
                 </span>
+                {p.fracionavel && (
+                  <StatusBadge tone="info">Fracionável</StatusBadge>
+                )}
                 {p.controleEspecial && (
                   <StatusBadge tone="purple" icon="shield">
                     Controlado
@@ -944,17 +934,21 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
                           <div style={{ fontWeight: 600 }}>{item.nome}</div>
                           <div style={{ fontSize: 12, color: "#6B7280" }}>
                             {item.codigo} · {item.unidadeMedida}
+                            {item.fracionavel && item.conteudoPorUnidade
+                              ? ` · fracionado (emb. ${formatQtdSolicitacao(item.conteudoPorUnidade)} ${item.unidadeConteudo || "mL"})`
+                              : ""}
                             {item.controleEspecial ? " · Controle especial" : ""}
                           </div>
                         </td>
                         <td>
                           <input
                             type="number"
-                            min={1}
+                            min={item.fracionavel ? "0.001" : "1"}
+                            step={item.fracionavel ? "any" : "1"}
                             className={ui.formControl}
                             value={item.quantidadeSolicitada}
                             onChange={(e) =>
-                              handleAlterarItem(item.produtoId, "quantidadeSolicitada", Number(e.target.value))
+                              handleAlterarItem(item.produtoId, "quantidadeSolicitada", e.target.value)
                             }
                           />
                         </td>
@@ -970,8 +964,7 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
                               <option value="">Sem baixa de lote agora</option>
                               {lotesProd.map((l) => (
                                 <option key={l.loteId} value={l.loteId}>
-                                  {l.numeroLote} · Val. {formatDateBr(l.dataValidade)} · Disp.:{" "}
-                                  {l.quantidadeAtual}
+                                  {formatLoteOptionLabel(l)}
                                 </option>
                               ))}
                             </select>
@@ -1032,11 +1025,17 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
         >
           <div className={ui.formGrid}>
             <div className={`${ui.formGroup} ${ui.formGroupFull}`}>
-              <label className={ui.formLabel}>Observações do Médico</label>
+              <label className={ui.formLabel}>
+                {isFarmaceutico ? "Observações da Farmácia" : "Observações do Médico"}
+              </label>
               <textarea
                 className={`${ui.formControl} ${ui.formTextarea}`}
                 rows={3}
-                placeholder="Informações complementares para a equipe da farmácia..."
+                placeholder={
+                  isFarmaceutico
+                    ? "Informações complementares do atendimento em contingência..."
+                    : "Informações complementares para a equipe da farmácia..."
+                }
                 value={observacoesMedico}
                 onChange={(e) => setObservacoesMedico(e.target.value)}
               />
@@ -1079,13 +1078,18 @@ function NovaSolicitacaoEspecialForm({ modo = "controlados", role = "medico", us
             }}
           >
             <span style={{ fontSize: 13, color: "#6B7280" }}>
-              Solicitante: <strong>{usuario?.nome || "Médico autenticado"}</strong>
+              {isFarmaceutico ? "Registrado por:" : "Solicitante:"}{" "}
+              <strong>
+                {usuario?.nome || (isFarmaceutico ? "Farmacêutico autenticado" : "Médico autenticado")}
+              </strong>
             </span>
             <div style={{ display: "flex", gap: 10 }}>
               <SfarButton
                 variant="secondary"
                 icon="close"
-                onClick={() => router.push("/sfar/medico")}
+                onClick={() =>
+                  router.push(isFarmaceutico ? "/sfar/farmaceutico/solicitacoes" : "/sfar/medico")
+                }
               >
                 Cancelar
               </SfarButton>

@@ -6,6 +6,11 @@
 }
 
 .container {
+  width: 100%;
+  max-width: 1200px;
+  padding: 0 20px;
+  box-sizing: border-box;
+  margin: 0 auto;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -21,30 +26,42 @@
 }
 
 .navbar {
+  width: 100%;
   display: flex;
+  justify-content: center;
   gap: 32px;
   text-align: center;
 }
 
 .lista {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
 .info_box {
-  width: 1200px;
-  height: 139px;
+  width: 100%;
+  max-width: 1200px;
+  min-height: 139px;
+  padding: 20px 24px;
+  box-sizing: border-box;
   border-radius: 10px;
   border: 0.5px solid #b1b1b1;
   display: flex;
-  justify-content: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
+  gap: 16px;
 }
 
 .info {
-  width: 384px;
-  height: 59px;
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 59px;
   display: flex;
   flex-direction: column;
   gap: 8px;

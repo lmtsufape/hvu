@@ -16,7 +16,11 @@ import {
   alterarStatusProduto,
   excluirProduto,
 } from "../services/produtoService";
-import { formatCurrencyBRL, extractApiErrorMessage } from "../utils/produtoUtils";
+import {
+  formatCurrencyBRL,
+  formatQuantidadeSfar,
+  extractApiErrorMessage,
+} from "../utils/produtoUtils";
 import ProdutoFormModal from "./ProdutoFormModal";
 import EntradaAvulsaModal from "../../estoque/components/EntradaAvulsaModal";
 
@@ -162,6 +166,17 @@ function ProdutosManager() {
     {
       key: "unidadeMedida",
       label: "Unidade",
+      render: (p) => (
+        <div>
+          <div>{p.unidadeMedida}</div>
+          {p.fracionavel && p.conteudoPorUnidade && (
+            <div style={{ fontSize: 12, color: "var(--sfar-primary)" }}>
+              Fracionável ({formatQuantidadeSfar(p.conteudoPorUnidade)}{" "}
+              {p.unidadeConteudo || "mL"}/{p.unidadeMedida})
+            </div>
+          )}
+        </div>
+      ),
     },
     {
       key: "valorUnitario",

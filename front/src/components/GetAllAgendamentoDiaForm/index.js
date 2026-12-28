@@ -21,11 +21,20 @@ function GetAllAgendamentosDiaForm() {
   const [modalOpen, setModalOpen] = useState(false);
   const [vagas, setVagas] = useState([]);
   const [selectedVaga, setSelectedVaga] = useState(null);
-  const [tutor, setTutor] = useState("");
+  const [tutor, setTutor] = useState(null);
+  const [loadingTutor, setLoadingTutor] = useState(false);
   const [descricaoCancelamento, setDescricaoCancelamento] = useState("");
   const [showAlert, setShowAlert] = useState(false);
+  const [alertMessage, setAlertMessage] = useState("Agendamento cancelado com sucesso!");
   const [roles, setRoles] = useState([]);
   const [token, setToken] = useState("");
+
+  const formatarDataLocal = (date) => {
+    const ano = date.getFullYear();
+    const mes = String(date.getMonth() + 1).padStart(2, "0");
+    const dia = String(date.getDate()).padStart(2, "0");
+    return `${ano}-${mes}-${dia}`;
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -37,7 +46,7 @@ function GetAllAgendamentosDiaForm() {
   }, []);
 
   const fetchData = async () => {
-    const dataFormatada = dataSelecionada.toISOString().slice(0, 10);
+    const dataFormatada = formatarDataLocal(dataSelecionada);
     try {
       const VagasData = await getVagaByDate(dataFormatada);
       setVagas(VagasData);
@@ -47,13 +56,18 @@ function GetAllAgendamentosDiaForm() {
           if (vaga.agendamento?.animal?.id) {
             try {
               const tutorData = await getTutorByAnimal(vaga.agendamento.animal.id);
-              return { ...vaga, tutorCPF: tutorData?.cpf || "N/A" }; // Adiciona CPF ao objeto da vaga
+              return {
+                ...vaga,
+                tutorCPF: tutorData?.cpf || "N/A",
+                tutorNome: tutorData?.nome || "",
+                tutorData: tutorData || null,
+              };
             } catch (error) {
               console.error("Erro ao obter tutor:", error);
-              return { ...vaga, tutorCPF: "N/A" }; // Evita erros caso a API falhe
+              return { ...vaga, tutorCPF: "N/A", tutorNome: "", tutorData: null };
             }
           }
-          return { ...vaga, tutorCPF: "N/A" };
+          return { ...vaga, tutorCPF: "N/A", tutorNome: "", tutorData: null };
         })
       );
   
@@ -99,6 +113,7 @@ function GetAllAgendamentosDiaForm() {
       };
       await cancelarVaga(cancelamentoData);
       closeModal();
+      setAlertMessage("Agendamento cancelado com sucesso!");
       setShowAlert(true);
       fetchData();
     } catch (error) {
@@ -110,6 +125,7 @@ function GetAllAgendamentosDiaForm() {
     try {
       await deleteAgendamento(agendamentoId);
       closeModal();
+      setAlertMessage("Agendamento cancelado com sucesso!");
       setShowAlert(true);
       fetchData();
     } catch (error) {
@@ -117,24 +133,44 @@ function GetAllAgendamentosDiaForm() {
     }
   };
 
+  const handleAgendamentoCriado = () => {
+    closeModal();
+    setAlertMessage("Agendamento realizado com sucesso!");
+    setShowAlert(true);
+    fetchData();
+  };
+
   const openModal = async (vaga) => {
     setSelectedVaga(vaga);
     setModalOpen(true);
+    if (vaga?.tutorData?.nome || vaga?.tutorNome) {
+      setTutor(vaga.tutorData || { nome: vaga.tutorNome });
+      setLoadingTutor(false);
+      return;
+    }
+    setTutor(null);
     if (vaga?.agendamento?.animal?.id) {
+      setLoadingTutor(true);
       try {
         const tutorSelected = await getTutorByAnimal(
           vaga.agendamento.animal.id
         );
-        setTutor(tutorSelected);
+        setTutor(tutorSelected || null);
       } catch (error) {
         console.error("Erro ao obter tutor:", error);
+        setTutor(null);
+      } finally {
+        setLoadingTutor(false);
       }
+    } else {
+      setLoadingTutor(false);
     }
   };
 
   const closeModal = () => {
     setModalOpen(false);
-    setTutor("");
+    setTutor(null);
+    setLoadingTutor(false);
     setDescricaoCancelamento("");
   };
 
@@ -212,7 +248,7 @@ function GetAllAgendamentosDiaForm() {
                           );
                           return (
                             vaga.dataHora.startsWith(
-                              dataSelecionada.toISOString().slice(0, 10)
+                              formatarDataLocal(dataSelecionada)
                             ) && vagaHora === horarioHora
                           );
                         })
@@ -287,6 +323,7 @@ function GetAllAgendamentosDiaForm() {
 
       <ModalAgendamento
         tutor={tutor}
+        loadingTutor={loadingTutor}
         selectedVaga={selectedVaga}
         medico={selectedVaga?.medico?.nome}
         isOpen={modalOpen}
@@ -295,11 +332,12 @@ function GetAllAgendamentosDiaForm() {
         setDescricaoCancelamento={setDescricaoCancelamento}
         handleCancelarConsulta={handleCancelarConsulta}
         handleExcluirAgendamento={handleExcluirAgendamento}
+        onAgendamentoCriado={handleAgendamentoCriado}
       />
 
       {showAlert && (
         <ErrorAlert
-          message="Agendamento cancelado com sucesso!"
+          message={alertMessage}
           show={showAlert}
         />
       )}

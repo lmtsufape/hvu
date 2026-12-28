@@ -462,6 +462,7 @@ function UpdateClinicaMedicaSteps({ animalId: animalIdProp, fichaId: fichaIdProp
             adicionarLinhaTratamento={adicionarLinhaTratamento}
             removerUltimaLinhaTratamento={removerUltimaLinhaTratamento}
             medicacoes={medicacoes}
+            medicoLogado={medicoLogado}
           />
         );
       default:

@@ -4,5 +4,11 @@ public record PacienteFlatResponse(
     Long animalId,
     String animalNome,
     String especieNome,
-    String racaNome
-) {}
+    String racaNome,
+    String codigoProntuario,
+    String tutorNome
+) {
+    public PacienteFlatResponse(Long animalId, String animalNome, String especieNome, String racaNome) {
+        this(animalId, animalNome, especieNome, racaNome, null, null);
+    }
+}

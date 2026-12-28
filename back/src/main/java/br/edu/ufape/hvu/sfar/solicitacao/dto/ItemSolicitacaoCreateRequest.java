@@ -1,6 +1,8 @@
 package br.edu.ufape.hvu.sfar.solicitacao.dto;
 
+import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -12,8 +14,8 @@ public record ItemSolicitacaoCreateRequest(
         Long produtoId,
 
         @NotNull(message = "Quantidade solicitada é obrigatória.")
-        @Positive(message = "Quantidade solicitada deve ser maior que zero.")
-        Integer quantidadeSolicitada,
+        @DecimalMin(value = "0.001", message = "Quantidade solicitada deve ser maior que zero.")
+        BigDecimal quantidadeSolicitada,
 
         @Size(max = 500, message = "Observação do item deve ter no máximo 500 caracteres.")
         String observacao,
@@ -25,6 +27,10 @@ public record ItemSolicitacaoCreateRequest(
         String numeroReceituario
 ) {
     public ItemSolicitacaoCreateRequest(Long produtoId, Integer quantidadeSolicitada, String observacao) {
-        this(produtoId, quantidadeSolicitada, observacao, null, null);
+        this(produtoId, quantidadeSolicitada != null ? BigDecimal.valueOf(quantidadeSolicitada) : null, observacao, null, null);
+    }
+
+    public ItemSolicitacaoCreateRequest(Long produtoId, Integer quantidadeSolicitada, String observacao, Long loteId, String numeroReceituario) {
+        this(produtoId, quantidadeSolicitada != null ? BigDecimal.valueOf(quantidadeSolicitada) : null, observacao, loteId, numeroReceituario);
     }
 }

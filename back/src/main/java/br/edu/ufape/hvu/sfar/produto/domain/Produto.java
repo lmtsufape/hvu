@@ -1,5 +1,6 @@
 package br.edu.ufape.hvu.sfar.produto.domain;
 
+import java.math.BigDecimal;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -65,6 +66,22 @@ public class Produto {
     @Column(name = "estoque_maximo")
     private Integer estoqueMaximo;
 
+    @Column(name = "fracionavel", nullable = false)
+    private boolean fracionavel = false;
+
+    @Column(name = "conteudo_por_unidade", precision = 12, scale = 3)
+    private BigDecimal conteudoPorUnidade;
+
+    @Column(name = "unidade_conteudo", length = 30)
+    private String unidadeConteudo;
+
+    public String getUnidadeConsumo() {
+        if (this.fracionavel && this.unidadeConteudo != null && !this.unidadeConteudo.isBlank()) {
+            return this.unidadeConteudo;
+        }
+        return this.unidadeMedida;
+    }
+
     public void validarRegrasDominio() {
         if (valorUnitario < 0) {
             throw new SfarDomainException("001", "Valor unitário deve ser maior ou igual a zero.");
@@ -77,6 +94,17 @@ public class Produto {
         }
         if (estoqueMaximo != null && estoqueMaximo < estoqueMinimo) {
             throw new SfarDomainException("001", "Estoque máximo não pode ser menor que o estoque mínimo.");
+        }
+        if (fracionavel) {
+            if (conteudoPorUnidade == null || conteudoPorUnidade.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new SfarDomainException("001", "Informe um conteúdo por frasco/unidade maior que zero para produtos fracionáveis.");
+            }
+            if (unidadeConteudo == null || unidadeConteudo.isBlank()) {
+                throw new SfarDomainException("001", "Informe a unidade de conteúdo (ex.: mL, mg, g) para produtos fracionáveis.");
+            }
+        } else {
+            this.conteudoPorUnidade = null;
+            this.unidadeConteudo = null;
         }
     }
 

@@ -137,9 +137,9 @@ class EstoqueServiceTest {
         ArgumentCaptor<MovimentacaoEstoque> movCaptor = ArgumentCaptor.forClass(MovimentacaoEstoque.class);
         verify(movimentacaoRepository).save(movCaptor.capture());
         assertThat(movCaptor.getValue().getTipoMovimentacao()).isEqualTo(TipoMovimentacao.AJUSTE_INVENTARIO);
-        assertThat(movCaptor.getValue().getSaldoAnterior()).isEqualTo(50);
-        assertThat(movCaptor.getValue().getSaldoPosterior()).isEqualTo(42);
-        assertThat(movCaptor.getValue().getQuantidade()).isEqualTo(8);
+        assertThat(movCaptor.getValue().getSaldoAnterior()).isEqualByComparingTo("50");
+        assertThat(movCaptor.getValue().getSaldoPosterior()).isEqualByComparingTo("42");
+        assertThat(movCaptor.getValue().getQuantidade()).isEqualByComparingTo("8");
     }
 
     @Test
@@ -237,5 +237,80 @@ class EstoqueServiceTest {
         verify(mockEstoque).marcarLotesVencidos();
         verify(mockEstoque).gerarAlertasLotesVencendo();
         verify(mockEstoque).gerarAlertasEstoqueBaixo();
+    }
+
+    @Test
+    void loteFracionadoDeveAbrirFrascoDebitarEstornarEAjustarEmMlCorretamente() {
+        LocalDate hoje = LocalDate.now();
+        Produto dipirona = new Produto();
+        dipirona.setId(20L);
+        dipirona.setCodigo("MED-FRAC");
+        dipirona.setNome("Dipirona 500mg/mL");
+        dipirona.setCategoria("Medicamento");
+        dipirona.setUnidadeMedida("FR");
+        dipirona.setFracionavel(true);
+        dipirona.setConteudoPorUnidade(new BigDecimal("10"));
+        dipirona.setUnidadeConteudo("mL");
+        dipirona.setAtivo(true);
+
+        Lote lote = Lote.criarNovo(
+                dipirona, null, "LOT-FRAC-1", "Lab A",
+                hoje.minusDays(5), hoje.plusMonths(6),
+                3, new BigDecimal("12.00"), "A1",
+                new BigDecimal("10"), "mL", hoje);
+
+        assertThat(lote.isFracionavel()).isTrue();
+        assertThat(lote.getQuantidadeAtual()).isEqualTo(3);
+        assertThat(lote.getConteudoAbertoAtual()).isEqualByComparingTo("0");
+        assertThat(lote.getSaldoTotalConteudo()).isEqualByComparingTo("30");
+
+        // 1º débito: 5 mL -> abre 1 frasco (sobram 2 fechados + 5 mL abertos = 25 mL)
+        BigDecimal saldoAntes1 = lote.debitarParaConsumo(new BigDecimal("5"), hoje);
+        assertThat(saldoAntes1).isEqualByComparingTo("30");
+        assertThat(lote.getQuantidadeAtual()).isEqualTo(2);
+        assertThat(lote.getConteudoAbertoAtual()).isEqualByComparingTo("5");
+        assertThat(lote.getSaldoTotalConteudo()).isEqualByComparingTo("25");
+
+        // 2º débito: 5 mL -> consome os 5 mL abertos (sobram 2 fechados + 0 aberto = 20 mL)
+        lote.debitarParaConsumo(new BigDecimal("5"), hoje);
+        assertThat(lote.getQuantidadeAtual()).isEqualTo(2);
+        assertThat(lote.getConteudoAbertoAtual()).isEqualByComparingTo("0");
+        assertThat(lote.getSaldoTotalConteudo()).isEqualByComparingTo("20");
+
+        // 3º débito: 7.5 mL -> abre 1 frasco (sobram 1 fechado + 2.5 mL abertos = 12.5 mL)
+        lote.debitarParaConsumo(new BigDecimal("7.5"), hoje);
+        assertThat(lote.getQuantidadeAtual()).isEqualTo(1);
+        assertThat(lote.getConteudoAbertoAtual()).isEqualByComparingTo("2.5");
+        assertThat(lote.getSaldoTotalConteudo()).isEqualByComparingTo("12.5");
+
+        // Estorno de 7.5 mL -> recompõe frasco fechado (2 fechados + 0 aberto = 20 mL)
+        lote.estornarConsumo(new BigDecimal("7.5"), hoje);
+        assertThat(lote.getQuantidadeAtual()).isEqualTo(2);
+        assertThat(lote.getConteudoAbertoAtual()).isEqualByComparingTo("0");
+        assertThat(lote.getSaldoTotalConteudo()).isEqualByComparingTo("20");
+
+        // Ajuste de inventário em frascos fechados + mL abertos (1 fechado + 4.5 mL aberto = 14.5 mL)
+        lote.ajustarSaldo(1, new BigDecimal("4.5"), new BigDecimal("10"), hoje);
+        assertThat(lote.getQuantidadeAtual()).isEqualTo(1);
+        assertThat(lote.getConteudoAbertoAtual()).isEqualByComparingTo("4.5");
+        assertThat(lote.getSaldoTotalConteudo()).isEqualByComparingTo("14.5");
+
+        // Zerar ambos marca ESGOTADO
+        lote.ajustarSaldo(0, BigDecimal.ZERO, new BigDecimal("10"), hoje);
+        assertThat(lote.getSituacao()).isEqualTo(SituacaoLote.ESGOTADO);
+        assertThat(lote.possuiSaldo()).isFalse();
+    }
+
+    @Test
+    void produtoNaoFracionavelDeveRejeitarQuantidadeDecimalNoDebito() {
+        LocalDate hoje = LocalDate.now();
+        Lote loteInteiro = Lote.criarNovo(
+                produto, null, "LOT-INT-1", "Lab A",
+                hoje.minusDays(5), hoje.plusMonths(6),
+                5, new BigDecimal("10.00"), "A1", hoje);
+
+        assertThatThrownBy(() -> loteInteiro.debitarParaConsumo(new BigDecimal("1.5"), hoje))
+                .isInstanceOf(SfarDomainException.class)
+                .hasMessageContaining("inteira");
     }
 }

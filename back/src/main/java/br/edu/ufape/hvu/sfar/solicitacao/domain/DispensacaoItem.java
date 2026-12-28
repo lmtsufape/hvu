@@ -1,9 +1,12 @@
 package br.edu.ufape.hvu.sfar.solicitacao.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import br.edu.ufape.hvu.sfar.estoque.domain.Lote;
 import br.edu.ufape.hvu.sfar.farmaceutico.domain.Farmaceutico;
 import br.edu.ufape.hvu.sfar.shared.domain.SfarDomainException;
+import br.edu.ufape.hvu.sfar.shared.validation.SfarValidationUtils;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -40,8 +43,8 @@ public class DispensacaoItem {
     @JoinColumn(name = "farmaceutico_id", nullable = false)
     private Farmaceutico farmaceutico;
 
-    @Column(name = "quantidade_dispensada", nullable = false)
-    private int quantidadeDispensada;
+    @Column(name = "quantidade_dispensada", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidadeDispensada;
 
     @Column(name = "data_dispensacao", nullable = false)
     private LocalDateTime dataDispensacao = LocalDateTime.now();
@@ -59,9 +62,20 @@ public class DispensacaoItem {
             int quantidadeDispensada,
             String numeroReceituario,
             LocalDateTime agora) {
-        if (quantidadeDispensada <= 0) {
-            throw new SfarDomainException("A quantidade dispensada deve ser maior que zero.");
-        }
+        return criar(item, lote, farmaceutico, BigDecimal.valueOf(quantidadeDispensada), numeroReceituario, agora);
+    }
+
+    public static DispensacaoItem criar(
+            ItemSolicitacao item,
+            Lote lote,
+            Farmaceutico farmaceutico,
+            BigDecimal quantidadeDispensada,
+            String numeroReceituario,
+            LocalDateTime agora) {
+        SfarValidationUtils.validarQuantidadePorTipoProduto(
+                quantidadeDispensada,
+                item.getProduto().isFracionavel() || lote.isFracionavel(),
+                item.getProduto().getNome());
         String receituarioNormalizado = (numeroReceituario == null || numeroReceituario.isBlank())
                 ? null
                 : numeroReceituario.trim();
@@ -79,7 +93,7 @@ public class DispensacaoItem {
         disp.itemSolicitacao = item;
         disp.lote = lote;
         disp.farmaceutico = farmaceutico;
-        disp.quantidadeDispensada = quantidadeDispensada;
+        disp.quantidadeDispensada = quantidadeDispensada.setScale(3, RoundingMode.HALF_UP);
         disp.dataDispensacao = agora != null ? agora : LocalDateTime.now();
         disp.numeroReceituario = receituarioNormalizado;
         disp.estornada = false;

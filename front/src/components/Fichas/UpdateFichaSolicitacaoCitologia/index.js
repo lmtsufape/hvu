@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import moment from 'moment';
@@ -725,7 +726,7 @@ function FichaSolicitacaoCitologia({ animalId: animalIdProp, fichaId: fichaIdPro
           <div className={styles.assinaturaSombreada}>
             {medicoLogado ? (
               <p style={{ margin: 0 }}>
-                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>, CRMV {medicoLogado.crmv}
+                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}
               </p>
             ) : (
               <p style={{ margin: 0 }}>Carregando dados do médico...</p>

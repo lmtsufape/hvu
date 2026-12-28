@@ -27,7 +27,11 @@ import {
 } from "../../solicitacao/services/solicitacaoService";
 import { listarOpcoesProdutos } from "../../produto/services/produtoService";
 import { listarLotesEstoque } from "../../estoque/services/estoqueService";
-import { SITUACAO_LOTE_META } from "../../estoque/utils/estoqueUtils";
+import {
+  SITUACAO_LOTE_META,
+  formatQtd,
+  formatSaldoLoteResumo,
+} from "../../estoque/utils/estoqueUtils";
 import {
   buscarRelatorioSolicitacoes,
   buscarRelatorioMovimentacoes,
@@ -156,7 +160,11 @@ function RelatoriosSfarManager() {
       setRelControlados(ctrlData);
       const lotesInv = Array.isArray(invData) ? invData : [];
       setRelInventario(
-        somenteComSaldo ? lotesInv.filter((l) => Number(l.quantidadeAtual || 0) > 0) : lotesInv
+        somenteComSaldo
+          ? lotesInv.filter(
+              (l) => Number(l.saldoTotalConteudo ?? l.quantidadeAtual ?? 0) > 0
+            )
+          : lotesInv
       );
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível carregar os relatórios."));
@@ -224,9 +232,9 @@ function RelatoriosSfarManager() {
         m.produtoCodigo,
         m.produtoNome,
         m.numeroLote,
-        m.quantidade,
-        m.saldoAnterior,
-        m.saldoPosterior,
+        `${formatQtd(m.quantidade)} ${m.unidadeMedida || ""}`.trim(),
+        formatQtd(m.saldoAnterior),
+        formatQtd(m.saldoPosterior),
         m.usuarioNome,
         m.motivo,
       ]);
@@ -244,7 +252,7 @@ function RelatoriosSfarManager() {
         d.produtoNome,
         d.numeroLote,
         DESTINACAO_ITEM_META[d.destinacao]?.label || d.destinacao,
-        d.quantidade,
+        `${formatQtd(d.quantidade)} ${d.unidadeMedida || ""}`.trim(),
         d.numeroReceituario || "",
         d.regularizadoNoPrazo ? "No prazo" : "Fora do prazo",
         d.farmaceuticoNome,
@@ -262,7 +270,7 @@ function RelatoriosSfarManager() {
         c.produtoNome,
         c.numeroLote,
         formatDateBr(c.dataValidade),
-        c.quantidade,
+        `${formatQtd(c.quantidade)} ${c.unidadeMedida || ""}`.trim(),
         c.numeroReceituario || "",
         c.protocolo || "",
         c.medicoNome || "",
@@ -302,7 +310,7 @@ function RelatoriosSfarManager() {
         formatDateBr(l.dataValidade),
         l.localizacaoArmazenamento || "",
         SITUACAO_LOTE_META[l.situacao]?.label || l.situacao,
-        l.quantidadeAtual,
+        formatSaldoLoteResumo(l),
         "",
       ]);
       downloadCsvFile(
@@ -363,20 +371,21 @@ function RelatoriosSfarManager() {
     let resumoTexto = "";
 
     if (abaAlvo === "inventario") {
-      const totalUnidades = relInventario.reduce(
+      const totalEmbalagensFechadas = relInventario.reduce(
         (acc, l) => acc + Number(l.quantidadeAtual || 0),
         0
       );
-      resumoTexto = `Posição Atual do Estoque (Inventário Físico) · Emitido em ${emitidoEm} · Lotes listados: ${relInventario.length} · Saldo total no sistema: ${totalUnidades} un.`;
+      const lotesComAberto = relInventario.filter((l) => Number(l.conteudoAbertoAtual || 0) > 0).length;
+      resumoTexto = `Posição Atual do Estoque (Inventário Físico) · Emitido em ${emitidoEm} · Lotes listados: ${relInventario.length} · Embalagens fechadas: ${totalEmbalagensFechadas}${lotesComAberto > 0 ? ` · Lotes com frasco aberto: ${lotesComAberto}` : ""}`;
       columns = [
-        { label: "Código", width: 22 },
-        { label: "Produto / Categoria", width: 64 },
-        { label: "Lote / Fabricante", width: 42 },
-        { label: "Validade", width: 22 },
-        { label: "Localização", width: 32 },
-        { label: "Situação", width: 24 },
-        { label: "Saldo Sist.", width: 22 },
-        { label: "Qtd. Física / Conferência", width: 45 },
+        { label: "Código", width: 20 },
+        { label: "Produto / Categoria", width: 56 },
+        { label: "Lote / Fabricante", width: 38 },
+        { label: "Validade", width: 21 },
+        { label: "Localização", width: 28 },
+        { label: "Situação", width: 22 },
+        { label: "Saldo Sistema", width: 46 },
+        { label: "Qtd. Física / Conferência", width: 42 },
       ];
       rows = relInventario.map((l) => [
         l.produtoCodigo || "—",
@@ -385,17 +394,17 @@ function RelatoriosSfarManager() {
         formatDateBr(l.dataValidade),
         l.localizacaoArmazenamento || "—",
         SITUACAO_LOTE_META[l.situacao]?.label || l.situacao || "—",
-        `${l.quantidadeAtual ?? 0} ${l.unidadeMedida || ""}`.trim(),
+        formatSaldoLoteResumo(l),
         "",
       ]);
     } else if (abaAlvo === "solicitacoes") {
       resumoTexto = `Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)} · Total: ${
         relSolicitacoes?.totalSolicitacoes ?? 0
-      } · Contingências pendentes: ${
+      } · Contingências aguardando comprovação: ${
         relSolicitacoes?.contingenciasARegularizar48h ?? 0
-      } · Suspensas: ${relSolicitacoes?.contingenciasSuspensas ?? 0} · Não retiradas: ${
+      } · Não retiradas: ${
         relSolicitacoes?.canceladasNaoRetirada ?? 0
-      }`;
+      } · Devoluções conferidas: ${relSolicitacoes?.totalDevolucoesConferidas ?? 0}`;
       columns = [
         { label: "Protocolo / Data", width: 42 },
         { label: "Categoria", width: 36 },
@@ -421,16 +430,16 @@ function RelatoriosSfarManager() {
       columns = [
         { label: "Data / Hora", width: 34 },
         { label: "Tipo", width: 38 },
-        { label: "Produto / Lote", width: 68 },
-        { label: "Qtd (Saldo)", width: 30 },
-        { label: "Responsável", width: 42 },
+        { label: "Produto / Lote", width: 64 },
+        { label: "Qtd (Saldo)", width: 36 },
+        { label: "Responsável", width: 40 },
         { label: "Motivo", width: 61 },
       ];
       rows = relMovimentacoes.map((m) => [
         formatDateTimeBr(m.dataHora),
         m.tipoMovimentacao || "—",
         `${m.produtoCodigo} — ${m.produtoNome}\nLote ${m.numeroLote}`,
-        `${m.quantidade} (${m.saldoAnterior} -> ${m.saldoPosterior})`,
+        `${formatQtd(m.quantidade)} ${m.unidadeMedida || ""} (${formatQtd(m.saldoAnterior)} -> ${formatQtd(m.saldoPosterior)})`.trim(),
         m.usuarioNome || "—",
         m.motivo || "—",
       ]);
@@ -438,10 +447,10 @@ function RelatoriosSfarManager() {
       resumoTexto = `Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)} · Conferências de devolução: ${relDevolucoes.length}`;
       columns = [
         { label: "Data / Protocolo", width: 40 },
-        { label: "Solicitante / Setor", width: 48 },
-        { label: "Produto / Lote", width: 62 },
-        { label: "Destinação", width: 44 },
-        { label: "Qtd", width: 16 },
+        { label: "Solicitante / Setor", width: 46 },
+        { label: "Produto / Lote", width: 60 },
+        { label: "Destinação", width: 42 },
+        { label: "Qtd", width: 22 },
         { label: "Receituário / Prazo", width: 36 },
         { label: "Farmacêutico", width: 27 },
       ];
@@ -450,7 +459,7 @@ function RelatoriosSfarManager() {
         `${d.medicoNome || "—"}${d.setor ? `\n${d.setor}` : ""}`,
         `${d.produtoNome}\nLote ${d.numeroLote}`,
         DESTINACAO_ITEM_META[d.destinacao]?.label || d.destinacao,
-        String(d.quantidade),
+        `${formatQtd(d.quantidade)} ${d.unidadeMedida || ""}`.trim(),
         `${d.numeroReceituario ? `Rec.: ${d.numeroReceituario}\n` : ""}${
           d.regularizadoNoPrazo ? "No prazo" : "Fora do prazo"
         }`,
@@ -459,25 +468,25 @@ function RelatoriosSfarManager() {
     } else {
       resumoTexto = `Período: ${formatDateBr(dataInicio)} a ${formatDateBr(dataFim)} · Registros: ${
         relControlados?.totalRegistros ?? 0
-      } · Entradas: ${relControlados?.totalEntradas ?? 0} · Dispensações: ${
+      } · Entradas: ${formatQtd(relControlados?.totalEntradas ?? 0)} · Dispensações: ${formatQtd(
         relControlados?.totalDispensacoes ?? 0
-      } · Devoluções: ${relControlados?.totalDevolucoesReintegradas ?? 0} · Descartes: ${
-        relControlados?.totalDescartesOuPerdas ?? 0
-      }`;
+      )} · Devoluções: ${formatQtd(
+        relControlados?.totalDevolucoesReintegradas ?? 0
+      )} · Descartes: ${formatQtd(relControlados?.totalDescartesOuPerdas ?? 0)}`;
       columns = [
         { label: "Data / Hora", width: 32 },
         { label: "Evento", width: 30 },
-        { label: "Medicamento / Lote / Val.", width: 62 },
-        { label: "Qtd", width: 15 },
+        { label: "Medicamento / Lote / Val.", width: 58 },
+        { label: "Qtd", width: 21 },
         { label: "Receituário / Prot.", width: 38 },
-        { label: "Médico / Paciente", width: 58 },
+        { label: "Médico / Paciente", width: 56 },
         { label: "Farmacêutico", width: 38 },
       ];
       rows = (relControlados?.registros || []).map((c) => [
         formatDateTimeBr(c.dataHora),
         c.tipoEvento || "—",
         `${c.produtoNome}\nLote ${c.numeroLote} · Val. ${formatDateBr(c.dataValidade)}`,
-        String(c.quantidade),
+        `${formatQtd(c.quantidade)} ${c.unidadeMedida || ""}`.trim(),
         `${c.numeroReceituario || "—"}${c.protocolo ? `\n${c.protocolo}` : ""}`,
         `${c.medicoNome ? `${c.medicoNome}${c.medicoCrmv ? ` (${c.medicoCrmv})` : ""}` : "—"}${
           c.pacienteNome ? `\nPac.: ${c.pacienteNome}` : ""
@@ -632,11 +641,7 @@ function RelatoriosSfarManager() {
       key: "quantidadeAtual",
       label: "Saldo Sistema",
       align: "right",
-      render: (l) => (
-        <strong>
-          {l.quantidadeAtual} {l.unidadeMedida}
-        </strong>
-      ),
+      render: (l) => <strong>{formatSaldoLoteResumo(l)}</strong>,
     },
   ];
 
@@ -716,7 +721,10 @@ function RelatoriosSfarManager() {
       label: "Qtd (Saldo)",
       render: (m) => (
         <span>
-          <strong>{m.quantidade}</strong> ({m.saldoAnterior} → {m.saldoPosterior})
+          <strong>
+            {formatQtd(m.quantidade)} {m.unidadeMedida || ""}
+          </strong>{" "}
+          ({formatQtd(m.saldoAnterior)} → {formatQtd(m.saldoPosterior)})
         </span>
       ),
     },
@@ -751,7 +759,11 @@ function RelatoriosSfarManager() {
         </StatusBadge>
       ),
     },
-    { key: "quantidade", label: "Qtd" },
+    {
+      key: "quantidade",
+      label: "Qtd",
+      render: (d) => `${formatQtd(d.quantidade)} ${d.unidadeMedida || ""}`.trim(),
+    },
     {
       key: "regularizadoNoPrazo",
       label: "Prazo",
@@ -782,7 +794,15 @@ function RelatoriosSfarManager() {
         </div>
       ),
     },
-    { key: "quantidade", label: "Qtd", render: (c) => <strong>{c.quantidade}</strong> },
+    {
+      key: "quantidade",
+      label: "Qtd",
+      render: (c) => (
+        <strong>
+          {formatQtd(c.quantidade)} {c.unidadeMedida || ""}
+        </strong>
+      ),
+    },
     {
       key: "numeroReceituario",
       label: "Receituário / Protocolo",
@@ -1018,18 +1038,18 @@ function RelatoriosSfarManager() {
           tone="primary"
         />
         <KpiCard
-          label="A regularizar em até 48h úteis"
+          label="Contingências pendentes"
           value={loading ? "..." : relSolicitacoes?.contingenciasARegularizar48h ?? 0}
-          hint="Contingências abertas dentro do prazo"
+          hint="Aguardando comprovação da farmácia"
           icon="clock"
           tone="warning"
         />
         <KpiCard
-          label="Contingências suspensas"
-          value={loading ? "..." : relSolicitacoes?.contingenciasSuspensas ?? 0}
-          hint="Contingências com prazo de 48h vencido"
-          icon="warning"
-          tone="danger"
+          label="Devoluções conferidas"
+          value={loading ? "..." : relSolicitacoes?.totalDevolucoesConferidas ?? 0}
+          hint="Conferências registradas no período"
+          icon="rotateLeft"
+          tone="info"
         />
         <KpiCard
           label="Canceladas por não retirada"
@@ -1170,15 +1190,17 @@ function RelatoriosSfarManager() {
             <StatusBadge tone="purple" icon="shield">
               Registros auditáveis: {relControlados?.totalRegistros ?? 0}
             </StatusBadge>
-            <StatusBadge tone="info">Entradas: {relControlados?.totalEntradas ?? 0}</StatusBadge>
+            <StatusBadge tone="info">
+              Entradas: {formatQtd(relControlados?.totalEntradas ?? 0)}
+            </StatusBadge>
             <StatusBadge tone="success">
-              Dispensações: {relControlados?.totalDispensacoes ?? 0}
+              Dispensações: {formatQtd(relControlados?.totalDispensacoes ?? 0)}
             </StatusBadge>
             <StatusBadge tone="warning">
-              Devoluções reintegradas: {relControlados?.totalDevolucoesReintegradas ?? 0}
+              Devoluções reintegradas: {formatQtd(relControlados?.totalDevolucoesReintegradas ?? 0)}
             </StatusBadge>
             <StatusBadge tone="danger">
-              Descartes/Perdas: {relControlados?.totalDescartesOuPerdas ?? 0}
+              Descartes/Perdas: {formatQtd(relControlados?.totalDescartesOuPerdas ?? 0)}
             </StatusBadge>
           </div>
           <DataTable
@@ -1211,8 +1233,11 @@ function RelatoriosSfarManager() {
                 Lotes listados: {relInventario.length}
               </StatusBadge>
               <StatusBadge tone="success">
-                Total em estoque:{" "}
-                {relInventario.reduce((acc, l) => acc + Number(l.quantidadeAtual || 0), 0)} un.
+                Embalagens fechadas:{" "}
+                {relInventario.reduce((acc, l) => acc + Number(l.quantidadeAtual || 0), 0)}
+                {relInventario.some((l) => Number(l.conteudoAbertoAtual || 0) > 0)
+                  ? ` · ${relInventario.filter((l) => Number(l.conteudoAbertoAtual || 0) > 0).length} lote(s) com frasco aberto`
+                  : ""}
               </StatusBadge>
             </div>
             <SfarButton

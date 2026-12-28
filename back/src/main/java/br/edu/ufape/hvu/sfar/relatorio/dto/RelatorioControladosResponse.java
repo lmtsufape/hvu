@@ -1,15 +1,16 @@
 package br.edu.ufape.hvu.sfar.relatorio.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 public record RelatorioControladosResponse(
         long totalRegistros,
-        long totalEntradas,
-        long totalDispensacoes,
-        long totalDevolucoesReintegradas,
-        long totalDescartesOuPerdas,
+        BigDecimal totalEntradas,
+        BigDecimal totalDispensacoes,
+        BigDecimal totalDevolucoesReintegradas,
+        BigDecimal totalDescartesOuPerdas,
         List<ExtratoControladoItem> registros
 ) {
     public record ExtratoControladoItem(
@@ -19,7 +20,7 @@ public record RelatorioControladosResponse(
             String produtoNome,
             String numeroLote,
             LocalDate dataValidade,
-            int quantidade,
+            BigDecimal quantidade,
             String numeroReceituario,
             String protocolo,
             String medicoNome,
@@ -27,7 +28,8 @@ public record RelatorioControladosResponse(
             String pacienteNome,
             String pacienteProntuario,
             String responsavelFarmacia,
-            String observacao
+            String observacao,
+            String unidadeMedida
     ) {
     }
 }

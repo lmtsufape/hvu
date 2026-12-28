@@ -29,12 +29,50 @@ import {
   DESTINACAO_ITEM_META,
   formatDateBr,
   formatDateTimeBr,
+  formatQtdSolicitacao,
+  formatLoteOptionLabel,
+  parseQtdSolicitacao,
   validateDispensacaoForm,
   validateMotivoObrigatorio,
   extractApiErrorMessage,
 } from "../utils/solicitacaoUtils";
 import { gerarSolicitacaoPdf } from "../utils/kitDocumentosPdf";
 import { PacienteDetalheCard } from "./PacienteSolicitacaoSection";
+
+function calcularPrevisaoSaldoFracionado(lote, quantidadeInformada) {
+  if (!lote || Number(lote.conteudoPorUnidade ?? 0) <= 0) return null;
+  const qtd = parseQtdSolicitacao(quantidadeInformada);
+  if (!Number.isFinite(qtd) || qtd <= 0) return null;
+  const totalAtual = Number(lote.saldoTotalConteudo ?? 0);
+  const un = lote.unidadeConteudo || "mL";
+  if (qtd > totalAtual + 0.0001) {
+    return {
+      erro: true,
+      texto: `Saldo insuficiente neste lote (disponível: ${formatQtdSolicitacao(totalAtual)} ${un}).`,
+    };
+  }
+  const cap = Number(lote.conteudoPorUnidade);
+  const aberto = Number(lote.conteudoAbertoAtual ?? 0);
+  const fechados = Number(lote.quantidadeAtual ?? 0);
+  let novoAberto;
+  let novosFechados;
+  if (qtd <= aberto + 0.0001) {
+    novoAberto = Math.max(0, Number((aberto - qtd).toFixed(3)));
+    novosFechados = fechados;
+  } else {
+    const restante = qtd - aberto;
+    const abertosNecessarios = Math.ceil(restante / cap - 1e-9);
+    novosFechados = Math.max(0, fechados - abertosNecessarios);
+    novoAberto = Math.max(0, Number((abertosNecessarios * cap - restante).toFixed(3)));
+  }
+  const novoTotal = Math.max(0, Number((novosFechados * cap + novoAberto).toFixed(3)));
+  const resumoAberto =
+    novoAberto > 0 ? `${formatQtdSolicitacao(novoAberto)} ${un} aberto + ` : "";
+  return {
+    erro: false,
+    texto: `Após dispensar ${formatQtdSolicitacao(qtd)} ${un}: restarão ${resumoAberto}${novosFechados} fechado(s) (total ${formatQtdSolicitacao(novoTotal)} ${un}).`,
+  };
+}
 
 function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
   const router = useRouter();
@@ -91,14 +129,16 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
 
         const initSelecoes = {};
         itens.forEach((item) => {
-          if (item.quantidadeRestante > 0) {
+          const restante = Number(item.quantidadeRestante ?? 0);
+          if (restante > 0) {
             const lotesProd = mapaLotes[item.produtoId] || [];
             const primeiroLote = lotesProd[0];
+            const saldoLote = primeiroLote
+              ? Number(primeiroLote.saldoTotalConteudo ?? primeiroLote.quantidadeAtual ?? 0)
+              : 0;
             initSelecoes[item.id] = {
               loteId: primeiroLote ? String(primeiroLote.loteId) : "",
-              quantidade: primeiroLote
-                ? String(Math.min(item.quantidadeRestante, primeiroLote.quantidadeAtual))
-                : "0",
+              quantidade: primeiroLote ? String(Math.min(restante, saldoLote)) : "0",
               numeroReceituario: "",
             };
           }
@@ -305,11 +345,13 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
 
     const dispensacoes = [];
     for (const item of detalhe.itens || []) {
-      if (item.quantidadeRestante <= 0) continue;
+      const restante = Number(item.quantidadeRestante ?? 0);
+      if (restante <= 0) continue;
       const sel = selecoesDispensacao[item.id];
-      if (!sel || !sel.loteId || !sel.quantidade || Number(sel.quantidade) <= 0) continue;
-      const qtd = Number(sel.quantidade);
-      if (!Number.isInteger(qtd) || qtd <= 0 || qtd > item.quantidadeRestante) {
+      const qtd = sel ? parseQtdSolicitacao(sel.quantidade) : NaN;
+      if (!sel || !sel.loteId || !Number.isFinite(qtd) || qtd <= 0) continue;
+      const fracionavel = Boolean(item.fracionavel);
+      if ((!fracionavel && !Number.isInteger(qtd)) || qtd > restante + 0.0001) {
         setRegularizarModal((p) => ({
           ...p,
           erro: `Quantidade inválida para dar baixa em ${item.produtoNome}.`,
@@ -458,11 +500,12 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             {!isFarmaceutico &&
               !detalhe.contingencia &&
               !detalhe.confirmadoRecebimentoEm &&
+              !detalhe.dataDevolucaoMedico &&
+              detalhe.status !== "CONFERENCIA_KIT" &&
+              !(detalhe.categoria === "KIT_CIRURGICO" && detalhe.status === "CONCLUIDA") &&
               (aguardandoRetirada ||
                 (Boolean(detalhe.entregueEm) &&
-                  ["CONCLUIDA", "AGUARDANDO_DEVOLUCAO_KIT", "CONFERENCIA_KIT"].includes(
-                    detalhe.status
-                  ))) && (
+                  ["CONCLUIDA", "AGUARDANDO_DEVOLUCAO_KIT"].includes(detalhe.status))) && (
               <SfarButton
                 variant="primary"
                 icon="check"
@@ -573,7 +616,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
         <StatusBadge tone={catMeta.tone} icon={catMeta.icon}>
           {catMeta.label}
         </StatusBadge>
-        {detalhe.contingencia && (
+        {detalhe.contingencia && !["CANCELADA", "VENCIDA_NAO_RETIRADA"].includes(detalhe.status) && (
           <StatusBadge
             tone={detalhe.contingenciaRegularizada ? "success" : "warning"}
             icon="warning"
@@ -634,7 +677,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
             </div>
           </div>
 
-          {detalhe.dataHoraOcorrencia && (
+          {detalhe.contingencia && detalhe.dataHoraOcorrencia && (
             <div>
               <div className={ui.formLabel}>Data/Hora da Ocorrência (Contingência)</div>
               <div>{formatDateTimeBr(detalhe.dataHoraOcorrencia)}</div>
@@ -823,12 +866,17 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                   quantidade: "",
                   numeroReceituario: "",
                 };
+                const loteSelecionado = lotesProd.find((l) => String(l.loteId) === String(sel.loteId));
+                const previsaoFracionada = calcularPrevisaoSaldoFracionado(loteSelecionado, sel.quantidade);
                 return (
                   <tr key={item.id}>
                     <td>
                       <div style={{ fontWeight: 600 }}>{item.produtoNome}</div>
                       <div style={{ fontSize: 12, color: "var(--sfar-text-muted)" }}>
                         {item.produtoCodigo} · {item.unidadeMedida}
+                        {item.fracionavel && item.conteudoPorUnidade
+                          ? ` · fracionado (emb. ${formatQtdSolicitacao(item.conteudoPorUnidade)} ${item.unidadeConteudo || "mL"})`
+                          : ""}
                         {item.controleEspecial ? " · Controle especial" : ""}
                         {item.exigeReceituario ? " · Exige receituário" : ""}
                       </div>
@@ -841,8 +889,11 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                         <div style={{ marginTop: 6, fontSize: 12, color: "var(--sfar-text-secondary)" }}>
                           {item.dispensacoes.map((d) => (
                             <div key={d.id}>
-                              Lote <strong>{d.numeroLote}</strong> (val. {formatDateBr(d.dataValidade)}):{" "}
-                              {d.quantidadeDispensada} {item.unidadeMedida}
+                              Lote <strong>{d.numeroLote}</strong> (val. {formatDateBr(d.dataValidade)}
+                              {d.conteudoPorUnidadeLote
+                                ? ` · emb. ${formatQtdSolicitacao(d.conteudoPorUnidadeLote)} ${d.unidadeConteudoLote || "mL"}`
+                                : ""}
+                              ): {formatQtdSolicitacao(d.quantidadeDispensada)} {item.unidadeMedida}
                               {d.numeroReceituario ? ` · Receituário: ${d.numeroReceituario}` : ""}
                               {d.estornada ? " · [Estornada]" : ""}
                             </div>
@@ -851,19 +902,20 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                       )}
                     </td>
                     <td>
-                      <strong>{item.quantidadeSolicitada}</strong> {item.unidadeMedida}
+                      <strong>{formatQtdSolicitacao(item.quantidadeSolicitada)}</strong> {item.unidadeMedida}
                     </td>
                     <td>
-                      <strong>{item.quantidadeDispensada}</strong> {item.unidadeMedida}
+                      <strong>{formatQtdSolicitacao(item.quantidadeDispensada)}</strong> {item.unidadeMedida}
                     </td>
                     {isFarmaceutico && (
                       <td>
                         <div>
-                          Saldo: <strong>{item.saldoDisponivelEstoque ?? 0}</strong> {item.unidadeMedida}
+                          Saldo: <strong>{formatQtdSolicitacao(item.saldoDisponivelEstoque ?? 0)}</strong>{" "}
+                          {item.unidadeMedida}
                         </div>
                         {item.mediaHistoricaMedico != null && (
                           <div style={{ fontSize: 12, color: "var(--sfar-text-secondary)" }}>
-                            Média médico (90d): {item.mediaHistoricaMedico}
+                            Média médico (90d): {formatQtdSolicitacao(item.mediaHistoricaMedico)}
                           </div>
                         )}
                         {item.acimaMediaHistorica && (
@@ -875,7 +927,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                     )}
                     {podeDispensarFarmaceutico && (
                       <td>
-                        {item.quantidadeRestante <= 0 ? (
+                        {Number(item.quantidadeRestante ?? 0) <= 0 ? (
                           <StatusBadge tone="success" icon="circleCheck">
                             Atendido
                           </StatusBadge>
@@ -884,7 +936,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                             Sem lote disponível
                           </StatusBadge>
                         ) : (
-                          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 240 }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 260 }}>
                             <select
                               className={ui.formControl}
                               value={sel.loteId}
@@ -895,7 +947,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                               <option value="">Selecione o lote...</option>
                               {lotesProd.map((l) => (
                                 <option key={l.loteId} value={l.loteId}>
-                                  {l.numeroLote} · Val. {formatDateBr(l.dataValidade)} · Disp.: {l.quantidadeAtual}
+                                  {formatLoteOptionLabel(l)}
                                 </option>
                               ))}
                             </select>
@@ -905,13 +957,13 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                                 type="number"
                                 min="0"
                                 max={item.quantidadeRestante}
-                                step="1"
+                                step={item.fracionavel ? "any" : "1"}
                                 className={ui.formControl}
-                                style={{ width: 100 }}
+                                style={{ width: 110 }}
                                 value={sel.quantidade}
                                 onChange={(e) => updateSelecao(item.id, "quantidade", e.target.value)}
                                 disabled={isSubmitting}
-                                placeholder="Qtd."
+                                placeholder={item.fracionavel ? `Qtd (${item.unidadeMedida})` : "Qtd."}
                                 aria-label={`Quantidade a dispensar de ${item.produtoNome}`}
                               />
                               {item.exigeReceituario && (
@@ -928,6 +980,20 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                                 />
                               )}
                             </div>
+                            {previsaoFracionada && (
+                              <div
+                                style={{
+                                  fontSize: 11.5,
+                                  color: previsaoFracionada.erro ? "#B91C1C" : "#1F4734",
+                                  background: previsaoFracionada.erro ? "#FEF2F2" : "#EEF8F3",
+                                  border: `1px solid ${previsaoFracionada.erro ? "#FECACA" : "#BFE0CF"}`,
+                                  borderRadius: 6,
+                                  padding: "4px 8px",
+                                }}
+                              >
+                                {previsaoFracionada.texto}
+                              </div>
+                            )}
                           </div>
                         )}
                       </td>
@@ -1013,7 +1079,8 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                         <StatusBadge tone={destMeta.tone}>{destMeta.label}</StatusBadge>
                       </td>
                       <td>
-                        <strong>{c.quantidade}</strong>
+                        <strong>{formatQtdSolicitacao(c.quantidade)}</strong>{" "}
+                        {c.unidadeMedida || ""}
                       </td>
                       <td style={{ fontSize: 12.5 }}>
                         {c.numeroReceituario && <div>Receituário: {c.numeroReceituario}</div>}
@@ -1327,12 +1394,13 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                               }}
                             >
                               <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>
-                                {item.produtoNome} ({item.quantidadeRestante} {item.unidadeMedida})
+                                {item.produtoNome} ({formatQtdSolicitacao(item.quantidadeRestante)}{" "}
+                                {item.unidadeMedida})
                               </div>
                               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                                 <select
                                   className={ui.formControl}
-                                  style={{ flex: 2, minWidth: 180 }}
+                                  style={{ flex: 2, minWidth: 200 }}
                                   value={sel.loteId}
                                   onChange={(e) => updateSelecao(item.id, "loteId", e.target.value)}
                                   disabled={isSubmitting}
@@ -1340,8 +1408,7 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                                   <option value="">Não dar baixa de lote agora</option>
                                   {lotesProd.map((l) => (
                                     <option key={l.loteId} value={l.loteId}>
-                                      Lote {l.numeroLote} · Val. {formatDateBr(l.dataValidade)} · Disp.:{" "}
-                                      {l.quantidadeAtual}
+                                      {formatLoteOptionLabel(l)}
                                     </option>
                                   ))}
                                 </select>
@@ -1349,8 +1416,9 @@ function SolicitacaoDetalheView({ solicitacaoId, role = "medico" }) {
                                   type="number"
                                   min="0"
                                   max={item.quantidadeRestante}
+                                  step={item.fracionavel ? "any" : "1"}
                                   className={ui.formControl}
-                                  style={{ width: 90 }}
+                                  style={{ width: 95 }}
                                   value={sel.quantidade}
                                   onChange={(e) => updateSelecao(item.id, "quantidade", e.target.value)}
                                   disabled={isSubmitting || !sel.loteId}

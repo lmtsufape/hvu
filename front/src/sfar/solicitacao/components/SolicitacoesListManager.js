@@ -64,7 +64,10 @@ function SolicitacoesListManager({ role = "medico" }) {
   const [medicoId, setMedicoId] = useState("");
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+  const [dateResetKey, setDateResetKey] = useState(0);
   const [downloadingPdfId, setDownloadingPdfId] = useState(null);
+
+  const periodoInvalido = Boolean(dataInicio && dataFim && dataInicio > dataFim);
 
   useEffect(() => {
     listarSetoresSfar()
@@ -81,6 +84,9 @@ function SolicitacoesListManager({ role = "medico" }) {
   }, [isFarmaceutico]);
 
   const carregar = useCallback(async () => {
+    if (dataInicio && dataFim && dataInicio > dataFim) {
+      return;
+    }
     setLoading(true);
     try {
       const isAbaContingencia = categoria === "CONTINGENCIA";
@@ -447,20 +453,30 @@ function SolicitacoesListManager({ role = "medico" }) {
         )}
 
         <input
+          key={`sol-data-inicio-${dateResetKey}`}
           type="date"
           className={ui.selectInput}
           style={{ width: 155 }}
           aria-label="Data inicial"
           value={dataInicio}
-          onChange={(e) => setDataInicio(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setDataInicio(val);
+            if (!val) setDateResetKey((k) => k + 1);
+          }}
         />
         <input
+          key={`sol-data-fim-${dateResetKey}`}
           type="date"
           className={ui.selectInput}
           style={{ width: 155 }}
           aria-label="Data final"
           value={dataFim}
-          onChange={(e) => setDataFim(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setDataFim(val);
+            if (!val) setDateResetKey((k) => k + 1);
+          }}
         />
 
         {temFiltro && (
@@ -476,12 +492,19 @@ function SolicitacoesListManager({ role = "medico" }) {
               setMedicoId("");
               setDataInicio("");
               setDataFim("");
+              setDateResetKey((k) => k + 1);
             }}
           >
             Limpar
           </SfarButton>
         )}
       </FilterBar>
+
+      {periodoInvalido && (
+        <p className={ui.formErrorText} style={{ margin: "-8px 0 12px" }}>
+          A data inicial não pode ser posterior à data final. Ajuste o período para filtrar.
+        </p>
+      )}
 
       <DataTable
         columns={columns}

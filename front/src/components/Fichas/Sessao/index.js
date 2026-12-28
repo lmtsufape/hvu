@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { formatarCrmv } from "@/utils/fichaPdfFormatters";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { useRouter } from 'next/router';
 import styles from "./index.module.css";
@@ -413,7 +414,7 @@ const handleGeneratePDF = () => {
                   <div className={styles.assinaturaSombreada}>
                             {medicoLogado ? (
                             <p style={{ margin: 0 }}>
-                                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>, CRMV {medicoLogado.crmv}
+                                Assinado eletronicamente por <strong>Dr(a). {medicoLogado.nome}</strong>{medicoLogado.crmv ? `, ${formatarCrmv(medicoLogado.crmv)}` : ""}
                             </p>
                         ) : (
                             <p style={{ margin: 0 }}>Carregando dados do médico...</p>
