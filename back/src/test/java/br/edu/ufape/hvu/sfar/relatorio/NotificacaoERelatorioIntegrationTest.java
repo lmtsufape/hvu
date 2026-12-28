@@ -325,16 +325,15 @@ class NotificacaoERelatorioIntegrationTest {
                 .andExpect(jsonPath("$.totalDescartesOuPerdas").value(1))
                 .andExpect(jsonPath("$.registros[?(@.numeroReceituario == 'REC-MORF-2026-01')]").isNotEmpty());
 
-        // 8. Rotina agendada de contingência vencida gera notificação deduplicada para médico e farmacêutico
+        // 8. Contingência não suspende mais médicos — rotina de contingência vencida é no-op (retorna 0 sem notificar suspensão)
         var contingencia = solicitacaoRepository.findAll().stream()
                 .filter(s -> s.isContingencia()).findFirst().orElseThrow();
         contingencia.setPrazoRegularizacaoContingencia(LocalDateTime.now().minusHours(2));
         solicitacaoRepository.save(contingencia);
-        assertThat(solicitacaoService.processarAlertasContingenciasVencidas()).isEqualTo(1);
-        solicitacaoService.processarAlertasContingenciasVencidas();
+        assertThat(solicitacaoService.processarAlertasContingenciasVencidas()).isZero();
         mockMvc.perform(get("/api/v1/sfar/notificacoes/nao-lidas/contador").with(medicoJwt()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.naoLidas").value(1));
+                .andExpect(jsonPath("$.naoLidas").value(0));
     }
 
     @ParameterizedTest
